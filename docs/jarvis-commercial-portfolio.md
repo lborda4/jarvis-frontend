@@ -58,7 +58,7 @@ Las suscripciones comerciales anuales vencidas no permiten nuevas recargas ni en
 
 ## Vigencia de la suscripción Jarvis
 
-Al asignar un plan Jarvis, tanto al crear una empresa como al editarla, se consulta `POST /certificates-listing/{nit}` con cuerpo vacío, siguiendo el curl suministrado. Se usa el token propio de la empresa cuando está configurado; en el alta sin token propio se usa el de JARVIS COLOMBIA. No se usa un token fijo del ejemplo.
+Al asignar un plan Jarvis, tanto al crear una empresa como al editarla, se consulta `GET /certificates-listing/{nit}`. La consulta real por POST devuelve HTTP 405. Se usa el token propio de la empresa cuando está configurado; en el alta sin token propio se usa el de JARVIS COLOMBIA. No se usa un token fijo del ejemplo.
 
 La respuesta contiene `success: true` y `certificates[].expiration_date`. Se usa el vencimiento más reciente de la lista. Sus fechas sin zona horaria se interpretan en Colombia. Por indicación del usuario, el inicio es un año calendario antes del vencimiento, conservando la hora y ajustando el 29 de febrero al 28 cuando corresponde.
 

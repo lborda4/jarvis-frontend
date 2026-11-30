@@ -16,10 +16,11 @@ it('uses the authenticated company endpoints and preserves the purchase referenc
 it('reports a bank transfer without accepting client-supplied balances or confirmed-payment fields', async () => {
   await fetchBillingPaymentInstructions('order')
   expect(apiClient.get).toHaveBeenLastCalledWith('/billing/orders/order/payment-instructions')
-  const report = { reference: 'BANK-1234', paidOn: '2026-11-30', notes: '' }
-  await reportBillingPayment('order', report)
-  expect(apiClient.post).toHaveBeenLastCalledWith('/billing/orders/order/report-payment', report)
-  expect(report).not.toHaveProperty('paidAt'); expect(report).not.toHaveProperty('companyId')
+  const report = { paidOn: '2026-11-30', notes: '' }
+  await reportBillingPayment('order', report, new File(['%PDF-1.7'], 'comprobante.pdf', { type: 'application/pdf' }))
+  expect(apiClient.post).toHaveBeenLastCalledWith('/billing/orders/order/report-payment', expect.any(FormData))
+  const body = vi.mocked(apiClient.post).mock.calls.at(-1)![1] as FormData
+  expect(body.has('paidAt')).toBe(false); expect(body.has('companyId')).toBe(false)
 })
 it('uses admin-only endpoints for actual bank verification and returning a report', async () => {
   await fetchAdminBillingOrders(2, 'company')

@@ -2,14 +2,14 @@
 
 Configuración conserva «Configuración inicial» y «Mi plan y pagos» (/configuracion/mi-plan-y-pagos). El cliente puede consultar su plan, preparar recargas o renovaciones y reportar una transferencia. La pantalla sigue disponible con el plan vencido, sin habilitar la emisión de documentos.
 
-El vencimiento de la empresa y sus suscripciones corresponde al certificado digital consultado en NextPyme mediante `POST /api/ubl2.1/certificates-listing/{nit_empresa}`. Se guarda en `jarvis_certificate_term` y se reutiliza cuando ya está disponible. Sin certificado, el vencimiento es `null`: la creación de la empresa, la periodicidad del plan y el registro de una renovación no generan una fecha estimada. Administración, comerciales y las validaciones de acceso usan esta misma regla.
+El vencimiento de la empresa y sus suscripciones corresponde al certificado digital consultado en NextPyme mediante `GET /api/ubl2.1/certificates-listing/{nit_empresa}` con el token configurado. Se verificó que POST devuelve HTTP 405. Se guarda en `jarvis_certificate_term` y se reutiliza cuando ya está disponible. Sin certificado, el vencimiento es `null`: la creación de la empresa, la periodicidad del plan y el registro de una renovación no generan una fecha estimada. Administración, comerciales y las validaciones de acceso usan esta misma regla.
 
 ## Flujo
 
 1. El cliente selecciona productos del catálogo real. El servidor calcula el total COP, congela productos y precios y guarda la compra por empresa. Prepararla no cobra ni activa saldo.
-2. Se muestra el QR original de Bancolombia, destinatario Jarvis Colombia SAS, llave 0093651379, total y referencia de compra. El QR es estático: el cliente introduce en el banco el valor exacto mostrado. El cartel procede del PDF suministrado por Jarvis; no se reconstruyó el código QR.
-3. El cliente reporta el número del movimiento bancario y la fecha; puede añadir una nota. En esta versión no se adjunta un comprobante. El estado PAYMENT_REPORTED no implica dinero recibido ni genera créditos.
-4. En Administración → Transferencias, el administrador compara el reporte con el ingreso real en el banco. Introduce la referencia bancaria verificada y el importe recibido, que debe coincidir con el total. Un movimiento bancario no puede financiar dos compras.
+2. Se muestra el QR original de Bancolombia, destinatario Jarvis Colombia SAS, llave 0093651379 y total. El QR es estático: el cliente introduce en el banco el valor exacto mostrado. El cartel procede del PDF suministrado por Jarvis; no se reconstruyó el código QR.
+3. El cliente adjunta un comprobante PDF, JPG o PNG de hasta 10 MB e indica la fecha; puede añadir una nota. El servidor valida el contenido y lo guarda con el reporte en `payment_report`, sin modificar el esquema. Los listados devuelven solo los datos del archivo. Su descarga requiere autenticación y pertenencia a la empresa o permisos de administración. Los reportes anteriores con referencia siguen disponibles. El estado PAYMENT_REPORTED no implica dinero recibido ni genera créditos.
+4. En Administración → Transferencias, el administrador descarga el comprobante y compara el reporte con el ingreso real en el banco. Introduce la referencia bancaria verificada y el importe recibido, que debe coincidir con el total. Un movimiento bancario no puede financiar dos compras.
 5. «Confirmar y activar» registra quién verificó el ingreso y cuándo, y reutiliza la activación de recargas y renovaciones. Identificadores estables impiden duplicar saldos al reintentar. Las comisiones conservan el mes en que se confirmó el ingreso.
 6. Si NextPyme no confirma una asignación, el dinero permanece confirmado y la activación queda por revisar. Consultar la misma operación no envía otro paquete. Administración debe conciliar el saldo del proveedor antes de cualquier asignación manual. Una renovación ya aplicada no vuelve a extender el período al reintentar.
 
@@ -28,8 +28,10 @@ La ficha administrativa del cliente enlaza a sus transferencias filtradas. «Act
 | POST | /billing/orders | Preparar compra con precios del servidor |
 | POST | /billing/orders/:id/cancel | Cancelar compra aún no reportada |
 | GET | /billing/orders/:id/payment-instructions | Validar empresa, vigencia y plan antes de mostrar cómo transferir |
-| POST | /billing/orders/:id/report-payment | Reportar referencia, fecha y nota, sin confirmar ingreso |
+| POST | /billing/orders/:id/report-payment | Enviar multipart con file, paidOn y notes; no confirma ingreso |
+| GET | /billing/orders/:id/receipt | Descargar el comprobante de la empresa autenticada |
 | GET | /admin/billing/orders?page=1&companyId=... | Cola administrativa paginada; filtro por cliente opcional |
+| GET | /admin/billing/orders/:id/receipt | Descargar el comprobante para revisión administrativa |
 | POST | /admin/billing/orders/:id/confirm | Verificar referencia e importe exacto, y activar |
 | POST | /admin/billing/orders/:id/reject | Devolver reporte no confirmado con un motivo |
 | POST | /admin/billing/orders/:id/activate | Consultar o retomar la activación de un ingreso verificado |

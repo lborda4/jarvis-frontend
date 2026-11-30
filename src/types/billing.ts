@@ -3,7 +3,8 @@ export const BILLING_PATH = '/configuracion/mi-plan-y-pagos'
 export interface BillingSnapshot { dueDate: string | null; integrations: { provider: string; planId: string | null; cycleId: string | null }[] }
 export interface BillingItem { provider: string; kind: 'PLAN' | 'TOP_UP'; code: string; name: string; amountCents: number; planId: string; modules?: string[]; units?: number; topUpKind?: string }
 export type BillingOrderStatus = 'AWAITING_PAYMENT' | 'PAYMENT_REPORTED' | 'PAID_PENDING_APPROVAL' | 'ACTIVATING' | 'COMPLETED' | 'FAILED' | 'CANCELLED'
-export interface BillingPaymentReport { reference: string; paidOn: string; notes: string }
+export interface BillingReceipt { name: string; mimeType: string; size: number }
+export interface BillingPaymentReport { reference?: string; paidOn: string; notes: string; receipt?: BillingReceipt }
 export interface BillingBankTransfer { bank: string; holder: string; key: string; qrImageUrl: string; qrDocumentUrl: string }
 export interface BillingOrder { id: string; kind: 'RENEWAL' | 'TOP_UP'; status: BillingOrderStatus; currency: 'COP'; amountCents: number; items: BillingItem[]; expiresAt: string; createdAt: string; paidAt: string | null; reportedAt?: string | null; paymentReport?: BillingPaymentReport | null; reviewMessage?: string | null }
 export interface AdminBillingOrder extends BillingOrder { company: { id: string; name: string; nit: string } }

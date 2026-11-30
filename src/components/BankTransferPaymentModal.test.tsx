@@ -13,6 +13,10 @@ it('shows the original bank QR and preserves the leading zeros of the receiving 
   for (const text of ['0093651379', 'Jarvis Colombia SAS', 'Bancolombia', '25.000', '/payments/bancolombia-qr.png', '/payments/bancolombia-qr.pdf', 'Reportar pago']) expect(html).toContain(text)
   expect(html).not.toContain('Wompi')
   expect(html).toContain('Reportar el pago no confirma')
+  expect(html).toContain('type="file"')
+  expect(html).toContain('application/pdf,image/jpeg,image/png')
+  expect(html).toContain('Máximo 10 MB')
+  expect(html).not.toContain('Referencia del movimiento bancario')
 })
 it('allows reporting an already-made payment after expiration without showing a QR for a new transfer', () => {
   const html = renderToStaticMarkup(<BankTransferPaymentModal payment={payment} reportOnly onClose={() => {}} onReported={() => {}} />)

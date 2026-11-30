@@ -10,6 +10,7 @@ import Modal from './Modal'
 import ErrorMessage from './ErrorMessage'
 import SuccessMessage from './SuccessMessage'
 import LoadingIndicator from './LoadingIndicator'
+import BillingReceiptButton from './BillingReceiptButton'
 import './AdminBankPayments.css'
 
 const labels = { PAYMENT_REPORTED: 'Verificar ingreso en el banco', PAID_PENDING_APPROVAL: 'Ingreso confirmado', ACTIVATING: 'Activando compra', FAILED: 'Activación por revisar', AWAITING_PAYMENT: 'Reporte devuelto', CANCELLED: 'Cancelada', COMPLETED: 'Activada' }
@@ -58,7 +59,7 @@ export default function AdminBankPayments() {
     {loading ? <LoadingIndicator message="Consultando pagos reportados…" /> : <div className="bank-payments__table"><table className="integration-table"><thead><tr><th>Cliente</th><th>Compra</th><th>Valor</th><th>Pago reportado</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
       {data?.items.map(order => <tr key={order.id}><td><Link to={`/admin/clientes/${order.company.id}`}>{order.company.name}</Link><small>NIT {order.company.nit}</small></td>
         <td>{order.items.map(item => <span key={item.provider + item.code}>{item.name}</span>)}<small>Compra {order.id}</small></td><td>{formatCop(order.amountCents / 100)}</td>
-        <td>{order.paymentReport?.reference ?? 'Sin referencia'}<small>Transferido: {order.paymentReport?.paidOn ?? '—'} · Reportado: {date(order.reportedAt)}</small>{order.paymentReport?.notes && <small>{order.paymentReport.notes}</small>}</td>
+        <td>{order.paymentReport?.reference || (order.paymentReport?.receipt ? 'Comprobante adjunto' : 'Sin comprobante')}<small>Transferido: {order.paymentReport?.paidOn ?? '—'} · Reportado: {date(order.reportedAt)}</small>{order.paymentReport?.notes && <small>{order.paymentReport.notes}</small>}<BillingReceiptButton admin orderId={order.id} receipt={order.paymentReport?.receipt} /></td>
         <td>{labels[order.status]}{order.paidAt && <small>Ingreso confirmado: {date(order.paidAt)}</small>}{order.reviewMessage && <small>{order.reviewMessage}</small>}</td>
         <td><div className="bank-payments__actions">{order.status === 'PAYMENT_REPORTED' ? <><Button size="sm" disabled={busy} onClick={() => open(order, 'confirm')}>Confirmar ingreso</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => open(order, 'reject')}>Devolver reporte</Button></> : order.paidAt && <Button size="sm" variant="outline" disabled={busy} onClick={() => open(order, 'activate')}>Revisar activación</Button>}</div></td></tr>)}
       {!data?.items.length && <tr><td colSpan={6}>No hay transferencias pendientes de revisión.</td></tr>}
@@ -67,7 +68,8 @@ export default function AdminBankPayments() {
     {selected && <Modal isOpen busy={busy} labelledBy="bank-payment-confirm-title" onClose={() => { if (!busy) setSelected(null) }}>
       <div className="bank-payments"><h2 id="bank-payment-confirm-title">{selected.action === 'confirm' ? 'Confirmar ingreso bancario' : selected.action === 'reject' ? 'Devolver reporte de pago' : 'Revisar activación de la compra'}</h2>
         <p>{selected.order.company.name} · {formatCop(selected.order.amountCents / 100)}</p>
-        <p>Referencia reportada por el cliente: <strong>{selected.order.paymentReport?.reference}</strong></p>
+        {selected.order.paymentReport?.reference && <p>Referencia reportada por el cliente: <strong>{selected.order.paymentReport.reference}</strong></p>}
+        <BillingReceiptButton admin orderId={selected.order.id} receipt={selected.order.paymentReport?.receipt} />
         <form className="bank-payments__form" onSubmit={event => void submit(event)}>
           {selected.action === 'confirm' && <><label>Referencia verificada en el banco<input required minLength={4} maxLength={120} disabled={busy} value={reference} onChange={event => setReference(event.target.value)} /></label>
             <label>Valor recibido en COP<input required type="number" min="0.01" step="0.01" disabled={busy} value={amount} onChange={event => setAmount(event.target.value)} /></label>
