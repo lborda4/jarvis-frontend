@@ -1,6 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { apiClient } from './apiClient'
-import { cancelBillingOrder, createBillingOrder, fetchBillingOrders, startBillingCheckout } from './billingService'
+import { cancelBillingOrder, createBillingOrder, fetchBillingOrders, startBillingCheckout, reportBillingPayment, fetchBillingPaymentInstructions, confirmBillingBankPayment, fetchAdminBillingOrders, rejectBillingPaymentReport } from './billingService'
 vi.mock('./apiClient', () => ({ apiClient: { get: vi.fn(), post: vi.fn() } }))
 beforeEach(() => { vi.clearAllMocks(); vi.mocked(apiClient.get).mockResolvedValue({ data: {} }); vi.mocked(apiClient.post).mockResolvedValue({ data: {} }) })
 it('uses the authenticated company endpoints and preserves the purchase reference on retries', async () => {
@@ -11,6 +11,23 @@ it('uses the authenticated company endpoints and preserves the purchase referenc
   expect(apiClient.post).toHaveBeenLastCalledWith('/billing/orders', input)
   expect(input).not.toHaveProperty('companyId')
   expect(input).not.toHaveProperty('amountCents')
+})
+
+it('reports a bank transfer without accepting client-supplied balances or confirmed-payment fields', async () => {
+  await fetchBillingPaymentInstructions('order')
+  expect(apiClient.get).toHaveBeenLastCalledWith('/billing/orders/order/payment-instructions')
+  const report = { reference: 'BANK-1234', paidOn: '2026-11-30', notes: '' }
+  await reportBillingPayment('order', report)
+  expect(apiClient.post).toHaveBeenLastCalledWith('/billing/orders/order/report-payment', report)
+  expect(report).not.toHaveProperty('paidAt'); expect(report).not.toHaveProperty('companyId')
+})
+it('uses admin-only endpoints for actual bank verification and returning a report', async () => {
+  await fetchAdminBillingOrders(2, 'company')
+  expect(apiClient.get).toHaveBeenLastCalledWith('/admin/billing/orders', { params: { page: 2, companyId: 'company' }, signal: undefined })
+  await confirmBillingBankPayment('order', { reference: 'BANK-1234', amountCents: 2500000 })
+  expect(apiClient.post).toHaveBeenLastCalledWith('/admin/billing/orders/order/confirm', { reference: 'BANK-1234', amountCents: 2500000 })
+  await rejectBillingPaymentReport('order', 'No se encontró el ingreso.')
+  expect(apiClient.post).toHaveBeenLastCalledWith('/admin/billing/orders/order/reject', { reason: 'No se encontró el ingreso.' })
 })
 it('keeps payment initiation separate from cancellation and does not mark purchases paid', async () => {
   await fetchBillingOrders(2)

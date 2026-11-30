@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import type { AdminCommercialActivity, AdminCompanyListItem } from '../types/admin'
 import type { AdvisorSale, CommissionReportData } from '../types/advisor'
 import { fetchCommissionReport, registerAdvisorSalePayment } from '../services/advisorService'
@@ -58,6 +59,7 @@ export default function ClientPaymentCard({ company, activity, onPaid }: { compa
   return <section className="admin-card" aria-label="Pagos del cliente">
     <ClientPaymentSummary activity={activity} pending={(data?.pending ?? []).filter(sale => !confirmed.includes(sale.id))} paid={data?.paid} busy={busy} onPay={id => void pay(id)} />
     {loading && <p role="status">Consultando pagos…</p>}
+    <Link className="btn btn--outline btn--sm" to={`/admin?tab=bank-payments&companyId=${encodeURIComponent(company.id)}`}>Ver transferencias reportadas</Link>
     {error && <><ErrorMessage inline message={error} /><Button variant="outline" disabled={busy} onClick={() => { setError(''); setLoading(true); setRevision(value => value + 1) }}>Reintentar</Button></>}
   </section>
 }

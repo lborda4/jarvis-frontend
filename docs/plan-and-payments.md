@@ -1,40 +1,44 @@
-# Mi plan y pagos
+﻿# Mi plan y pagos: transferencias bancarias
 
-Configuración contiene dos entradas: **Configuración inicial**, que conserva las rutas y el asistente actual de Jarvis/Siigo, y **Mi plan y pagos**, en `/configuracion/mi-plan-y-pagos`. Los accesos desde los avisos de vencimiento y cupo abren la renovación o las recargas. La ruta y los endpoints `/billing` siguen disponibles con una suscripción vencida; las mutaciones de documentos mantienen su bloqueo.
+Configuración conserva «Configuración inicial» y «Mi plan y pagos» (/configuracion/mi-plan-y-pagos). El cliente puede consultar su plan, preparar recargas o renovaciones y reportar una transferencia. La pantalla sigue disponible con el plan vencido, sin habilitar la emisión de documentos.
 
-## Alcance preparado
+## Flujo
 
-- Plan actual, vigencia, documentos disponibles y cupo de nómina.
-- Catálogo real de planes y recargas compatibles. Siigo solo ofrece renovación cuando existe un plan activo de catálogo con precio; no se inventan precios ni paquetes.
-- Selección, revisión, compra guardada por empresa y cancelación de compras pendientes. Guardar una compra no cobra, no renueva, no asigna documentos ni genera comisiones.
-- Historial paginado de compras e historial de pagos que administración ya había registrado.
-- Las empresas demo pueden consultar la pantalla, pero el servidor impide guardar compras.
+1. El cliente selecciona productos del catálogo real. El servidor calcula el total COP, congela productos y precios y guarda la compra por empresa. Prepararla no cobra ni activa saldo.
+2. Se muestra el QR original de Bancolombia, destinatario Jarvis Colombia SAS, llave 0093651379, total y referencia de compra. El QR es estático: el cliente introduce en el banco el valor exacto mostrado. El cartel procede del PDF suministrado por Jarvis; no se reconstruyó el código QR.
+3. El cliente reporta el número del movimiento bancario y la fecha; puede añadir una nota. En esta versión no se adjunta un comprobante. El estado PAYMENT_REPORTED no implica dinero recibido ni genera créditos.
+4. En Administración → Transferencias, el administrador compara el reporte con el ingreso real en el banco. Introduce la referencia bancaria verificada y el importe recibido, que debe coincidir con el total. Un movimiento bancario no puede financiar dos compras.
+5. «Confirmar y activar» registra quién verificó el ingreso y cuándo, y reutiliza la activación de recargas y renovaciones. Identificadores estables impiden duplicar saldos al reintentar. Las comisiones conservan el mes en que se confirmó el ingreso.
+6. Si NextPyme no confirma una asignación, el dinero permanece confirmado y la activación queda por revisar. Consultar la misma operación no envía otro paquete. Administración debe conciliar el saldo del proveedor antes de cualquier asignación manual. Una renovación ya aplicada no vuelve a extender el período al reintentar.
 
-El precio y la moneda COP se calculan en el backend. El cliente solo envía productos, referencia de reintento y la versión del plan/período que está viendo. El servidor valida esa versión, congela los productos y sus valores en la compra, evita duplicados bajo bloqueo de empresa y limita todas las consultas a la empresa autenticada. No hay un endpoint del cliente para marcar una compra como pagada. La referencia de reintento se conserva tras errores de red.
+«Devolver reporte» se permite antes de confirmar dinero recibido y requiere un motivo visible para el cliente. No equivale a reembolsar. El cliente no puede cancelar una compra reportada o confirmada. No hay devoluciones bancarias automáticas.
 
-## Base de datos y endpoints
+Las instrucciones para iniciar una transferencia duran 24 horas. Si el cliente ya pagó y el plazo venció, puede reportarlo para revisión; no se le muestra un QR para iniciar otro pago de esa compra. Al activar se revalidan plan, período y catálogo: cualquier discrepancia conserva el ingreso confirmado y exige revisión sin aplicar otro producto.
 
-La migración `1796600000000-BillingOrders` crea únicamente `billing_orders`; no modifica ventas, documentos, cupos ni suscripciones. Está registrada en ambos DataSource. Se aplicó al entorno local durante esta implementación; debe aplicarse en los demás entornos al desplegar.
+La ficha administrativa del cliente enlaza a sus transferencias filtradas. «Actualizar» en Mi plan y pagos consulta el estado y saldo actuales. El QR no notifica ingresos a Jarvis: la confirmación bancaria es manual.
+
+## API
 
 | Método | Ruta | Uso |
 |---|---|---|
-| GET | `/billing/overview` | Planes, cupos, catálogo, pagos anteriores y capacidad de pago en línea |
-| GET | `/billing/orders?page=1&pageSize=10` | Compras de la empresa, paginadas en servidor |
-| POST | `/billing/orders` | Guarda la compra con precios del servidor |
-| POST | `/billing/orders/:id/cancel` | Cancela una compra pendiente |
-| POST | `/billing/orders/:id/checkout` | Valida la compra y pide el checkout al adaptador de pago |
+| GET | /billing/overview | Plan, cupos, catálogo y datos bancarios de recepción |
+| GET | /billing/orders?page=1&pageSize=10 | Historial de la empresa autenticada |
+| POST | /billing/orders | Preparar compra con precios del servidor |
+| POST | /billing/orders/:id/cancel | Cancelar compra aún no reportada |
+| GET | /billing/orders/:id/payment-instructions | Validar empresa, vigencia y plan antes de mostrar cómo transferir |
+| POST | /billing/orders/:id/report-payment | Reportar referencia, fecha y nota, sin confirmar ingreso |
+| GET | /admin/billing/orders?page=1&companyId=... | Cola administrativa paginada; filtro por cliente opcional |
+| POST | /admin/billing/orders/:id/confirm | Verificar referencia e importe exacto, y activar |
+| POST | /admin/billing/orders/:id/reject | Devolver reporte no confirmado con un motivo |
+| POST | /admin/billing/orders/:id/activate | Consultar o retomar la activación de un ingreso verificado |
 
-Una compra pendiente tiene una vigencia de 24 horas. Las referencias de pago usan el identificador durable de la compra. El historial muestra el vencimiento sin borrar la compra. La cancelación es idempotente y no permite cancelar pagos confirmados.
+Las rutas administrativas aplican AdminGuard. El servidor identifica al verificador desde su sesión; el cliente no puede enviar paidAt, verificador, otra empresa, precio o saldo a acreditar. Los modales se bloquean durante operaciones y no se cierran con Escape ni con clic fuera.
 
-## Conectar Wompi después
+## Esquema y despliegue
 
-Actualmente `UnconfiguredBillingCheckoutGateway.available` es `false`; el checkout responde con indisponibilidad y la interfaz muestra que los pagos en línea estarán disponibles próximamente. No se cargan scripts de terceros ni se solicitan claves. La implementación no simula pagos aprobados.
+- 1796600000000-BillingOrders crea las compras por empresa con precios congelados y referencia idempotente.
+- 1796686400000-BillingBankTransfers añade el reporte, su fecha, el administrador verificador, la marca de aplicación de renovación y el motivo de revisión; permite PAYMENT_REPORTED. Se aplicó en el entorno configurado como local. Ejecutar migraciones en otros entornos antes de desplegar el backend.
+- public/payments/bancolombia-qr.pdf conserva el documento recibido. El PNG se extrajo sin regenerar el QR. El componente muestra una ventana CSS del cartel y permite abrir el original. Si se cambia el cartel, revisar visualmente la ventana, la llave y el destinatario antes de publicarlo.
+- Los datos de recepción se definen en backend/src/billing/bank-transfer.config.ts. La llave es texto para conservar los ceros iniciales.
 
-1. Sustituir el proveedor `BILLING_CHECKOUT_GATEWAY` por un adaptador Wompi. Debe crear `BillingWidgetCheckout` desde el importe y la referencia guardados, firmar la integridad en el servidor y devolver solo la llave pública y los parámetros del widget. Las claves privadas y secretos no deben llegar al frontend.
-2. Implementar `BillingCheckoutLauncher` y pasarlo a `BillingPage` al declarar la ruta. Debe cargar/abrir el widget con la configuración devuelta por el backend. Cerrar el widget solo provoca una nueva consulta del historial; nunca marca el pago aprobado.
-3. Implementar la recepción y verificación de eventos Wompi, con registro durable de eventos y conciliación de pagos pendientes. Comprobar firma, ambiente, comercio, referencia, importe, moneda y estado aprobado. Registrar el identificador de transacción con unicidad; repetir un evento no puede cobrar ni activar dos veces.
-4. Usar los estados reservados `PAID_PENDING_APPROVAL`, `ACTIVATING`, `COMPLETED` y `FAILED` para conectar la autorización administrativa y la activación existentes. Esa conexión queda pendiente junto con Wompi: actualmente ningún endpoint mueve una compra a esos estados.
-5. Separar dinero confirmado de activación. Un pago confirmado debe salir de ventas por cobrar; una compra pendiente de autorización o con una activación fallida no debe volver a cobrarse. Conservar la empresa, el asesor y los precios congelados al conectar la comisión y su mes de reconocimiento. Revalidar el plan/ciclo antes de activar; si cambió, enviarlo a revisión administrativa.
-6. Probar en sandbox aprobaciones, pendientes, rechazos, cierre del navegador, eventos duplicados/desordenados y recuperación de errores de activación antes de habilitar la capacidad de checkout en producción.
-
-La primera etapa deja listas las compras y el contrato del widget. La validación de Wompi, el registro de pagos confirmados y su conexión con la autorización/activación son parte de la siguiente etapa de integración.
+Wompi no está conectado ni se carga un widget. El contrato de checkout del backend sigue deshabilitado como reserva técnica y no participa en este flujo. Una futura confirmación automática necesitará una integración bancaria o de pagos con validación y conciliación de ingresos en el servidor.

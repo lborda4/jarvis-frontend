@@ -1,0 +1,18 @@
+.bank-payments { padding: var(--space-5); }
+.bank-payments h2 { margin: 0; font-size: var(--text-2xl); color: var(--jarvis-navy); font-weight: var(--font-weight-heading); }
+.bank-payments p { font-size: var(--text-sm); color: var(--jarvis-text-muted); line-height: var(--line-height-relaxed); }
+.bank-payments__heading { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; margin-bottom: var(--space-4); }
+.bank-payments__table { overflow-x: auto; }
+.bank-payments table { width: 100%; min-width: 850px; }
+.bank-payments td { overflow-wrap: anywhere; vertical-align: top; }
+.bank-payments td small { display: block; font-size: var(--text-xs); color: var(--jarvis-text-muted); margin-top: var(--space-1); }
+.bank-payments td > span { display: block; }
+.bank-payments a { color: var(--jarvis-primary); }
+.bank-payments__actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.bank-payments__pagination { display: flex; justify-content: flex-end; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-top: var(--space-4); }
+.bank-payments__form label { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-4); color: var(--jarvis-text); font-size: var(--text-sm); font-weight: var(--font-weight-label); }
+.bank-payments__form input:not([type=checkbox]), .bank-payments__form textarea { box-sizing: border-box; width: 100%; min-width: 0; padding: var(--space-3); border: 1px solid var(--jarvis-border); border-radius: var(--r-control); color: var(--jarvis-text); background: var(--jarvis-white); font: inherit; }
+.bank-payments__form :is(input, textarea):focus-visible { outline: 2px solid var(--jarvis-primary); outline-offset: 2px; }
+.bank-payments__form .bank-payments__check { flex-direction: row; align-items: flex-start; font-weight: var(--font-weight-normal); }
+.bank-payments__check input { accent-color: var(--jarvis-primary); }
+@media (max-width: 600px) { .bank-payments { padding: var(--space-3); } }

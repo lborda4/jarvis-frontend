@@ -1,16 +1,18 @@
+import { billingOrderLabel } from '../utils/billingOrder'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useIntegrationSetup } from '../context/IntegrationSetupContext'
-import { cancelBillingOrder, createBillingOrder, fetchBillingOrders, fetchBillingOverview, startBillingCheckout } from '../services/billingService'
+import { cancelBillingOrder, createBillingOrder, fetchBillingOrders, fetchBillingOverview, fetchBillingPaymentInstructions } from '../services/billingService'
 import { getApiErrorMessage } from '../services/apiClient'
-import type { BillingCheckoutLauncher, BillingItem, BillingOrder, BillingOrderStatus, BillingOrders, BillingOverview } from '../types/billing'
+import type { BillingPaymentInstructions, BillingItem, BillingOrder, BillingOrders, BillingOverview } from '../types/billing'
 import { formatAdminPlanPrice, formatCop } from '../utils/adminPlan'
 import { JARVIS_MODULE_LABELS } from '../types/companyModules'
 import { shouldShowTablePagination } from '../utils/tablePagination'
 import Button from '../components/Button'
 import PageHeader from '../components/PageHeader'
 import Modal from '../components/Modal'
+import BankTransferPaymentModal from '../components/BankTransferPaymentModal'
 import Banner from '../components/Banner'
 import LoadingIndicator from '../components/LoadingIndicator'
 import ErrorMessage from '../components/ErrorMessage'
@@ -19,17 +21,13 @@ import ConfigurationTabs from '../components/ConfigurationTabs'
 import '../components/CreateCompanyForm.css'
 import './BillingPage.css'
 
-const statusLabels: Record<BillingOrderStatus, string> = { AWAITING_PAYMENT: 'Pendiente de pago', PAID_PENDING_APPROVAL: 'Pago confirmado · pendiente de autorización', ACTIVATING: 'Activación en proceso', COMPLETED: 'Activada', FAILED: 'Requiere revisión', CANCELLED: 'Cancelada' }
 const dateLabel = (value: string | null) => value ? new Date(value).toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: 'numeric' }) : 'Sin fecha registrada'
-export function billingOrderLabel(order: BillingOrder, now = Date.now()) {
-  return order.status === 'AWAITING_PAYMENT' && Date.parse(order.expiresAt) <= now ? 'Plazo de pago vencido' : statusLabels[order.status]
-}
-export default function BillingPage({ checkoutLauncher }: { checkoutLauncher?: BillingCheckoutLauncher } = {}) {
+export default function BillingPage() {
   const { user } = useAuth()
   if (!user?.company?.id) return <main className="integration-page"><PageHeader title="Mi plan y pagos" /><p>Selecciona una empresa para consultar su plan.</p></main>
-  return <CompanyBilling key={user.company.id} checkoutLauncher={checkoutLauncher} />
+  return <CompanyBilling key={user.company.id} />
 }
-function CompanyBilling({ checkoutLauncher }: { checkoutLauncher?: BillingCheckoutLauncher }) {
+function CompanyBilling() {
   const { setupPath } = useIntegrationSetup()
   const [params, setParams] = useSearchParams()
   const tab = ['topups','renewal','history'].includes(params.get('tab') ?? '') ? params.get('tab')! : 'topups'
@@ -40,10 +38,12 @@ function CompanyBilling({ checkoutLauncher }: { checkoutLauncher?: BillingChecko
   const [error, setError] = useState(''), [notice, setNotice] = useState('')
   const [topUps, setTopUps] = useState<string[]>([]), [planIds, setPlanIds] = useState<Record<string,string>>({})
   const [reviewing, setReviewing] = useState(false)
+  const [payment, setPayment] = useState<(BillingPaymentInstructions & { reportOnly?: boolean }) | null>(null)
   const requestId = useRef<string | null>(null)
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 30000); return () => window.clearInterval(timer) }, [])
   useEffect(() => {
     const controller = new AbortController()
-    setLoading(true); setError('')
     void Promise.all([fetchBillingOverview(controller.signal), fetchBillingOrders(page, controller.signal)])
       .then(([next, history]) => {
         if (controller.signal.aborted) return
@@ -54,9 +54,8 @@ function CompanyBilling({ checkoutLauncher }: { checkoutLauncher?: BillingChecko
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
   }, [page, revision])
-  const refresh = () => setRevision(value => value + 1)
+  const refresh = () => { setLoading(true); setError(''); setRevision(value => value + 1) }
   const chooseTab = (value: string) => { setParams({ tab: value }); setError(''); setNotice(''); requestId.current = null }
-  const online = Boolean(overview?.checkoutAvailable && checkoutLauncher)
   const selectedTopUps = overview?.topUps.filter(item => topUps.includes(item.code)) ?? []
   const selectedPlans = overview?.subscriptions.flatMap(item => {
     const plan = overview.plans.find(plan => plan.id === planIds[item.provider])
@@ -72,10 +71,11 @@ function CompanyBilling({ checkoutLauncher }: { checkoutLauncher?: BillingChecko
     setBusy(true); setError('')
     try {
       requestId.current ??= crypto.randomUUID()
-      await createBillingOrder({ clientRequestId: requestId.current, kind: tab === 'renewal' ? 'RENEWAL' : 'TOP_UP', snapshot: overview.snapshot,
+      const order = await createBillingOrder({ clientRequestId: requestId.current, kind: tab === 'renewal' ? 'RENEWAL' : 'TOP_UP', snapshot: overview.snapshot,
         ...(tab === 'renewal' ? { planIds: selectedPlans.map(plan => plan.id) } : { topUpCodes: selectedTopUps.map(item => item.code) }) })
       requestId.current = null; setReviewing(false); setTopUps([]); setPage(1); setParams({ tab: 'history' })
-      setNotice('Compra guardada. No se ha realizado ningún cobro.'); refresh()
+      setNotice(order.status === 'PAYMENT_REPORTED' ? 'Ya tienes un pago reportado para esta compra. Administración está verificando el ingreso.' : 'Compra preparada. Transfiere el valor exacto y reporta el pago para su verificación.'); refresh()
+      if (order.status === 'AWAITING_PAYMENT') setPayment(await fetchBillingPaymentInstructions(order.id))
     } catch (failure) { setError(getApiErrorMessage(failure, 'No se pudo guardar la compra.')) }
     finally { setBusy(false) }
   }
@@ -84,11 +84,9 @@ function CompanyBilling({ checkoutLauncher }: { checkoutLauncher?: BillingChecko
     setBusy(true); setError(''); setNotice('')
     try {
       if (pay) {
-        if (!online || !checkoutLauncher) return
-        const checkout = await startBillingCheckout(order.id)
-        await checkoutLauncher(checkout)
-        // Widget closure is not payment confirmation; only verified server events can change payment status.
-        setNotice('Consulta el estado de tu pago en el historial.')
+        if (Date.parse(order.expiresAt) <= now) {
+          if (overview?.bankTransfer) setPayment({ order, bankTransfer: overview.bankTransfer, reportOnly: true })
+        } else setPayment(await fetchBillingPaymentInstructions(order.id))
       } else { await cancelBillingOrder(order.id); setNotice('Compra cancelada.'); setPage(1) }
       refresh()
     } catch (failure) { setError(getApiErrorMessage(failure, pay ? 'No se pudo abrir el pago.' : 'No se pudo cancelar la compra.')) }
@@ -102,7 +100,7 @@ function CompanyBilling({ checkoutLauncher }: { checkoutLauncher?: BillingChecko
     {loading && !overview && <LoadingIndicator message="Consultando tu plan y tus compras…" />}
     {overview && <>
       {overview.company.isDemo ? <Banner variant="info" message="Estás en una empresa demo. Puedes consultar el catálogo; las compras no están habilitadas." /> :
-        !online && <Banner variant="info" message="Los pagos en línea estarán disponibles próximamente. Puedes consultar tu plan y guardar tu compra para pagar más adelante." />}
+        <Banner variant="info" message="Paga con el QR o la llave de Bancolombia. Después de reportar tu transferencia, administración verificará el ingreso antes de activar la compra." />}
       <section className="billing-plans" aria-label="Plan actual">{overview.subscriptions.map(item => <article className="integration-card billing-plan" key={item.provider}>
         <div className="billing-plan__heading"><span className="billing-provider">{item.provider === 'JARVIS' ? 'Jarvis' : 'Siigo'}</span><span className={'billing-status ' + (item.access.canWrite ? 'billing-status--success' : 'billing-status--warning')}>{item.access.canWrite ? 'Activo' : item.access.expired ? 'Vencido' : 'Inactivo'}</span></div>
         <h2>{item.plan?.name ?? 'Sin plan asignado'}</h2>
@@ -126,21 +124,22 @@ function CompanyBilling({ checkoutLauncher }: { checkoutLauncher?: BillingChecko
       </section>}
       {tab === 'history' && <section className="integration-card billing-history"><h2>Compras en la plataforma</h2>
         <div className="billing-table-wrap"><table className="integration-table"><thead><tr><th>Fecha</th><th>Compra</th><th>Valor</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
-          {orders?.items.map(order => <tr key={order.id}><td>{dateLabel(order.createdAt)}<small>Ref. {order.id.slice(0,8)}</small></td><td>{order.items.map((item: BillingItem) => <span className="billing-history__item" key={item.provider+item.code}>{item.name}</span>)}</td><td className="billing-amount">{formatCop(order.amountCents/100)}</td><td><span className={'billing-status billing-status--' + (order.status === 'COMPLETED' ? 'success' : order.status === 'CANCELLED' ? 'muted' : 'warning')}>{billingOrderLabel(order)}</span></td>
-            <td>{order.status === 'AWAITING_PAYMENT' && <div className="billing-history__actions"><Button size="sm" disabled={busy || !online || Date.parse(order.expiresAt) <= Date.now()} title={!online ? 'Pagos en línea próximamente' : undefined} onClick={() => void orderAction(order,true)}>Pagar</Button><Button size="sm" variant="ghost" disabled={busy} onClick={() => void orderAction(order,false)}>Cancelar</Button></div>}</td></tr>)}
+          {orders?.items.map(order => <tr key={order.id}><td>{dateLabel(order.createdAt)}<small>Ref. {order.id.slice(0,8)}</small></td><td>{order.items.map((item: BillingItem) => <span className="billing-history__item" key={item.provider+item.code}>{item.name}</span>)}</td><td className="billing-amount">{formatCop(order.amountCents/100)}</td><td><span className={'billing-status billing-status--' + (order.status === 'COMPLETED' ? 'success' : order.status === 'CANCELLED' ? 'muted' : 'warning')}>{billingOrderLabel(order, now)}</span>{order.reviewMessage && <small>{order.reviewMessage}</small>}{order.paymentReport && <small>Movimiento reportado: {order.paymentReport.reference}</small>}</td>
+            <td>{order.status === 'AWAITING_PAYMENT' && <div className="billing-history__actions"><Button size="sm" disabled={busy || overview.company.isDemo} onClick={() => void orderAction(order,true)}>{Date.parse(order.expiresAt) <= now ? 'Reportar pago realizado' : 'Ver QR y reportar pago'}</Button><Button size="sm" variant="ghost" disabled={busy} onClick={() => void orderAction(order,false)}>Cancelar</Button></div>}</td></tr>)}
           {!orders?.items.length && <tr><td colSpan={5}>Aún no tienes compras registradas en la plataforma.</td></tr>}
         </tbody></table></div>
-        {orders && shouldShowTablePagination(orders.total,orders.pageSize) && <div className="billing-pagination"><Button variant="outline" disabled={busy || loading || orders.page === 1} onClick={() => setPage(orders.page-1)}>Anterior</Button><span>Página {orders.page} de {Math.ceil(orders.total/orders.pageSize)}</span><Button variant="outline" disabled={busy || loading || orders.page*orders.pageSize >= orders.total} onClick={() => setPage(orders.page+1)}>Siguiente</Button></div>}
+        {orders && shouldShowTablePagination(orders.total,orders.pageSize) && <div className="billing-pagination"><Button variant="outline" disabled={busy || loading || orders.page === 1} onClick={() => { setLoading(true); setPage(orders.page-1) }}>Anterior</Button><span>Página {orders.page} de {Math.ceil(orders.total/orders.pageSize)}</span><Button variant="outline" disabled={busy || loading || orders.page*orders.pageSize >= orders.total} onClick={() => { setLoading(true); setPage(orders.page+1) }}>Siguiente</Button></div>}
         {overview.previousPayments.length > 0 && <details className="billing-previous"><summary>Pagos registrados anteriormente ({overview.previousPayments.length})</summary><ul>{[...overview.previousPayments].sort((a,b) => b.createdAt.localeCompare(a.createdAt)).map(payment => <li key={payment.id}><span>{payment.name}<small>{dateLabel(payment.createdAt)}{payment.provider ? ' · '+payment.provider : ''}</small></span><strong>{payment.amountCop === null ? 'Valor no registrado' : formatCop(payment.amountCop)}</strong></li>)}</ul></details>}
       </section>}
     </>}
+    {payment && <BankTransferPaymentModal key={payment.order.id} payment={payment} reportOnly={payment.reportOnly} onClose={() => setPayment(null)} onReported={() => { setPayment(null); setNotice('Pago reportado. Administración verificará el ingreso en el banco antes de activar tu compra.'); refresh() }} />}
     {reviewing && <Modal isOpen onClose={() => { if (!busy) setReviewing(false) }} busy={busy} labelledBy="billing-review-title">
       <h2 id="billing-review-title">Revisa tu compra</h2><p>{overview?.company.name}</p>
       {error && <ErrorMessage inline message={error} />}
       <ul className="billing-review">{items.map(item => <li key={item.name}><span>{item.name}</span><strong>{formatCop(item.amountCents/100)}</strong></li>)}</ul>
       <p className="billing-review__total"><span>Total · COP</span><strong>{formatCop(total/100)}</strong></p>
-      <p className="billing-muted">Guardar esta compra no realiza cobros ni cambia tu plan. La activación requiere pago confirmado y autorización.</p>
-      <div className="modal-dialog__actions"><Button variant="outline" disabled={busy} onClick={() => setReviewing(false)}>Volver</Button><Button disabled={busy || !canPrepare} onClick={() => void saved()}>{busy ? 'Guardando…' : 'Guardar compra'}</Button></div>
+      <p className="billing-muted">Al continuar verás el QR, la llave y el valor a transferir. La compra se activa cuando administración verifica el ingreso en el banco.</p>
+      <div className="modal-dialog__actions"><Button variant="outline" disabled={busy} onClick={() => setReviewing(false)}>Volver</Button><Button disabled={busy || !canPrepare} onClick={() => void saved()}>{busy ? 'Preparando…' : 'Continuar al pago'}</Button></div>
     </Modal>}
   </main>
 }

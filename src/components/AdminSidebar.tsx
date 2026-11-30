@@ -9,6 +9,7 @@ const sections = [
   { id: 'tracking', label: 'Clientes', Icon: AdminIcon },
   { id: 'jarvis', label: 'Empresas e integraciones', Icon: PackageIcon },
   { id: 'advisors', label: 'Asesores', Icon: AdminIcon },
+  { id: 'bank-payments', label: 'Transferencias', Icon: AdminIcon },
   { id: 'commissions', label: 'Pagos y comisiones', Icon: AdminIcon },
   { id: 'plans', label: 'Planes', Icon: PackageIcon },
   { id: 'bold', label: 'Bold', Icon: HomeIcon },

@@ -6,6 +6,7 @@ import AdminTracking from '../components/AdminTracking'
 import AdminAdvisors from '../components/AdminAdvisors'
 import { AdminBusinessOverview } from '../components/BusinessDashboard'
 import CommissionReport from '../components/CommissionReport'
+import AdminBankPayments from '../components/AdminBankPayments'
 import Button from '../components/Button'
 import { shouldShowTablePagination } from '../utils/tablePagination'
 import CompanyAiContextFields from '../components/CompanyAiContextFields'
@@ -103,7 +104,7 @@ function AdminPage() {
   const [params, setParams] = useSearchParams()
   const [switchingIntegrationCompanyId, setSwitchingIntegrationCompanyId] = useState<string | null>(null)
   const requestedTab = params.get('tab')
-  const activeAdminTab = requestedTab === 'tracking' || requestedTab === 'plans' || requestedTab === 'bold' || requestedTab === 'advisors' || requestedTab === 'jarvis' || requestedTab === 'commissions' ? requestedTab : 'overview'
+  const activeAdminTab = requestedTab === 'tracking' || requestedTab === 'plans' || requestedTab === 'bold' || requestedTab === 'advisors' || requestedTab === 'jarvis' || requestedTab === 'commissions' || requestedTab === 'bank-payments' ? requestedTab : 'overview'
   const setActiveAdminTab = (tab: string) => setParams({ tab })
   const [creating, setCreating] = useState(false)
   const [companySearch, setCompanySearch] = useState('')
@@ -501,7 +502,7 @@ function AdminPage() {
   }
 
   const openCreate = () => { setCreating(true); setActiveAdminTab('jarvis') }
-  const titles: Record<string, string> = { overview: 'Resumen del negocio', tracking: 'Clientes', jarvis: creating ? 'Crear empresa' : 'Empresas e integraciones', advisors: 'Asesores', commissions: 'Pagos y comisiones', plans: 'Planes y recargas', bold: 'Integración Bold' }
+  const titles: Record<string, string> = { 'bank-payments': 'Transferencias de clientes', overview: 'Resumen del negocio', tracking: 'Clientes', jarvis: creating ? 'Crear empresa' : 'Empresas e integraciones', advisors: 'Asesores', commissions: 'Pagos y comisiones', plans: 'Planes y recargas', bold: 'Integración Bold' }
 
   return (
     <div className="admin-shell">
@@ -517,6 +518,7 @@ function AdminPage() {
       <div id="admin-panel-overview" role="tabpanel" aria-labelledby="admin-tab-overview" hidden={activeAdminTab !== 'overview'}>
         {activeAdminTab === 'overview' && (isLoading ? <LoadingIndicator message="Cargando resumen…" /> : <AdminBusinessOverview companies={companies} onClients={status => setParams(status ? { tab: 'tracking', status } : { tab: 'tracking' })} onCreate={openCreate} onAdvisors={() => setActiveAdminTab('advisors')} onCommissions={() => setActiveAdminTab('commissions')} />)}
       </div>
+      <div id="admin-panel-bank-payments" role="tabpanel" aria-labelledby="admin-tab-bank-payments" hidden={activeAdminTab !== 'bank-payments'}>{activeAdminTab === 'bank-payments' && <AdminBankPayments key={params.get('companyId') ?? 'all'} />}</div>
       <div id="admin-panel-commissions" role="tabpanel" aria-labelledby="admin-tab-commissions" hidden={activeAdminTab !== 'commissions'}>
         {activeAdminTab === 'commissions' && <CommissionReport admin />}
       </div>
