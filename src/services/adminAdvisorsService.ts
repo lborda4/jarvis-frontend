@@ -1,4 +1,4 @@
-import { cachedQuery } from './queryCache'
+import { cachedQuery, invalidateQueryCache } from './queryCache'
 import { apiClient } from './apiClient'
 import type { AdminAdvisor, AdminAdvisorInput, AdvisorAccessDelivery, AdvisorConversionUser } from '../types/admin'
 const endpoint = '/admin/advisors'
@@ -8,7 +8,9 @@ export async function fetchAdvisorConversionUsers(): Promise<{ items: AdvisorCon
 export async function convertUserToAdvisor(userId: string): Promise<{ advisor: AdminAdvisor; changed: boolean }> { return (await apiClient.post(`${endpoint}/existing-users/${encodeURIComponent(userId)}/convert`)).data }
 export async function updateAdminAdvisor(id: string, input: AdminAdvisorInput): Promise<{ advisor: AdminAdvisor }> { return (await apiClient.patch(`${endpoint}/${encodeURIComponent(id)}`, input)).data }
 export async function sendAdvisorAccess(id: string): Promise<AdvisorAccessDelivery> { return (await apiClient.post(`${endpoint}/${encodeURIComponent(id)}/access`)).data }
-export async function assignAdvisorClient(id: string, companyId: string, remove = false): Promise<{ advisor: AdminAdvisor }> {
+export async function assignAdvisorClient(id: string, companyId: string, remove = false, expectedAdvisorId?: string | null): Promise<{ advisor: AdminAdvisor }> {
   const path = `${endpoint}/${encodeURIComponent(id)}/clients/${encodeURIComponent(companyId)}`
-  return (remove ? await apiClient.delete(path) : await apiClient.post(path)).data
+  const response = remove ? await apiClient.delete(path) : await apiClient.post(path, { expectedAdvisorId })
+  for (const prefix of ['admin:advisors', 'admin:companies', 'admin:company-details', 'advisor:dashboard']) invalidateQueryCache(prefix)
+  return response.data
 }

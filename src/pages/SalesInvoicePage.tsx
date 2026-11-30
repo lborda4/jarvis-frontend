@@ -1,4 +1,5 @@
 import { calculateJarvisRetention } from '../utils/jarvisTaxTechnical'
+import { noteDocumentCreditNeedsReview } from '../utils/noteDocumentCredit'
 import MoneyInput from '../components/MoneyInput'
 import InvoiceSellerSelect from '../components/InvoiceSellerSelect'
 import InvoiceAttachmentAction from '../components/InvoiceAttachmentAction'
@@ -276,6 +277,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
   const [submitMode, setSubmitMode] = useState<SubmitMode | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
+  const [warningMessage, setWarningMessage] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
 
   const [attachedFile, setAttachedFile] = useState<File | null>(null)
@@ -579,6 +581,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
     if (fileInputRef.current) fileInputRef.current.value = ''
     setFieldErrors({})
     setErrorMessage(null)
+    setWarningMessage(null)
   }, [paymentMethods])
 
   const updateLine = useCallback((lineId: string, patch: Partial<LineItem>) => {
@@ -836,6 +839,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
     if (draftId && !draftLoaded) { setErrorMessage('Espera a que se cargue el borrador. Si hubo un error, vuelve a abrirlo desde el listado.'); return }
     setErrorMessage(null)
     setSuccessMessage(null)
+    setWarningMessage(null)
     if (mode === 'save') {
       setIsSubmitting(true)
       setSubmitMode('save')
@@ -860,7 +864,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
       const response = await (debitNote ? createJarvisDebitNote : adjustmentNote ? createJarvisSupportCreditNote : isNote ? createJarvisCreditNote : supportDocument ? createJarvisSupportInvoice : createJarvisInvoice)(buildRequest(attachment ? draftIdRef.current : undefined))
       const consecutive = response.invoice?.consecutive || response.invoice?.number
       setSuccessMessage(`${documentTitle} ${isSiigoCompany && creditNote ? consecutive ?? '' : formatJarvisDocumentNumber(response.invoice?.prefix, consecutive)} ${supportDocument ? "enviado" : "enviada"} a DIAN.`)
-      const creditPending = response.noteDocumentCredit && response.noteDocumentCredit !== 'APPLIED'
+      const creditPending = noteDocumentCreditNeedsReview(response.noteDocumentCredit)
       const usedNumber = Number(response.invoice?.number)
       setNextConsecutive(
         Number.isFinite(usedNumber) && usedNumber >= 1
@@ -868,11 +872,11 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
           : (nextConsecutive ?? 1) + 1,
       )
       resetForm()
-      if (creditPending) setErrorMessage('La nota se envió. El abono de un documento en NextPyme requiere revisión; no vuelvas a enviar la nota.')
+      if (creditPending) setWarningMessage('La nota fue creada correctamente. El ajuste del cupo está pendiente de revisión. No vuelvas a crearla.')
       if (duplicateId) setSearchParams(current => { const next = new URLSearchParams(current); next.delete('duplicar'); return next }, { replace: true })
       if ((draftId || attachment) && (!attachment || response.invoice.historyId)) {
         try { await deleteInvoiceDraft(draftIdRef.current) }
-        catch { setErrorMessage('El documento se envió, pero no se pudo retirar el borrador del listado. No lo vuelvas a enviar.') }
+        catch { setWarningMessage('El documento fue creado, pero no se pudo retirar el borrador del listado. No lo vuelvas a crear.') }
         setSearchParams(current => { const next = new URLSearchParams(current); next.delete('borrador'); return next }, { replace: true })
       }
       draftIdRef.current = crypto.randomUUID()
@@ -905,11 +909,11 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
         </Link>
       </div>
 
-      {(errorMessage || successMessage) && <DocumentNotice
-        variant={errorMessage ? 'error' : 'success'}
-        title={errorMessage ? 'Hay un detalle por revisar' : debitNote ? 'Nota débito enviada correctamente' : adjustmentNote ? 'Nota de ajuste enviada correctamente' : isNote ? 'Nota crédito enviada correctamente' : supportDocument ? 'Documento enviado correctamente' : 'Factura enviada correctamente'}
-        message={errorMessage || successMessage!}
-        onDismiss={() => { setErrorMessage(null); setSuccessMessage(null) }}
+      {(errorMessage || warningMessage || successMessage) && <DocumentNotice
+        variant={errorMessage ? 'error' : warningMessage ? 'warning' : 'success'}
+        title={errorMessage ? 'Hay un detalle por revisar' : warningMessage ? 'Documento creado: hay un detalle pendiente' : debitNote ? 'Nota débito enviada correctamente' : adjustmentNote ? 'Nota de ajuste enviada correctamente' : isNote ? 'Nota crédito enviada correctamente' : supportDocument ? 'Documento enviado correctamente' : 'Factura enviada correctamente'}
+        message={errorMessage || warningMessage || successMessage!}
+        onDismiss={() => { setErrorMessage(null); setWarningMessage(null); setSuccessMessage(null) }}
       />}
 
       {sourceLoading && <p role="status">Cargando datos del {affectedDocumentLabel}…</p>}

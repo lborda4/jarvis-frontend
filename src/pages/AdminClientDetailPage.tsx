@@ -13,6 +13,8 @@ import ClientPaymentCard from '../components/ClientPaymentCard'
 import { useAuth } from '../context/AuthContext'
 import { addAdminCompanyComment, fetchAdminCompanyDetails, fetchAdminJarvisTopUps, fetchAdminPlans, updateAdminCompanyProfile } from '../services/adminService'
 import { getApiErrorMessage } from '../services/apiClient'
+import { fetchAdminAdvisors } from '../services/adminAdvisorsService'
+import type { AdminAdvisor } from '../types/admin'
 import type { AdminCommercialActivity, AdminCompanyDetails, AdminCompanyListItem, AdminJarvisTopUp, AdminPlan } from '../types/admin'
 import { formatCop } from '../utils/adminPlan'
 import { colombiaToday, trackingDocumentBalance, trackingDueDate } from '../utils/companyTracking'
@@ -96,17 +98,29 @@ export function PaymentHistory({ activity, lastPaidAt }: { activity: AdminCommer
   </>
 }
 
-function ProfileEditor({ company, onSaved, onCancel }: { company: AdminCompanyListItem; onSaved: (details: AdminCompanyDetails) => void; onCancel: () => void }) {
+export function ProfileEditor({ company, onSaved, onCancel }: { company: AdminCompanyListItem; onSaved: (details: AdminCompanyDetails) => void; onCancel: () => void }) {
   const [name, setName] = useState(company.name)
   const [contact, setContact] = useState(company.responsible?.name ?? '')
   const [phone, setPhone] = useState(company.responsible?.phone ?? '')
-  const [commercial, setCommercial] = useState(company.commercial ?? '')
+  const [advisorId, setAdvisorId] = useState(company.advisorId ?? '')
+  const [advisors, setAdvisors] = useState<AdminAdvisor[]>([])
+  const [advisorsLoading, setAdvisorsLoading] = useState(!company.isDemo)
+  const [advisorsError, setAdvisorsError] = useState('')
+  const [advisorsRevision, setAdvisorsRevision] = useState(0)
+  useEffect(() => {
+    if (company.isDemo) return
+    let active = true
+    void fetchAdminAdvisors().then(result => { if (active) setAdvisors(result.items) })
+      .catch(failure => { if (active) setAdvisorsError(getApiErrorMessage(failure, 'No se pudieron cargar los comerciales.')) })
+      .finally(() => { if (active) setAdvisorsLoading(false) })
+    return () => { active = false }
+  }, [company.isDemo, advisorsRevision])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const submit = async (event: FormEvent) => {
-    event.preventDefault(); if (busy) return
+    event.preventDefault(); if (busy || advisorsLoading || advisorsError) return
     setBusy(true); setError('')
-    try { onSaved(await updateAdminCompanyProfile(company.id, { name, responsible: contact.trim() || phone.trim() ? { name: contact, phone, email: company.responsible?.email ?? '' } : null, commercial: commercial.trim() || null })) }
+    try { onSaved(await updateAdminCompanyProfile(company.id, { name, responsible: contact.trim() || phone.trim() ? { name: contact, phone, email: company.responsible?.email ?? '' } : null, ...(!company.isDemo ? { advisorId: advisorId || null, expectedAdvisorId: company.advisorId ?? null } : {}) })) }
     catch (failure) { setError(getApiErrorMessage(failure, 'No se pudo guardar el cliente.')) }
     finally { setBusy(false) }
   }
@@ -114,8 +128,8 @@ function ProfileEditor({ company, onSaved, onCancel }: { company: AdminCompanyLi
     <label className="admin-form__field">Razón social<input value={name} onChange={event => setName(event.target.value)} required maxLength={200} disabled={busy} /></label>
     <label className="admin-form__field">Contacto<input value={contact} onChange={event => setContact(event.target.value)} maxLength={200} disabled={busy} /></label>
     <label className="admin-form__field">Teléfono<input value={phone} onChange={event => setPhone(event.target.value)} maxLength={50} disabled={busy} /></label>
-    <label className="admin-form__field">{company.advisorId ? 'Asesor asignado' : 'Comercial'}<input value={commercial} onChange={event => setCommercial(event.target.value)} maxLength={120} disabled={busy || Boolean(company.advisorId)} /></label>
-  </div>{error && <ErrorMessage inline message={error} />}<div className="client-detail__actions"><Button type="submit" disabled={busy}>{busy ? 'Guardando…' : 'Guardar'}</Button><Button variant="outline" disabled={busy} onClick={onCancel}>Cancelar</Button></div></form></section>
+    {!company.isDemo && <label className="admin-form__field">Comercial vinculado<select value={advisorId} onChange={event => setAdvisorId(event.target.value)} disabled={busy || advisorsLoading || Boolean(advisorsError)}><option value="">Sin comercial asignado</option>{advisorId && !advisors.some(item => item.id === advisorId) && <option value={advisorId}>{company.commercial || 'Comercial actual'}</option>}{advisors.map(item => <option key={item.id} value={item.id}>{item.name} · {item.email}{!item.active ? ' · Cuenta pendiente o inactiva' : ''}</option>)}</select>{advisorsLoading && <small role="status">Cargando comerciales…</small>}</label>}
+  </div>{advisorsError && <><ErrorMessage inline message={advisorsError} /><Button variant="outline" disabled={busy} onClick={() => { setAdvisorsLoading(true); setAdvisorsError(''); setAdvisorsRevision(value => value + 1) }}>Reintentar comerciales</Button></>}{error && <ErrorMessage inline message={error} />}<div className="client-detail__actions"><Button type="submit" disabled={busy || advisorsLoading || Boolean(advisorsError)}>{busy ? 'Guardando…' : 'Guardar'}</Button><Button variant="outline" disabled={busy} onClick={onCancel}>Cancelar</Button></div></form></section>
 }
 
 function ClientDetailContent({ companyId }: { companyId?: string }) {

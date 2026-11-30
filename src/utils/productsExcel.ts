@@ -16,8 +16,12 @@ export const LEGACY_PRODUCTS_EXCEL_COLUMNS = [
   'Nombre precio 1', 'Precio 1 activo', 'Precio 2', 'Nombre precio 2', 'Precio 2 activo',
   'Precio 3', 'Nombre precio 3', 'Precio 3 activo',
 ] as const
-export const PRODUCTS_EXCEL_COLUMNS = [
+export const PREVIOUS_PRODUCTS_EXCEL_COLUMNS = [
   'Código *', 'Nombre *', 'Tipo *', 'Unidad DIAN *', 'Precio de venta *',
+  'Categoría', 'Descripción', 'Impuesto 1', 'Impuesto 2', 'Impuesto 3', 'Precio incluye IVA',
+] as const
+export const PRODUCTS_EXCEL_COLUMNS = [
+  'Código *', 'Nombre *', 'Tipo *', 'Unidad DIAN *', 'Precio 1', 'Precio 2', 'Precio 3',
   'Categoría', 'Descripción', 'Impuesto 1', 'Impuesto 2', 'Impuesto 3', 'Precio incluye IVA',
 ] as const
 
@@ -51,13 +55,16 @@ function buildProductsTemplate(catalogs?: ProductsImportCatalogs): { book: XLSX.
   const book = XLSX.utils.book_new()
   const sheet = XLSX.utils.aoa_to_sheet([[...PRODUCTS_EXCEL_COLUMNS]])
   const columns = PRODUCTS_EXCEL_COLUMNS
+  const defaultUnit = unitLabel(catalogs?.units.find(unit => unit.code === '94') ?? { code: '94', name: 'Unidad' })
   const validations: ExcelTemplateValidation[] = []
   const help: Record<typeof columns[number], string> = {
     'Código *': 'Código único del producto. Acepta números, letras y símbolos. El formato Texto conserva los ceros iniciales.',
     'Nombre *': 'Nombre del producto o servicio.',
     'Tipo *': 'Selecciona Producto o Servicio.',
     'Unidad DIAN *': 'Selecciona la unidad de medida DIAN.',
-    'Precio de venta *': 'Precio mayor que cero, con hasta dos decimales, sin símbolos ni separadores de miles.',
+    'Precio 1': 'Opcional. Precio mayor que cero, con hasta dos decimales, sin símbolos ni separadores de miles.',
+    'Precio 2': 'Opcional. Segundo precio de venta, independiente de los otros precios.',
+    'Precio 3': 'Opcional. Tercer precio de venta, independiente de los otros precios.',
     'Categoría': 'Opcional. Selecciona una categoría de tu empresa.',
     'Descripción': `Opcional. Hasta ${PRODUCT_DESCRIPTION_MAX_LENGTH} caracteres.`,
     'Impuesto 1': 'Opcional. Selecciona un impuesto o retención de tu empresa.',
@@ -67,7 +74,7 @@ function buildProductsTemplate(catalogs?: ProductsImportCatalogs): { book: XLSX.
   }
   for (let r = 1; r <= PRODUCTS_IMPORT_LIMIT; r++) {
     for (let c = 0; c < columns.length; c++) {
-      sheet[XLSX.utils.encode_cell({ r, c })] = { t: 's', v: '', z: c === 4 ? '0.00' : '@' }
+      sheet[XLSX.utils.encode_cell({ r, c })] = { t: 's', v: c === 3 ? defaultUnit : '', z: [4, 5, 6].includes(c) ? '0.00' : '@' }
     }
   }
   sheet['!autofilter'] = { ref: `A1:${XLSX.utils.encode_col(columns.length - 1)}${PRODUCTS_IMPORT_LIMIT + 1}` }
@@ -102,8 +109,11 @@ function buildProductsTemplate(catalogs?: ProductsImportCatalogs): { book: XLSX.
   addList('Precio incluye IVA', 'BooleanosProducto', ['Sí', 'No'])
   validations.push(
     { column: 1, type: 'custom', formula1: 'LEN(TRIM(B2))>0', prompt: help['Nombre *'] },
-    { column: 4, type: 'custom', formula1: 'AND(ISNUMBER(E2),E2>0,ROUND(E2,2)=E2)', prompt: help['Precio de venta *'] },
-    { column: 6, type: 'textLength', operator: 'between', formula1: '0', formula2: String(PRODUCT_DESCRIPTION_MAX_LENGTH), optional: true, prompt: help['Descripción'] },
+    ...([4, 5, 6] as const).map(column => {
+      const cell = `${XLSX.utils.encode_col(column)}2`
+      return { column, type: 'custom' as const, optional: true, formula1: `OR(${cell}="",AND(ISNUMBER(${cell}),${cell}>0,ROUND(${cell},2)=${cell}))`, prompt: help[column === 4 ? 'Precio 1' : column === 5 ? 'Precio 2' : 'Precio 3'] }
+    }),
+    { column: columns.indexOf('Descripción'), type: 'textLength', operator: 'between', formula1: '0', formula2: String(PRODUCT_DESCRIPTION_MAX_LENGTH), optional: true, prompt: help['Descripción'] },
   )
   sheet['!ref'] = `A1:${XLSX.utils.encode_col(catalogColumn - 1)}${lastRow}`
   XLSX.utils.book_append_sheet(book, sheet, 'Productos')
@@ -138,8 +148,9 @@ export function readProductsWorkbook(buffer: ArrayBuffer, catalogs: ProductsImpo
   const sheet = book.Sheets.Productos
   if (!sheet?.['!ref']) throw new Error('El archivo debe contener la hoja Productos de la plantilla.')
   const range = XLSX.utils.decode_range(sheet['!ref'])
-  const modern = sheet.H1?.v === 'Impuesto 1'
-  const columns: readonly string[] = modern ? PRODUCTS_EXCEL_COLUMNS : LEGACY_PRODUCTS_EXCEL_COLUMNS
+  const current = sheet.E1?.v === 'Precio 1'
+  const modern = current || sheet.H1?.v === 'Impuesto 1'
+  const columns: readonly string[] = modern ? current ? PRODUCTS_EXCEL_COLUMNS : PREVIOUS_PRODUCTS_EXCEL_COLUMNS : LEGACY_PRODUCTS_EXCEL_COLUMNS
   if (range.e.r > 10000 || range.e.c >= columns.length + (modern ? 5 : 0)) throw new Error('El archivo no tiene el formato de la plantilla de productos.')
   if (Array.from({ length: Math.max(0, range.e.c + 1 - columns.length) }, (_, index) => index + columns.length).some(column => !sheet['!cols']?.[column]?.hidden)) throw new Error('El archivo no tiene el formato de la plantilla de productos.')
   if (columns.some((header, c) => {
@@ -154,12 +165,13 @@ export function readProductsWorkbook(buffer: ArrayBuffer, catalogs: ProductsImpo
   const taxCodeByLabel = new Map(productTaxChoices(catalogs).map(tax => [tax.value, tax.code]))
   for (let r = 1; r <= range.e.r; r++) {
     const sourceCells = columns.map((_, c) => sheet[XLSX.utils.encode_cell({ r, c })] as XLSX.CellObject | undefined)
-    if (!sourceCells.some(cell => cell?.f || String(cell?.v ?? '').trim())) continue
+    // The default unit alone does not turn an unused template line into a product.
+    if (!sourceCells.some((cell, c) => cell?.f || (c !== 3 && String(cell?.v ?? '').trim()))) continue
     if (rows.length >= PRODUCTS_IMPORT_LIMIT) throw new Error('El archivo admite máximo 1.000 productos.')
-    const cells = LEGACY_PRODUCTS_EXCEL_COLUMNS.map((header, c) => sourceCells[c === 0 ? 0 : columns.indexOf(header)])
+    const cells = LEGACY_PRODUCTS_EXCEL_COLUMNS.map((header, c) => sourceCells[c === 0 ? 0 : c === 4 ? 4 : columns.indexOf(header)])
     const values = cells.map(cell => String(cell?.v ?? '').trim())
     const [sku, name, kindText, unitValue, , categoryName, description, taxCodes, includesIva] = values
-    const unit = catalogs.units.find(item => item.code === unitValue || unitLabel(item) === unitValue)?.code ?? unitValue
+    const unit = unitValue ? catalogs.units.find(item => item.code === unitValue || unitLabel(item) === unitValue)?.code ?? unitValue : '94'
     const selectedTaxes = modern ? ['Impuesto 1', 'Impuesto 2', 'Impuesto 3'].map(header => String(sourceCells[columns.indexOf(header)]?.v ?? '').trim()) : taxCodes.split(';')
     const errors: string[] = []
     if (sourceCells.some(cell => cell?.f || cell?.t === 'e')) errors.push('Usa valores de texto o números, sin fórmulas ni errores de Excel.')
@@ -185,18 +197,19 @@ export function readProductsWorkbook(buffer: ArrayBuffer, catalogs: ProductsImpo
     for (const [index, priceColumn] of [4, 11, 14].entries()) {
       const nameColumn = index === 0 ? 9 : priceColumn + 1
       const enabledColumn = index === 0 ? 10 : priceColumn + 2
-      if (index > 0 && !values[priceColumn]) {
+      const priceCell = current ? sourceCells[4 + index] : cells[priceColumn]
+      const priceText = String(priceCell?.v ?? '').trim()
+      if (!priceText) {
         if (values[nameColumn] || values[enabledColumn]) errors.push(`Completa el precio ${index + 1} o deja vacíos su nombre y estado.`)
         continue
       }
-      if (index === 2 && !values[11]) errors.push('Completa el precio 2 antes de agregar el precio 3.')
-      const price = parsePrice(cells[priceColumn])
+      const price = parsePrice(priceCell)
       if (!Number.isFinite(price) || price <= 0 || !Number.isSafeInteger(Math.round(price * 100)) || Math.abs(price * 100 - Math.round(price * 100)) > 0.0001) errors.push(`El precio ${index + 1} debe ser mayor a 0, con hasta dos decimales y sin separadores de miles.`)
       const enabled = values[enabledColumn] ? parseBoolean(values[enabledColumn]) : true
       if (enabled === undefined) errors.push(`Precio ${index + 1} activo debe ser Sí o No.`)
       priceLists.push({ position: index + 1, name: values[nameColumn] || (index === 0 ? 'Precio general' : `Precio ${index + 1}`), price, enabled: enabled ?? true })
     }
-    if (!priceLists.some(item => item.enabled)) errors.push('Activa al menos un precio.')
+    if (priceLists.length && !priceLists.some(item => item.enabled)) errors.push('Activa al menos un precio.')
     const key = productImportKey(sku)
     const duplicate = existingKeys.has(key) ? 'El código ya existe en Jarvis.' : fileKeys.has(key) ? 'Código repetido en el archivo.' : ''
     if (!errors.length) fileKeys.add(key)

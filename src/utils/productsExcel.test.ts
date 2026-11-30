@@ -3,7 +3,7 @@ import * as XLSX from 'xlsx'
 import * as CFB from 'cfb'
 import type { JarvisTax } from '../types/jarvis'
 import { DEFAULT_PRODUCT_IVA_ID } from './productTaxes'
-import { createProductsTemplate, createProductsTemplateFile, LEGACY_PRODUCTS_EXCEL_COLUMNS, PRODUCTS_EXCEL_COLUMNS, readProductsWorkbook, type ProductsImportCatalogs } from './productsExcel'
+import { createProductsTemplate, createProductsTemplateFile, LEGACY_PRODUCTS_EXCEL_COLUMNS, PREVIOUS_PRODUCTS_EXCEL_COLUMNS, PRODUCTS_EXCEL_COLUMNS, readProductsWorkbook, type ProductsImportCatalogs } from './productsExcel'
 
 const tax = { id: 'tax-5', code: '1', name: 'IVA 5%', tax_type: 'IVA', rate: 5, category: 'IMPUESTO', is_active: true } as JarvisTax
 const catalogs: ProductsImportCatalogs = { units: [{ code: '94', name: 'Unidad' }, { code: 'KGM', name: 'Kilogramo' }], categories: [{ id: 'cat', name: 'Alimentos' }], taxes: [tax, { ...tax, id: 'inactive', code: '2', is_active: false }] }
@@ -20,28 +20,56 @@ function workbook(rows: unknown[][], edit?: (sheet: XLSX.WorkSheet) => void) {
 const read = (rows: unknown[][]) => readProductsWorkbook(workbook(rows), catalogs, [])
 function modernWorkbook(rows: unknown[][], edit?: (sheet: XLSX.WorkSheet) => void) {
   const book = createProductsTemplate(catalogs)
-  XLSX.utils.sheet_add_aoa(book.Sheets.Productos, rows, { origin: 'A2' })
+  XLSX.utils.sheet_add_aoa(book.Sheets.Productos, rows.map(row => [...row.slice(0, 5), row[11] ?? '', row[12] ?? '', ...row.slice(5, 11)]), { origin: 'A2' })
   edit?.(book.Sheets.Productos)
   return XLSX.write(book, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer
 }
 
 describe('Excel de productos Jarvis', () => {
-  it('genera una sola hoja con cinco obligatorios y catálogos ocultos', () => {
+  it.each([
+    ['', '', '', []],
+    ['', '', 700, [{ position: 3, name: 'Precio 3', price: 700, enabled: true }]],
+    [100, '', 700, [{ position: 1, name: 'Precio general', price: 100, enabled: true }, { position: 3, name: 'Precio 3', price: 700, enabled: true }]],
+    [100, 200, 300, [{ position: 1, name: 'Precio general', price: 100, enabled: true }, { position: 2, name: 'Precio 2', price: 200, enabled: true }, { position: 3, name: 'Precio 3', price: 300, enabled: true }]],
+  ])('conserva los tres precios opcionales e independientes: %s / %s / %s', (first, second, third, expected) => {
+    const input = modernWorkbook([['OPTIONAL', 'Producto sin precio obligatorio', 'Producto', '', first, '', '', '', '', '', '', second, third]])
+    const rows = readProductsWorkbook(input, catalogs, [])
+    expect(rows).toHaveLength(1)
+    expect(rows[0].errors).toEqual([])
+    expect(rows[0].payload?.unit).toBe('94')
+    expect(rows[0].payload?.priceLists).toEqual(expected)
+  })
+  it('mantiene compatibles las plantillas anteriores con un precio e impuestos separados', () => {
+    const book = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([[...PREVIOUS_PRODUCTS_EXCEL_COLUMNS], ['OLD', 'Anterior', 'Producto', '94', 500]]), 'Productos')
+    const rows = readProductsWorkbook(XLSX.write(book, { type: 'array', bookType: 'xlsx' }), catalogs, [])
+    expect(rows[0].payload?.priceLists).toEqual([{ position: 1, name: 'Precio general', price: 500, enabled: true }])
+  })
+  it('la unidad predeterminada no crea productos en las filas sin llenar', () => {
+    const book = createProductsTemplate(catalogs)
+    expect(book.Sheets.Productos.D2.v).toBe('94 — Unidad')
+    expect(book.Sheets.Productos.D1001.v).toBe('94 — Unidad')
+    expect(book.Sheets.Productos.E2.v).toBe('')
+    expect(book.Sheets.Productos.F2.v).toBe('')
+    expect(book.Sheets.Productos.G2.v).toBe('')
+    expect(() => readProductsWorkbook(XLSX.write(book, { type: 'array', bookType: 'xlsx' }), catalogs, [])).toThrow('está vacía')
+  })
+  it('genera una sola hoja con cuatro obligatorios y catálogos ocultos', () => {
     const buffer = createProductsTemplateFile(catalogs)
     const book = XLSX.read(buffer, { type: 'array', cellNF: true, cellStyles: true })
     expect(book.SheetNames).toEqual(['Productos'])
     expect(book.Sheets.Productos.A1.v).toBe('Código *')
-    expect(PRODUCTS_EXCEL_COLUMNS.filter(column => column.endsWith('*'))).toHaveLength(5)
+    expect(PRODUCTS_EXCEL_COLUMNS.filter(column => column.endsWith('*'))).toHaveLength(4)
     expect(book.Sheets.Productos.A2.z).toBe('@')
     expect(book.Sheets.Productos.A1001.z).toBe('@')
     expect(book.Sheets.Productos.E2.z).toBe('0.00')
-    expect(book.Sheets.Productos.M2.v).toBe('94 — Unidad')
-    expect(book.Sheets.Productos.N2.v).toBe('Alimentos')
-    expect(book.Sheets.Productos.O2.v).toBe('1 — IVA 5% (5 %)')
-    expect(book.Sheets.Productos.O3.v).toBe('IVA19 — IVA predeterminado (19 %)')
-    expect(book.Sheets.Productos.P2.v).toBe('Sí')
-    expect(book.Sheets.Productos.P3.v).toBe('No')
-    expect(book.Sheets.Productos['!cols']?.slice(11, 16).every(column => column.hidden)).toBe(true)
+    expect(book.Sheets.Productos.O2.v).toBe('94 — Unidad')
+    expect(book.Sheets.Productos.P2.v).toBe('Alimentos')
+    expect(book.Sheets.Productos.Q2.v).toBe('1 — IVA 5% (5 %)')
+    expect(book.Sheets.Productos.Q3.v).toBe('IVA19 — IVA predeterminado (19 %)')
+    expect(book.Sheets.Productos.R2.v).toBe('Sí')
+    expect(book.Sheets.Productos.R3.v).toBe('No')
+    expect(book.Sheets.Productos['!cols']?.slice(13, 18).every(column => column.hidden)).toBe(true)
     expect(() => readProductsWorkbook(buffer, catalogs, [])).toThrow('está vacía')
   })
   it('incluye desplegables y validaciones en el archivo descargable, con la cabecera congelada', () => {
@@ -49,7 +77,7 @@ describe('Excel de productos Jarvis', () => {
     const archive = CFB.read(new Uint8Array(buffer), { type: 'buffer' })
     const xml = new TextDecoder().decode(new Uint8Array(CFB.find(archive, '/xl/worksheets/sheet1.xml')!.content))
     for (const name of ['TiposProducto', 'UnidadesProducto', 'CategoriasProducto', 'ImpuestosProducto', 'BooleanosProducto']) expect(xml).toContain(`<formula1>${name}</formula1>`)
-    for (const column of ['C', 'D', 'F', 'H', 'I', 'J', 'K']) expect(xml).toContain(`sqref="${column}2:${column}1001"`)
+    for (const column of ['C', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'L', 'M']) expect(xml).toContain(`sqref="${column}2:${column}1001"`)
     expect(xml).not.toContain('sqref="A2:A1001"')
     expect(xml).not.toContain('ISTEXT(A2)')
     expect(xml).toContain('errorStyle="stop"')
@@ -95,7 +123,7 @@ describe('Excel de productos Jarvis', () => {
   it('no confunde los catálogos ocultos con productos y rechaza columnas adicionales visibles', () => {
     const input = modernWorkbook([['A', 'Producto', 'Producto', '94', 100]])
     expect(readProductsWorkbook(input, catalogs, [])).toHaveLength(1)
-    const visibleCatalog = modernWorkbook([['A', 'Producto', 'Producto', '94', 100]], sheet => { sheet['!cols']![11].hidden = false })
+    const visibleCatalog = modernWorkbook([['A', 'Producto', 'Producto', '94', 100]], sheet => { sheet['!cols']![13].hidden = false })
     expect(() => readProductsWorkbook(visibleCatalog, catalogs, [])).toThrow('formato')
   })
   it('admite el catálogo DIAN de más de 1.000 unidades sin contarlo como productos', () => {
@@ -132,14 +160,12 @@ describe('Excel de productos Jarvis', () => {
     { data: ['A1', 'Producto', '', '94', 100] },
     { data: ['A1', 'Producto', 'Otro', '94', 100] },
     { data: ['A1', 'Producto', 'Producto', 'UNKNOWN', 100] },
-    { data: ['A1', 'Producto', 'Producto', '94', ''] },
     { data: ['A1', 'Producto', 'Producto', '94', 100, 'Desconocida'] },
     { data: ['A1', 'Producto', 'Producto', '94', 100, '', 'a'.repeat(501)] },
     { data: ['A1', 'Producto', 'Producto', '94', 100, '', '', '2'] },
     { data: ['A1', 'Producto', 'Producto', '94', 100, '', '', '', 'Tal vez'] },
     { data: ['A1', 'Producto', 'Producto', '94', 100, '', '', '', '', '', 'No'] },
     { data: ['A1', 'Producto', 'Producto', '94', 100, '', '', '', '', '', '', '', 'Nombre sin precio'] },
-    { data: ['A1', 'Producto', 'Producto', '94', 100, '', '', '', '', '', '', '', '', '', 50] },
   ])('rechaza campos o listas inválidos: $data', ({ data }) => {
     const [row] = read([data])
     expect(row.errors.length).toBeGreaterThan(0)

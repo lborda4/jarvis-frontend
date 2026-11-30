@@ -67,7 +67,7 @@ export function TrackingEditor({ company, onClose, onSaved, inline = false }: { 
   return inline ? <section className="admin-card">{content}</section> : <Modal isOpen size="lg" onClose={onClose} busy={locked} labelledBy="tracking-editor-title">{content}</Modal>
 }
 
-export default function AdminTracking({ companies, loading, onUpdated, onCreate, initialStatus = '', advisor = false, onEdit, clientHref }: { companies: AdminCompanyListItem[]; loading: boolean; onUpdated: (company: AdminCompanyListItem) => void; onCreate: () => void; initialStatus?: string; advisor?: boolean; onEdit?: (company: AdminCompanyListItem) => void; clientHref?: (company: AdminCompanyListItem) => string }) {
+export default function AdminTracking({ companies, loading, onUpdated, onCreate, initialStatus = '', advisor = false, onEdit, clientHref, onLink }: { companies: AdminCompanyListItem[]; loading: boolean; onUpdated: (company: AdminCompanyListItem) => void; onCreate: () => void; initialStatus?: string; advisor?: boolean; onLink?: () => void; onEdit?: (company: AdminCompanyListItem) => void; clientHref?: (company: AdminCompanyListItem) => string }) {
   const [search, setSearch] = useState('')
   const [plan, setPlan] = useState('')
   const [lifecycle, setLifecycle] = useState('')
@@ -93,7 +93,7 @@ export default function AdminTracking({ companies, loading, onUpdated, onCreate,
     const anchor = document.createElement('a'); anchor.href = url; anchor.download = `seguimiento-${today}.csv`; anchor.click(); window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
   return <section className="tracking" aria-label="Seguimiento de clientes">
-    <div className="tracking__heading"><div><h2>Seguimiento de clientes</h2><p>Comerciales, planes y vencimientos en un solo lugar.</p></div><Button variant="primary" onClick={onCreate}>+ Nuevo cliente</Button></div>
+    <div className="tracking__heading"><div><h2>Seguimiento de clientes</h2><p>Comerciales, planes y vencimientos en un solo lugar.</p></div><div className="tracking__heading-actions">{onLink && <Button variant="outline" onClick={onLink}>Vincular empresa existente</Button>}<Button variant="primary" onClick={onCreate}>+ Nuevo cliente</Button></div></div>
     <div className="tracking__stats">
       {[{ label: 'Clientes totales', value: companies.length, detail: `${active} activos · ${companies.length - active} inactivos`, tone: 'blue' }, { label: 'Próximos a vencer', value: count(['DUE_SOON', 'DUE_TODAY']), detail: 'Hoy y en los próximos 7 días', tone: 'teal' }, { label: 'Vencidos', value: count(['OVERDUE']), detail: 'Requieren seguimiento', tone: 'red' }].map(card => <div key={card.label} className="tracking__stat"><span aria-hidden="true" className={`tracking__stat-icon tracking__stat-icon--${card.tone}`}><SummaryIcon kind={card.tone} /></span><div><span>{card.label}</span><strong>{loading ? '—' : card.value}</strong><small>{card.detail}</small></div></div>)}
     </div>

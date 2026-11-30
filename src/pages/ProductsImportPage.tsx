@@ -119,11 +119,11 @@ export default function ProductsImportPage() {
       <p role="status">Seleccionados: {selectedCount} de {pending} pendientes válidos.</p>
       <div className="productos-import__table-wrap" tabIndex={0} aria-label="Revisión de productos del Excel">
         <table className="integration-table">
-          <thead><tr><th scope="col"><ImportSelectionCheckbox label="Seleccionar todos los registros válidos" checked={selection.allSelected} indeterminate={selection.someSelected} disabled={busy || selection.noneAvailable} onChange={selection.toggleAll} /></th><th>Fila</th><th>Código</th><th>Nombre</th><th>Precio de venta</th><th>Resultado</th></tr></thead>
+          <thead><tr><th scope="col"><ImportSelectionCheckbox label="Seleccionar todos los registros válidos" checked={selection.allSelected} indeterminate={selection.someSelected} disabled={busy || selection.noneAvailable} onChange={selection.toggleAll} /></th><th>Fila</th><th>Código</th><th>Nombre</th><th>Precio 1</th><th>Precio 2</th><th>Precio 3</th><th>Resultado</th></tr></thead>
           <tbody>{visible.map(row => <tr key={row.row}>
             <td><ImportSelectionCheckbox label={`Seleccionar fila ${row.row}`} checked={selection.isSelected(row)} disabled={busy || !selection.isEligible(row)} onChange={() => selection.toggle(row)} /></td>
             <td>{row.row}</td><td>{row.sku}</td><td>{row.name || '—'}</td>
-            <td>{row.payload?.priceLists[0]?.price.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) ?? '—'}</td>
+            {[1, 2, 3].map(position => <td key={position}>{row.payload?.priceLists.find(price => price.position === position)?.price.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) ?? '—'}</td>)}
             <td><strong className={`productos-import__status productos-import__status--${row.status}`}>{statusLabels[row.status]}</strong>
               {row.errors.length > 0 ? <ul>{row.errors.map(message => <li key={message}>{message}</li>)}</ul> : row.message && <span>{row.message}</span>}
             </td>

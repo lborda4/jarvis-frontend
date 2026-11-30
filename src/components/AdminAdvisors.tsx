@@ -38,10 +38,10 @@ function ClientList({ advisor, companies, busy, onAssign, onClose }: { advisor: 
   const [search, setSearch] = useState('')
   const rows = advisor.clients.filter(item => `${item.name} ${item.nit}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))
   const current = Math.min(page, Math.max(1, Math.ceil(rows.length / 10)))
-  const available = companies.filter(company => !company.advisorId)
+  const available = companies.filter(company => !company.isDemo && company.advisorId !== advisor.id)
   return <section className="admin-card advisors__clients"><div className="advisors__heading"><h2>Clientes de {advisor.name}</h2><Button variant="outline" disabled={busy} onClick={onClose}>Cerrar</Button></div>
     <form className="advisors__assign" onSubmit={event => { event.preventDefault(); if (companyId) void onAssign(companyId).then(() => setCompanyId('')) }}>
-      <label className="admin-form__field">Asignar cliente<select value={companyId} onChange={event => setCompanyId(event.target.value)} disabled={busy} required><option value="">Selecciona un cliente</option>{available.map(item => <option key={item.id} value={item.id}>{item.name} · {item.nit}</option>)}</select></label><Button type="submit" disabled={busy || !companyId}>Asignar</Button>
+      <label className="admin-form__field">Vincular empresa existente<select value={companyId} onChange={event => setCompanyId(event.target.value)} disabled={busy} required><option value="">Selecciona una empresa</option>{available.map(item => <option key={item.id} value={item.id}>{item.name} · NIT {item.nit} · {item.commercial || 'Sin comercial asignado'}</option>)}</select></label><Button type="submit" disabled={busy || !companyId}>{available.find(item => item.id === companyId)?.advisorId ? 'Reasignar' : 'Vincular'}</Button>
     </form>
     <label className="admin-form__field advisors__search">Buscar cliente<input type="search" value={search} onChange={event => { setSearch(event.target.value); setPage(1) }} placeholder="Nombre o NIT" /></label>
     <div className="advisors__table-wrap"><table className="advisors__table"><thead><tr><th>Cliente</th><th>NIT</th><th>Acciones</th></tr></thead><tbody>{rows.slice((current - 1) * 10, current * 10).map(client => <tr key={client.id}><td data-label="Cliente"><Link to={`/admin/clientes/${encodeURIComponent(client.id)}`}>{client.name}</Link></td><td data-label="NIT">{client.nit}</td><td data-label="Acciones"><Button size="sm" variant="outline" disabled={busy} onClick={() => void onAssign(client.id, true)}>Desvincular</Button></td></tr>)}{!rows.length && <tr><td colSpan={3}>No hay clientes para mostrar.</td></tr>}</tbody></table></div>
@@ -120,7 +120,7 @@ export default function AdminAdvisors({ companies, onCompanyAssigned }: { compan
   const assign = async (companyId: string, remove = false) => {
     if (!selected || busy) return
     setBusy(true); setError(''); setNotice(null)
-    try { const result = await assignAdvisorClient(selected.id, companyId, remove); update(result.advisor); onCompanyAssigned(companyId, remove ? null : selected.id, remove ? null : selected.name); setNotice({ status: 'SENT', message: remove ? 'Cliente desvinculado.' : 'Cliente asignado.' }) }
+    try { const result = await assignAdvisorClient(selected.id, companyId, remove, companies.find(item => item.id === companyId)?.advisorId ?? null); setItems(current => current.map(item => item.id === result.advisor.id ? result.advisor : { ...item, clients: item.clients.filter(client => client.id !== companyId) })); onCompanyAssigned(companyId, remove ? null : selected.id, remove ? null : selected.name); setNotice({ status: 'SENT', message: remove ? 'Cliente desvinculado.' : 'Cliente asignado.' }) }
     catch (failure) { setError(getApiErrorMessage(failure, 'No se pudo cambiar la asignación del cliente.')) }
     finally { setBusy(false) }
   }

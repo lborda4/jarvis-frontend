@@ -103,8 +103,10 @@ export async function addAdminCompanyComment(companyId: string, text: string): P
   return (await apiClient.post<import('../types/admin').AdminCompanyDetails>(`${ADMIN_COMPANIES_ENDPOINT}/${encodeURIComponent(companyId)}/comments`, { text })).data
 }
 
-export async function updateAdminCompanyProfile(companyId: string, request: { name: string; responsible: import('../types/admin').AdminCompanyResponsible | null; commercial: string | null; registrationEmail?: string }): Promise<import('../types/admin').AdminCompanyDetails> {
-  return (await apiClient.patch<import('../types/admin').AdminCompanyDetails>(`${ADMIN_COMPANIES_ENDPOINT}/${encodeURIComponent(companyId)}/profile`, request)).data
+export async function updateAdminCompanyProfile(companyId: string, request: { name: string; responsible: import('../types/admin').AdminCompanyResponsible | null; commercial?: string | null; advisorId?: string | null; expectedAdvisorId?: string | null; registrationEmail?: string }): Promise<import('../types/admin').AdminCompanyDetails> {
+  const response = await apiClient.patch<import('../types/admin').AdminCompanyDetails>(`${ADMIN_COMPANIES_ENDPOINT}/${encodeURIComponent(companyId)}/profile`, request)
+  for (const prefix of ['admin:advisors', 'admin:companies', 'admin:company-details', 'advisor:dashboard']) invalidateQueryCache(prefix)
+  return response.data
 }
 
 export async function updateCompanyTracking(companyId: string, request: { commercial: string | null; billingMonths: number; paymentReceived?: boolean; expectedDueDate?: string | null; expectedJarvisCycleId?: string | null; expectedLastPaidAt?: string | null }) {

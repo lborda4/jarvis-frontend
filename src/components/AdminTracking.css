@@ -1,6 +1,7 @@
 .tracking { display: grid; gap: 1.25rem; color: var(--jarvis-text); }
 .admin-page.admin-page--tracking { width: min(100%, 1440px); }
 .tracking__heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.tracking__heading-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .tracking__heading h2 { margin: 0 0 .35rem; font-size: var(--text-h1); }
 .tracking__heading p, .tracking__muted { margin: 0; color: var(--jarvis-text-muted); font-size: var(--text-base); line-height: var(--line-height-relaxed); }
 .tracking__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
