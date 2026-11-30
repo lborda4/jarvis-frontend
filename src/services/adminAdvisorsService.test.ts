@@ -1,15 +1,15 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { apiClient } from './apiClient'
-import { convertUserToAdvisor, lookupAdvisorConversionUser } from './adminAdvisorsService'
+import { convertUserToAdvisor, fetchAdvisorConversionUsers } from './adminAdvisorsService'
 
 vi.mock('./apiClient', () => ({ apiClient: { get: vi.fn(), post: vi.fn() } }))
 beforeEach(() => vi.clearAllMocks())
 
-it('busca una cuenta existente por correo sin crear ni convertir usuarios', async () => {
+it('carga los usuarios disponibles sin crear ni convertir cuentas', async () => {
   const user = { id: 'existing', name: 'Usuario', email: 'user@example.test', canConvert: true }
-  vi.mocked(apiClient.get).mockResolvedValue({ data: { user } })
-  await expect(lookupAdvisorConversionUser(user.email)).resolves.toEqual({ user })
-  expect(apiClient.get).toHaveBeenCalledWith('/admin/advisors/existing-user', { params: { email: user.email } })
+  vi.mocked(apiClient.get).mockResolvedValue({ data: { items: [user] } })
+  await expect(fetchAdvisorConversionUsers()).resolves.toEqual({ items: [user] })
+  expect(apiClient.get).toHaveBeenCalledWith('/admin/advisors/existing-users')
   expect(apiClient.post).not.toHaveBeenCalled()
 })
 

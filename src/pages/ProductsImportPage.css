@@ -8,10 +8,11 @@
 .productos-import__table-wrap { overflow-x: auto; border: 1px solid var(--jarvis-border); border-radius: var(--r-sm); }
 .productos-import__table-wrap table { width: 100%; table-layout: fixed; border-collapse: collapse; }
 .productos-import .productos-import__table-wrap .integration-table :is(th, td) { padding: .6rem .45rem; text-align: left; vertical-align: top; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
-.productos-import__table-wrap th:first-child { width: 6%; }
-.productos-import__table-wrap th:nth-child(2) { width: 17%; }
-.productos-import__table-wrap th:nth-child(3) { width: 25%; }
-.productos-import__table-wrap th:nth-child(4) { width: 18%; }
+.productos-import__table-wrap th:first-child { width: 2.75rem; }
+.productos-import__table-wrap th:nth-child(2) { width: 6%; }
+.productos-import__table-wrap th:nth-child(3) { width: 17%; }
+.productos-import__table-wrap th:nth-child(4) { width: 25%; }
+.productos-import__table-wrap th:nth-child(5) { width: 18%; }
 .productos-import__table-wrap th { position: sticky; top: 0; background: var(--jarvis-gray-50); }
 .productos-import__table-wrap td { border-top: 1px solid var(--jarvis-border); overflow-wrap: anywhere; }
 .productos-import__table-wrap ul { margin: .3rem 0 0; padding-left: 1.2rem; }

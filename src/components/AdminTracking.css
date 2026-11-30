@@ -3,7 +3,7 @@
 .tracking__heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 .tracking__heading h2 { margin: 0 0 .35rem; font-size: var(--text-h1); }
 .tracking__heading p, .tracking__muted { margin: 0; color: var(--jarvis-text-muted); font-size: var(--text-base); line-height: var(--line-height-relaxed); }
-.tracking__stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+.tracking__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
 .tracking__stat { background: var(--jarvis-white); border: 1px solid var(--jarvis-border); border-radius: var(--r-lg); padding: 1.15rem; display: flex; align-items: flex-start; gap: .85rem; }
 .tracking__stat strong { display: block; font-size: var(--text-3xl); margin: .3rem 0; color: var(--jarvis-text); }
 .tracking__stat small, .tracking__stat div > span { font-size: var(--text-sm); color: var(--jarvis-text-muted); }

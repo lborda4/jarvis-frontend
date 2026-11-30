@@ -63,11 +63,11 @@ it.each([
   const html = renderToStaticMarkup(<MemoryRouter><SalesInvoicePage {...props} /></MemoryRouter>)
   expect(html.includes('Orden de compra (opcional)')).toBe(visible)
   if (visible) {
-    const section = html.match(/<section class="ds-individual__section"><h2 class="ds-individual__purchase-order-title">Orden de compra \(opcional\)<\/h2>[\s\S]*?<\/section>/)?.[0]
+    const section = html.match(/<section[^>]*aria-labelledby="purchase-order-label"[^>]*>[\s\S]*?<\/section>/)?.[0]
     expect(section).toBeDefined()
     expect(section).toContain('<span>Prefijo</span>')
     expect(section).toContain('<span>Consecutivo</span>')
-    expect(section).toContain('<span>Fecha</span>')
+    expect(section).toContain('<span>Fecha de la orden</span>')
     expect(section).toContain('date-picker__trigger')
   }
 })

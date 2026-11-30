@@ -30,6 +30,7 @@ describe('Excel de productos Jarvis', () => {
     const buffer = createProductsTemplateFile(catalogs)
     const book = XLSX.read(buffer, { type: 'array', cellNF: true, cellStyles: true })
     expect(book.SheetNames).toEqual(['Productos'])
+    expect(book.Sheets.Productos.A1.v).toBe('Código *')
     expect(PRODUCTS_EXCEL_COLUMNS.filter(column => column.endsWith('*'))).toHaveLength(5)
     expect(book.Sheets.Productos.A2.z).toBe('@')
     expect(book.Sheets.Productos.A1001.z).toBe('@')
@@ -49,10 +50,23 @@ describe('Excel de productos Jarvis', () => {
     const xml = new TextDecoder().decode(new Uint8Array(CFB.find(archive, '/xl/worksheets/sheet1.xml')!.content))
     for (const name of ['TiposProducto', 'UnidadesProducto', 'CategoriasProducto', 'ImpuestosProducto', 'BooleanosProducto']) expect(xml).toContain(`<formula1>${name}</formula1>`)
     for (const column of ['C', 'D', 'F', 'H', 'I', 'J', 'K']) expect(xml).toContain(`sqref="${column}2:${column}1001"`)
+    expect(xml).not.toContain('sqref="A2:A1001"')
+    expect(xml).not.toContain('ISTEXT(A2)')
     expect(xml).toContain('errorStyle="stop"')
     expect(xml).toContain('AND(ISNUMBER(E2),E2&gt;0,ROUND(E2,2)=E2)')
     expect(xml).toContain('topLeftCell="A2"')
     expect(xml).toContain('state="frozen"')
+  })
+  it.each([123, 0, -123, 12.5, '000123', 'ABC', 'p-001', 'áÑ / #@&+._', '=ABC', '001234567890123456789'])('acepta el código libre %s sin alterar su contenido', code => {
+    const [row] = readProductsWorkbook(modernWorkbook([[code, 'Producto', 'Producto', '94', 100]]), catalogs, [])
+    expect(row.errors).toEqual([])
+    expect(row.status).toBe('ready')
+    expect(row.sku).toBe(String(code))
+    expect(row.payload?.sku).toBe(String(code))
+  })
+  it('sigue leyendo la plantilla con impuestos separados y el encabezado anterior', () => {
+    const input = modernWorkbook([['000123', 'Producto', 'Producto', '94', 100]], sheet => { sheet.A1.v = 'Código / SKU *' })
+    expect(readProductsWorkbook(input, catalogs, [])[0].payload?.sku).toBe('000123')
   })
   it('importa las opciones legibles de los desplegables y conserva ceros, decimales e impuestos', () => {
     const input = modernWorkbook([['000123', 'Producto', 'Producto', '94 — Unidad', 1250.5, 'Alimentos', 'Descripción',

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AdminIcon, HomeIcon, PackageIcon } from './icons/SidebarIcons'
+import SidebarBrand from './SidebarBrand'
 import './AdminSidebar.css'
 
 const sections = [
@@ -19,11 +20,10 @@ export default function AdminSidebar({ active, onChange, onLogout }: {
 }) {
   const [open, setOpen] = useState(false)
   return <aside className="admin-sidebar" aria-label="Panel de administración">
-    <div className="admin-sidebar__brand">
-      <img src="/logo5.png" alt="Jarvis" />
-      <span>Panel de administración</span>
+    <SidebarBrand>
+      <span className="app-sidebar__brand-title">Panel de administración</span>
       <button className="admin-sidebar__toggle" type="button" aria-expanded={open} aria-controls="admin-sidebar-menu" onClick={() => setOpen(value => !value)}>{open ? 'Cerrar menú' : 'Abrir menú'}</button>
-    </div>
+    </SidebarBrand>
     <div id="admin-sidebar-menu" className={`admin-sidebar__menu${open ? ' admin-sidebar__menu--open' : ''}`}>
       <span className="admin-sidebar__caption">ADMINISTRACIÓN</span>
       <div className="admin-sidebar__sections" role="tablist" aria-label="Secciones de administración" aria-orientation="vertical">

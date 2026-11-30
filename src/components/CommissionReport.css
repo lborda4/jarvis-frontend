@@ -20,4 +20,5 @@
 .advisor-preview h3 { margin: 0 0 var(--space-3); font-size: var(--text-xl); font-weight: var(--font-weight-heading); }
 .advisor-preview p { display: flex; justify-content: space-between; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-2) 0; }
 .advisor-preview small { font-size: var(--text-sm); color: var(--jarvis-text-muted); }
+.advisor-preview .advisor-preview__total { border-top: 1px solid var(--jarvis-primary-border); padding-top: var(--space-3); margin-top: var(--space-3); }
 @media (max-width: 650px) { .commission-report__table table, .commission-report__table tbody, .commission-report__table tr, .commission-report__table td { display: block; } .commission-report__table thead { display: none; } .commission-report__table td { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: var(--space-2); } .commission-report__table td::before { content: attr(data-label); color: var(--jarvis-text-muted); } .commission-report__table td[colspan] { display: block; } }

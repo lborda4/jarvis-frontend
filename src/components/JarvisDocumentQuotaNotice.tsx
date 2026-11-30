@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import { useSubscriptionAccess } from '../context/SubscriptionAccessContext'
 import { useIntegrationSetup } from '../context/IntegrationSetupContext'
 import { observeJarvisQuota } from '../services/jarvisQuotaRefresh'
@@ -31,7 +32,8 @@ export default function JarvisDocumentQuotaNotice() {
     <section className="jarvis-quota-notice" role="alert" aria-labelledby="jarvis-quota-notice-title">
       <h2 id="jarvis-quota-notice-title">Te has quedado sin documentos disponibles</h2>
       <p>Has utilizado todos los documentos electrónicos de tu paquete actual.</p>
-      <p>Para continuar emitiendo documentos, comunícate con tu asesor de JARVIS y solicita una nueva recarga.</p>
+      <p>Consulta las recargas disponibles para continuar emitiendo documentos.</p>
+      <Link className="btn btn--primary btn--md" to="/configuracion/mi-plan-y-pagos?tab=topups">Recargar documentos</Link>
     </section>
   )
 }

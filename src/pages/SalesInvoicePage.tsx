@@ -1040,24 +1040,32 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
           </div>
         </section>
 
-        {!isNote && !supportDocument && <section className="ds-individual__section">
-          <h2 className="ds-individual__purchase-order-title">Orden de compra (opcional)</h2>
-          <div className="ds-individual__purchase-order-grid">
-            <label className={`ds-individual__field${fieldErrors.purchaseOrder ? ' is-invalid' : ''}`}>
-              <span>Prefijo</span>
-              <input value={purchaseOrder.prefix} placeholder="Ej. OC-" onChange={e => setPurchaseOrder(current => ({ ...current, prefix: e.target.value }))} />
-            </label>
-            <label className={`ds-individual__field${fieldErrors.purchaseOrder ? ' is-invalid' : ''}`}>
-              <span>Consecutivo</span>
-              <input value={purchaseOrder.consecutive} placeholder="Ej. 12345" onChange={e => setPurchaseOrder(current => ({ ...current, consecutive: e.target.value }))} />
-            </label>
-            <label className={`ds-individual__field ds-individual__field--date${fieldErrors.purchaseOrder ? ' is-invalid' : ''}`}>
-              <span>Fecha</span>
-              <DatePicker value={purchaseOrder.issueDate} onChange={value => setPurchaseOrder(current => ({ ...current, issueDate: value }))} invalid={Boolean(fieldErrors.purchaseOrder)} />
-            </label>
+        {!isNote && !supportDocument && <section className="ds-individual__section" aria-labelledby="purchase-order-label">
+          <div className="ds-individual__info-grid ds-individual__purchase-order">
+            <div className="ds-individual__col">
+              <div className={`ds-individual__field${fieldErrors.purchaseOrder ? ' is-invalid' : ''}`}>
+                <span id="purchase-order-label">Orden de compra (opcional)</span>
+                <div className="ds-individual__purchase-order-number" role="group" aria-labelledby="purchase-order-label">
+                  <label className="ds-individual__purchase-order-part">
+                    <span>Prefijo</span>
+                    <input value={purchaseOrder.prefix} placeholder="Prefijo, ej. OC" onChange={e => setPurchaseOrder(current => ({ ...current, prefix: e.target.value }))} />
+                  </label>
+                  <label className="ds-individual__purchase-order-part">
+                    <span>Consecutivo</span>
+                    <input value={purchaseOrder.consecutive} placeholder="Consecutivo, ej. 12345" onChange={e => setPurchaseOrder(current => ({ ...current, consecutive: e.target.value }))} />
+                  </label>
+                </div>
+                <p className="ds-individual__purchase-order-hint">Ejemplo: OC- y 12345 forman OC-12345.</p>
+                {fieldErrors.purchaseOrder && <p className="ds-individual__error" role="alert">{fieldErrors.purchaseOrder}</p>}
+              </div>
+            </div>
+            <div className="ds-individual__col">
+              <label className={`ds-individual__field ds-individual__field--date${fieldErrors.purchaseOrder ? ' is-invalid' : ''}`}>
+                <span>Fecha de la orden</span>
+                <DatePicker value={purchaseOrder.issueDate} onChange={value => setPurchaseOrder(current => ({ ...current, issueDate: value }))} invalid={Boolean(fieldErrors.purchaseOrder)} />
+              </label>
+            </div>
           </div>
-          <p className="ds-individual__purchase-order-hint">Incluye el separador en el prefijo, si aplica. Ejemplo: OC- y 12345 forman OC-12345.</p>
-          {fieldErrors.purchaseOrder && <p className="ds-individual__error" role="alert">{fieldErrors.purchaseOrder}</p>}
         </section>}
 
         {/* Detalle productos/servicios */}

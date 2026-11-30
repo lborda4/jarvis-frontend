@@ -1,0 +1,22 @@
+import { beforeEach, expect, it, vi } from 'vitest'
+import { apiClient } from './apiClient'
+import { cancelBillingOrder, createBillingOrder, fetchBillingOrders, startBillingCheckout } from './billingService'
+vi.mock('./apiClient', () => ({ apiClient: { get: vi.fn(), post: vi.fn() } }))
+beforeEach(() => { vi.clearAllMocks(); vi.mocked(apiClient.get).mockResolvedValue({ data: {} }); vi.mocked(apiClient.post).mockResolvedValue({ data: {} }) })
+it('uses the authenticated company endpoints and preserves the purchase reference on retries', async () => {
+  const input = { clientRequestId: 'request', kind: 'TOP_UP' as const, topUpCodes: ['documents_10'], snapshot: { dueDate: null, integrations: [] } }
+  await createBillingOrder(input)
+  await createBillingOrder(input)
+  expect(apiClient.post).toHaveBeenCalledTimes(2)
+  expect(apiClient.post).toHaveBeenLastCalledWith('/billing/orders', input)
+  expect(input).not.toHaveProperty('companyId')
+  expect(input).not.toHaveProperty('amountCents')
+})
+it('keeps payment initiation separate from cancellation and does not mark purchases paid', async () => {
+  await fetchBillingOrders(2)
+  expect(apiClient.get).toHaveBeenCalledWith('/billing/orders', { params: { page: 2, pageSize: 10 }, signal: undefined })
+  await startBillingCheckout('order')
+  await cancelBillingOrder('order')
+  expect(apiClient.post).toHaveBeenNthCalledWith(1, '/billing/orders/order/checkout')
+  expect(apiClient.post).toHaveBeenNthCalledWith(2, '/billing/orders/order/cancel')
+})

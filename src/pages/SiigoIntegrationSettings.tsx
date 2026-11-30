@@ -1,3 +1,4 @@
+import ConfigurationTabs from '../components/ConfigurationTabs'
 import SiigoDocumentQuotasSettings from '../components/SiigoDocumentQuotasSettings'
 import CompanyAiSettings from '../components/CompanyAiSettings'
 import InviteAccountant from '../components/InviteAccountant'
@@ -148,7 +149,7 @@ function SiigoIntegrationSettings() {
   return (
     <main className="settings-page integration-page">
       <PageHeader
-        title="Configuración de integración SIIGO"
+        title="Configuración inicial"
         actions={
           <button
             type="button"
@@ -167,6 +168,7 @@ function SiigoIntegrationSettings() {
         }
       />
 
+      <ConfigurationTabs setupPath="/configuracion/integracion-siigo" />
       {isRefreshingSiigo && (
         <LoadingIndicator message="Actualizando catálogos y comprobantes desde SIIGO..." />
       )}

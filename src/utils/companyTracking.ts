@@ -24,7 +24,7 @@ export function trackingDueDate(company: Pick<AdminCompanyListItem, 'subscriptio
   const jarvis = company.integrations?.find(item => item.provider === 'JARVIS')
   if (!jarvis) return company.subscriptionDueDate ?? null
   const endsAt = jarvis.jarvisCertificateTerm?.endsAt
-  if (!endsAt || !Number.isFinite(Date.parse(endsAt))) return null
+  if (!endsAt || !Number.isFinite(Date.parse(endsAt))) return company.subscriptionDueDate ?? null
   return colombiaToday(new Date(endsAt))
 }
 export function trackingRenewalDueDate(company: Pick<AdminCompanyListItem, 'subscriptionDueDate'>, months: number, today = colombiaToday()): string | null {

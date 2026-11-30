@@ -26,6 +26,7 @@ import { SiigoSetupProvider } from './context/SiigoSetupContext'
 import { SiigoCatalogProvider } from './context/SiigoCatalogContext'
 import { ImportSessionProvider } from './context/ImportSessionContext'
 import AppLayout from './layout/AppLayout'
+import BillingPage from './pages/BillingPage'
 import SalesInvoicePage from './pages/SalesInvoicePage'
 import JarvisReportsPage from './pages/JarvisReportsPage'
 import SalesInvoiceListPage from './pages/SalesInvoiceListPage'
@@ -69,6 +70,7 @@ function App() {
               <Route element={<CompanyApplicationProviders />}>
               <Route element={<AppLayout />}>
                 <Route path="/inicio" element={<DefaultAppRedirect />} />
+                <Route path="/configuracion/mi-plan-y-pagos" element={<BillingPage />} />
                 <Route path="/reportes" element={<JarvisReportsPage />} />
                 <Route path="/nomina" element={<PayrollPage />} />
                 <Route path="/nomina/nueva" element={<PayrollPage />} />

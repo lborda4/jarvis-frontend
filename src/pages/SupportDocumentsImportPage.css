@@ -9,6 +9,7 @@
 .support-import__table-wrap table { width: 100%; table-layout: fixed; border-collapse: collapse; }
 .support-import .support-import__table-wrap .integration-table :is(th, td) { padding: .6rem .45rem; min-width: 0; text-align: left; vertical-align: top; white-space: normal; overflow-wrap: anywhere; }
 .support-import__col--reference { width: 9%; }
+.support-import__col--selection { width: 2.75rem; }
 .support-import__col--identification { width: 12%; }
 .support-import__col--company { width: 15%; }
 .support-import__col--product { width: 16%; }

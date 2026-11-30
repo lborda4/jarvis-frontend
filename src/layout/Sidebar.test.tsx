@@ -11,6 +11,7 @@ vi.mock('../context/AuthContext', () => ({ useAuth: () => ({
 }) }))
 vi.mock('../context/IntegrationSetupContext', () => ({ useIntegrationSetup: () => ({
   isJarvisCompany: true, integrationMode: 'jarvis', documentQuotas: {},
+  hasSupportDocumentAccess: true,
   setupPath: '/configuracion/integracion-jarvis',
 }) }))
 
@@ -19,6 +20,13 @@ function render(modules?: JarvisModule[], pathname = '/') {
   state.modules = modules
   return renderToStaticMarkup(<MemoryRouter initialEntries={[pathname]}><Sidebar isOpen onClose={() => {}} onOpen={() => {}} /></MemoryRouter>)
 }
+it('keeps plan and payments available in configuration for payroll-only companies', () => {
+  const html = render(['PAYROLL'], '/configuracion/mi-plan-y-pagos')
+  expect(html).toContain('Configuración inicial')
+  expect(html).toContain('href="/configuracion/integracion-jarvis"')
+  expect(html).toContain('href="/configuracion/mi-plan-y-pagos"')
+  expect(html).toContain('Mi plan y pagos')
+})
 it('oculta nómina cuando solo se elige facturación', () => {
   const html = render(['BILLING'])
   expect(html).toContain('Documentos electrónicos')
@@ -49,4 +57,23 @@ it('muestra solo nóminas y empleados en el menú desplegado de nómina', () => 
   expect(html).toContain('href="/nomina"')
   expect(html).toContain('href="/nomina/empleados"')
   expect(html).not.toContain('href="/nomina/configuracion"')
+})
+
+it('abre únicamente la rama del documento actual al entrar por una ruta interna', () => {
+  const html = render(['BILLING', 'PAYROLL'], '/documento-soporte/importar')
+  expect(html.match(/aria-expanded="true"/g)).toHaveLength(2)
+  expect(html).toContain('id="sidebar-group-documentos-electronicos"')
+  expect(html).toContain('id="sidebar-group-documento-soporte-grupo"')
+  expect(html).not.toContain('id="sidebar-group-factura-venta-grupo"')
+  expect(html).not.toContain('id="sidebar-group-categorias"')
+  expect(html).not.toContain('id="sidebar-group-nomina-electronica"')
+  expect(html).toMatch(/class="app-sidebar__child-link app-sidebar__child-link--active[^\"]*"[^>]*href="\/documento-soporte"/)
+})
+
+it('distingue empleados de nóminas al marcar la página actual', () => {
+  const html = render(['BILLING', 'PAYROLL'], '/nomina/empleados')
+  expect(html.match(/aria-expanded="true"/g)).toHaveLength(1)
+  expect(html.match(/aria-current="page"/g)).toHaveLength(1)
+  expect(html).toContain('id="sidebar-group-nomina-electronica"')
+  expect(html).not.toContain('id="sidebar-group-documentos-electronicos"')
 })

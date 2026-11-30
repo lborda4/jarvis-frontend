@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import useImportSelection from '../../hooks/useImportSelection'
+import ImportSelectionCheckbox from '../../components/ImportSelectionCheckbox'
 import XLSX from 'xlsx-js-style'
 import { styleExcelTemplate } from '../../utils/excelTemplateStyle'
 import {
@@ -36,6 +38,10 @@ export default function PayrollImport({
 }: Props) {
   const [preview, setPreview] = useState<Preview[]>([]),
     [error, setError] = useState('')
+  const selection = useImportSelection(preview, row => !row.errors.length && !row.saved)
+  const [working, setWorking] = useState(false)
+  const workingRef = useRef(false)
+  const actionsDisabled = busy || working
   const template = () => {
     const book = XLSX.utils.book_new()
     if (kind === 'employees')
@@ -115,11 +121,16 @@ export default function PayrollImport({
     )
   }
   const read = async (file?: File) => {
-    if (!file) return
+    if (!file || busy || workingRef.current) return
+    workingRef.current = true
+    setWorking(true)
     setError('')
     setPreview([])
+    selection.reset()
     if (file.size > 5 * 1024 * 1024) {
       setError('El archivo no debe superar 5 MB.')
+      workingRef.current = false
+      setWorking(false)
       return
     }
     try {
@@ -316,54 +327,65 @@ export default function PayrollImport({
       setPreview(result)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo leer el archivo.')
+    } finally {
+      workingRef.current = false
+      setWorking(false)
     }
   }
   const save = async () => {
-    await run(
-      async () => {
-        for (const row of preview.filter((p) => !p.errors.length && !p.saved)) {
-          try {
-            if (row.employee) await payrollService.employees(row.employee)
-            else if (row.state) await payrollService.save(row.id, row.state)
-            setPreview((old) =>
-              old.map((p) => (p.id === row.id ? { ...p, saved: true } : p)),
-            )
-          } catch {
-            setPreview((old) =>
-              old.map((p) =>
-                p.id === row.id
-                  ? {
-                      ...p,
-                      errors: [
-                        'No se guardó. Revisa duplicados, fechas y configuración.',
-                      ],
-                    }
-                  : p,
-              ),
-            )
+    if (busy || workingRef.current || !selection.selectedRows.length) return
+    workingRef.current = true
+    setWorking(true)
+    try {
+      await run(
+        async () => {
+          for (const row of selection.selectedRows) {
+            try {
+              if (row.employee) await payrollService.employees(row.employee)
+              else if (row.state) await payrollService.save(row.id, row.state)
+              setPreview((old) =>
+                old.map((p) => (p.id === row.id ? { ...p, saved: true } : p)),
+              )
+            } catch {
+              setPreview((old) =>
+                old.map((p) =>
+                  p.id === row.id
+                    ? {
+                        ...p,
+                        errors: [
+                          'No se guardó. Revisa duplicados, fechas y configuración.',
+                        ],
+                      }
+                    : p,
+                ),
+              )
+            }
           }
-        }
-      },
-      kind === 'employees'
-        ? 'Importación de empleados procesada.'
-        : 'Importación procesada. Los documentos se guardaron como borradores.',
-    )
+        },
+        kind === 'employees'
+          ? 'Importación de empleados procesada.'
+          : 'Importación procesada. Los documentos se guardaron como borradores.',
+      )
+    } finally {
+      workingRef.current = false
+      setWorking(false)
+    }
   }
   return (
     <Modal
       title={kind === 'employees' ? 'Importar empleados' : 'Importar nóminas'}
       subtitle="Revisa la vista previa antes de guardar. Esta acción no envía documentos a la DIAN."
-      onClose={onClose}
+      onClose={() => { if (!actionsDisabled) onClose() }}
     >
       <div className="payroll__toolbar">
-        <button className="payroll__button" onClick={template}>
+        <button className="payroll__button" disabled={actionsDisabled} onClick={template}>
           Descargar plantilla Excel
         </button>
         <Field label="Archivo Excel">
           <input
             type="file"
             accept=".xlsx,.xls"
-            disabled={busy}
+            disabled={actionsDisabled}
             onChange={(e) => void read(e.target.files?.[0])}
           />
         </Field>
@@ -383,6 +405,7 @@ export default function PayrollImport({
             <table>
               <thead>
                 <tr>
+                  <th scope="col"><ImportSelectionCheckbox label="Seleccionar todos los registros válidos" checked={selection.allSelected} indeterminate={selection.someSelected} disabled={actionsDisabled || selection.noneAvailable} onChange={selection.toggleAll} /></th>
                   <th>Fila</th>
                   <th>Empleado</th>
                   <th>Resultado</th>
@@ -391,6 +414,7 @@ export default function PayrollImport({
               <tbody>
                 {preview.map((p) => (
                   <tr key={p.id}>
+                    <td><ImportSelectionCheckbox label={`Seleccionar fila ${p.row}`} checked={selection.isSelected(p)} disabled={actionsDisabled || !selection.isEligible(p)} onChange={() => selection.toggle(p)} /></td>
                     <td>{p.row}</td>
                     <td>{p.label}</td>
                     <td>
@@ -407,17 +431,17 @@ export default function PayrollImport({
           </div>
           <div className="payroll__footer">
             <span>
-              {preview.filter((p) => !p.errors.length && !p.saved).length}{' '}
-              registros válidos pendientes
+              {selection.selectedRows.length}{' '}
+              registros válidos seleccionados
             </span>
             <button
               className="payroll__button payroll__button--primary"
               disabled={
-                busy || !preview.some((p) => !p.errors.length && !p.saved)
+                actionsDisabled || !selection.selectedRows.length
               }
               onClick={() => void save()}
             >
-              Guardar registros válidos
+              Guardar seleccionados
             </button>
           </div>
         </>

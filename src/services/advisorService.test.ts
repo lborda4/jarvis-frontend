@@ -1,12 +1,30 @@
 ﻿import { beforeEach, expect, it, vi } from 'vitest'
-import { createAdvisorCompany, fetchAdvisorCatalog, fetchAdvisorDashboard, lookupAdvisorCompanyName, fetchCommissionReport, registerAdvisorSalePayment } from './advisorService'
+import { createAdvisorCompany, fetchAdvisorCatalog, fetchAdvisorDashboard, lookupAdvisorCompanyName, fetchCommissionReport, registerAdvisorSalePayment, reportAdvisorRenewal } from './advisorService'
 import { apiClient } from './apiClient'
+import { invalidateQueryCache, setCachedQuery } from './queryCache'
 vi.mock('./apiClient', () => ({ apiClient: { get: vi.fn(), post: vi.fn() } }))
-beforeEach(() => { vi.clearAllMocks(); vi.mocked(apiClient.get).mockResolvedValue({ data: {} }); vi.mocked(apiClient.post).mockResolvedValue({ data: {} }) })
+beforeEach(() => { invalidateQueryCache(); vi.clearAllMocks(); vi.mocked(apiClient.get).mockResolvedValue({ data: {} }); vi.mocked(apiClient.post).mockResolvedValue({ data: {} }) })
 it('uses the advisor company endpoint and lets the server assign ownership', async () => {
   const input = { name: 'Cliente', nit: '900', personType: 'LEGAL_ENTITY' as const, integrations: ['SIIGO' as const], siigoPlanId: 'plan' }
   await createAdvisorCompany(input)
   expect(apiClient.post).toHaveBeenCalledWith('/advisor/companies', input)
+})
+it.each([undefined, 'advisor-b'])('refreshes the client list immediately after creating a company for %s', async advisorId => {
+  setCachedQuery('advisor:dashboard:' + (advisorId ?? 'self'), { clients: [] })
+  const dashboard = { clients: [{ id: 'created-company' }] }
+  vi.mocked(apiClient.get).mockResolvedValue({ data: dashboard })
+  await createAdvisorCompany({ name: 'Cliente' } as never, advisorId)
+  await expect(fetchAdvisorDashboard(advisorId)).resolves.toEqual(dashboard)
+  expect(apiClient.get).toHaveBeenCalledTimes(1)
+})
+it('keeps the form error and existing client cache when company creation fails', async () => {
+  const dashboard = { clients: [{ id: 'existing' }] }
+  setCachedQuery('advisor:dashboard:self', dashboard)
+  const failure = new Error('NIT duplicado')
+  vi.mocked(apiClient.post).mockRejectedValueOnce(failure)
+  await expect(createAdvisorCompany({ name: 'Cliente' } as never)).rejects.toBe(failure)
+  await expect(fetchAdvisorDashboard()).resolves.toEqual(dashboard)
+  expect(apiClient.get).not.toHaveBeenCalled()
 })
 it('cannot select another advisor when retrieving an advisor report', async () => {
   await fetchCommissionReport('2026-11', false, { advisorId: 'other', companyId: 'other' })
@@ -17,6 +35,20 @@ it('cannot select another advisor when retrieving an advisor report', async () =
 it('registers a catalog sale payment without accepting a client-supplied commission or date', async () => {
   await registerAdvisorSalePayment('sale')
   expect(apiClient.post).toHaveBeenCalledWith('/admin/advisor-sales/sale/payment')
+})
+it('refreshes dashboard balances after payment approval instead of reusing unpaid totals', async () => {
+  setCachedQuery('advisor:dashboard:self', { commissions: { pending: [{ id: 'sale', priceCop: 139900 }] } })
+  const updated = { commissions: { pending: [], totalSalesCop: 139900, totalCommissionCop: 13990 } }
+  vi.mocked(apiClient.get).mockResolvedValue({ data: updated })
+  await registerAdvisorSalePayment('sale')
+  await expect(fetchAdvisorDashboard()).resolves.toEqual(updated)
+  expect(apiClient.get).toHaveBeenCalledWith('/advisor/dashboard')
+})
+it('submits selected renewal plans and lets the server quote the commission', async () => {
+  await reportAdvisorRenewal({ id: 'client', subscriptionDueDate: '2026-12-01', integrations: [] } as never, undefined, ['payroll-plan'])
+  expect(apiClient.post).toHaveBeenCalledWith('/advisor/companies/client/renewal', {
+    expectedDueDate: '2026-12-01', expectedJarvisCycleId: null, planIds: ['payroll-plan'],
+  })
 })
 
 it('scopes admin portal requests to the selected advisor without switching authentication', async () => {

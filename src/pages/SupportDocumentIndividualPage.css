@@ -466,29 +466,47 @@
   justify-content: flex-end;
 }
 
-.ds-individual--without-subtitles .ds-individual__section h2.ds-individual__purchase-order-title {
-  position: static;
-  width: auto;
-  height: auto;
-  margin: 0 0 0.7rem;
-  padding: 0 0 0.4rem;
-  overflow: visible;
-  clip-path: none;
-  white-space: normal;
-  border-bottom: 2px solid var(--jarvis-primary);
-  font-size: var(--text-xl);
+.ds-individual__purchase-order-number {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: var(--space-2);
+  min-width: 0;
 }
 
-.ds-individual__purchase-order-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
+.ds-individual__purchase-order-part {
+  min-width: 0;
+}
+
+.ds-individual__purchase-order-part > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ds-individual__purchase-order .ds-individual__purchase-order-hint,
+.ds-individual__purchase-order .ds-individual__error {
+  grid-column: 2;
+  margin: 0;
 }
 
 .ds-individual__purchase-order-hint {
-  margin: 0.75rem 0 0;
-  color: var(--jarvis-text);
-  font-size: var(--text-sm);
+  color: var(--jarvis-text-muted);
+  font-size: var(--text-xs);
+}
+
+.ds-individual--sales .ds-individual__purchase-order .date-picker__trigger {
+  padding: 0.42rem 0.65rem;
+}
+
+@media (max-width: 768px) {
+  .ds-individual__purchase-order .ds-individual__purchase-order-hint,
+  .ds-individual__purchase-order .ds-individual__error {
+    grid-column: 1;
+  }
 }
 
 /* ─── Grilla info general (2 columnas) ─── */

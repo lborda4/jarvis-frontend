@@ -31,7 +31,7 @@ export default function CompanySelector({ location, demoName }: {
   if (!realCompanies.length && !advisor) return null
   return <>
     <select
-      className={location === 'company' ? 'app-sidebar__company-select' : 'company-selector'}
+      className="app-sidebar__company-select"
       value={value}
       onChange={event => void handleChange(event)}
       disabled={isLoading || isSwitchingCompany}

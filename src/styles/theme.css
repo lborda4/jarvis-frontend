@@ -28,6 +28,7 @@
   --jarvis-navy: rgb(var(--jarvis-navy-rgb));
   --jarvis-navy-soft: rgb(var(--jarvis-navy-soft-rgb));
   --jarvis-navy-deep: rgb(var(--jarvis-navy-deep-rgb));
+  --jarvis-sidebar-background: linear-gradient(180deg, var(--jarvis-navy-soft) 0%, var(--jarvis-navy) 48%, var(--jarvis-navy-deep) 100%);
 
   /* Acción principal — para superficies claras (botones, enlaces, foco) */
   --jarvis-primary: rgb(var(--jarvis-primary-rgb));

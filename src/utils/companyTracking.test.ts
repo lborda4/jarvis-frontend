@@ -7,7 +7,7 @@ describe('seguimiento de empresas', () => {
     const company = { subscriptionDueDate: '2028-12-01', integrations: [{ provider: 'JARVIS', jarvisCertificateTerm: { startsAt: '2025-11-22T03:00:00Z', endsAt: '2026-11-22T03:00:00Z', checkedAt: '2026-01-01T15:00:00Z' } } as AdminIntegrationItem] }
     expect(trackingDueDate(company)).toBe('2026-11-21')
     expect(companyTrackingStatus(company, '2026-11-22')).toBe('OVERDUE')
-    expect(trackingDueDate({ ...company, integrations: [{ provider: 'JARVIS' } as AdminIntegrationItem] })).toBeNull()
+    expect(trackingDueDate({ ...company, integrations: [{ provider: 'JARVIS' } as AdminIntegrationItem] })).toBe('2028-12-01')
     expect(trackingDueDate({ ...company, integrations: [{ provider: 'SIIGO' } as AdminIntegrationItem] })).toBe('2028-12-01')
   })
   it('anticipa la renovación desde el vencimiento vigente o desde hoy si ya venció', () => {

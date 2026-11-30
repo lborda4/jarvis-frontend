@@ -32,15 +32,17 @@ it('previews commissions for all three classes and does not guess missing catalo
 it('offers payment registration only to administrators and paginates the full result', () => {
   const sale: AdvisorSale = { id: 'sale', advisorId: 'advisor', advisorName: 'Laura', companyId: 'client', companyName: 'Cliente', companyNit: '900', provider: 'JARVIS', kind: 'TOP_UP', productName: '10 documentos', priceCop: 25000, commissionClass: 'BASIC', commissionRate: 10, commissionCop: 2500, createdAt: '2026-11-21T15:00:00Z', paidAt: null }
   const render = (admin: boolean, count: number) => renderToStaticMarkup(<CommissionSalesTable rows={Array.from({ length: count }, (_, i) => ({ ...sale, id: String(i) }))} admin={admin} />)
-  expect(render(false, 1)).not.toContain('Registrar pago'); expect(render(false, 1)).toContain('Pendiente')
-  expect(render(true, 1)).toContain('Registrar pago'); expect(render(true, 10)).not.toContain('Siguiente'); expect(render(true, 11)).toContain('Siguiente')
+  expect(render(false, 1)).not.toContain('Ya pagó'); expect(render(false, 1)).toContain('Pendiente')
+  expect(render(true, 1)).toContain('Ya pagó'); expect(render(true, 10)).not.toContain('Siguiente'); expect(render(true, 11)).toContain('Siguiente')
   expect(render(false, 0)).not.toContain('Siguiente')
   const renewal = renderToStaticMarkup(<CommissionSalesTable rows={[{ ...sale, kind: 'PLAN', commissionStage: 'RENEWAL', commissionRate: 7.5, paidAt: '2026-11-21T15:00:00Z' }]} />)
   expect(renewal).toContain('Renovación'); expect(renewal).toContain('7,5 %')
 })
-it('shows the advisor client list with no pagination for one page', () => {
-  const html = renderToStaticMarkup(<AdvisorClients clients={[{ id: 'c', name: 'Cliente', nit: '900', createdAt: '2026-11-21T15:00:00Z', plans: [{ name: 'Plus', provider: 'SIIGO' }] }]} />)
-  expect(html).toContain('Mis clientes (1)'); expect(html).toContain('SIIGO: Plus'); expect(html).not.toContain('Siguiente')
-  expect(html).toContain('Verificar pago')
-  expect(renderToStaticMarkup(<AdvisorClients clients={[{ id: 'c', name: 'Cliente', nit: '900', createdAt: '2026-11-21T15:00:00Z', paymentStatus: 'PAID', plans: [] }]} />)).toContain('Pagado')
+it('reuses administrator tracking for advisor client dates, documents and expiry summary', () => {
+  const tracking = { id: 'c', name: 'Cliente', nit: '900', createdAt: '2026-11-21T15:00:00Z', subscriptionDueDate: '2026-12-01',
+    billingMonths: 12, integrations: [{ id: 'i', provider: 'SIIGO', active: true, plan: { id: 'p', name: 'Plus' }, documentQuota: { documentLimit: 50, documentsUsed: 12, remaining: 38 } }] } as never;
+  const html = renderToStaticMarkup(<AdvisorClients clients={[{ id: 'c', name: 'Cliente', nit: '900', createdAt: '2026-11-21T15:00:00Z', plans: [], tracking }]} />)
+  for (const label of ['Seguimiento de clientes', 'Próximos a vencer', 'Creación', 'Vencimiento', 'disponibles', '38', 'Editar']) expect(html).toContain(label)
+  expect(html).not.toContain('/admin/clientes/')
+  expect(html).not.toContain('Siguiente')
 })

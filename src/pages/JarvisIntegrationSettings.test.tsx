@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router-dom'
 import JarvisIntegrationSettings from './JarvisIntegrationSettings'
 import { useJarvisIntegrationSettings } from '../hooks/useJarvisIntegrationSettings'
 import { COMPANY_PERSON_TYPE } from '../types/admin'
@@ -26,7 +27,7 @@ const base = {
 
 function render(overrides: Record<string, unknown> = {}) {
   vi.mocked(useJarvisIntegrationSettings).mockReturnValue({ ...base, ...overrides } as unknown as ReturnType<typeof useJarvisIntegrationSettings>)
-  return renderToStaticMarkup(<JarvisIntegrationSettings />)
+  return renderToStaticMarkup(<MemoryRouter><JarvisIntegrationSettings /></MemoryRouter>)
 }
 
 describe('identidad en la configuración de Jarvis', () => {

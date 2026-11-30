@@ -2,6 +2,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import CompanySelector from '../components/CompanySelector'
+import SidebarBrand from '../components/SidebarBrand'
 import IntegrationPolicyModal from '../components/IntegrationPolicyModal'
 import { getIntegrationPolicy } from '../constants/integrationPolicies'
 import { useAuth } from '../context/AuthContext'
@@ -32,8 +33,6 @@ import { companyJarvisModules } from '../types/companyModules'
 // ]
 
 const PRODUCTS_ROOT = '/productos'
-
-const SIDEBAR_LOGO_SRC = '/logo5.png'
 
 interface NavItem {
   label: string
@@ -66,7 +65,7 @@ function getUserInitials(name: string): string {
 function Sidebar({ isOpen, onClose, onOpen }: SidebarProps) {
   const location = useLocation()
   const navigate = useNavigate()
-  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({})
+  const [expandedBranch, setExpandedBranch] = useState<{ route: string; groups: string[] } | null>(null)
   const [policyOpen, setPolicyOpen] = useState(false)
   const { user, companies, isLoading, logout } =
     useAuth()
@@ -98,7 +97,10 @@ function Sidebar({ isOpen, onClose, onOpen }: SidebarProps) {
   const companyName = user?.company?.name ?? 'Mi Empresa'
   const userName = user?.name?.trim() || 'Usuario'
   const userEmail = user?.email?.trim() || ''
-  const settingsLabel = isJarvisCompany ? 'Configuración' : 'Configuración SIIGO'
+  const settingsItem: NavItem = { label: 'Configuración', to: 'configuracion', icon: SettingsIcon, children: [
+    { label: 'Configuración inicial', to: setupPath, icon: SettingsIcon },
+    { label: 'Mi plan y pagos', to: '/configuracion/mi-plan-y-pagos', icon: PaymentCardIcon },
+  ] }
   const showUsageIndicator = isConfigured && isSubscriptionActive && !isJarvisCompany
   const activeQuota = !isJarvisCompany ? documentQuotas[location.pathname.startsWith('/factura-compra') ? 'PURCHASE_INVOICE' : 'SUPPORT_DOCUMENT'] : undefined
   const documentLimit = activeQuota ? activeQuota.documentLimit : totalDocumentLimit
@@ -122,11 +124,7 @@ function Sidebar({ isOpen, onClose, onOpen }: SidebarProps) {
   const navItems: NavItem[] = [
     ...(isJarvisCompany ? [{ label: 'Inicio', to: '/inicio', icon: HomeIcon }] : []),
     ...(isJarvisCompany && hasBilling ? [{ label: 'Reportes', to: '/reportes', icon: DocumentIcon }] : []),
-    ...(!isJarvisCompany ? [{
-      label: settingsLabel,
-      to: setupPath,
-      icon: SettingsIcon,
-    }] : []),
+    ...(!isJarvisCompany ? [settingsItem] : []),
     ...(isJarvisCompany
       ? (hasBilling ? [
           {
@@ -223,7 +221,7 @@ function Sidebar({ isOpen, onClose, onOpen }: SidebarProps) {
   ]
 
   if (isJarvisCompany) {
-    navItems.push({ label: settingsLabel, to: setupPath, icon: SettingsIcon })
+    navItems.push(settingsItem)
   }
 
   const handleLogout = () => {
@@ -249,12 +247,25 @@ function Sidebar({ isOpen, onClose, onOpen }: SidebarProps) {
   const isBranchActive = (item: NavItem): boolean =>
     item.children?.some(isBranchActive) || (!item.children && !isItemDisabled(item) && isActive(item.to))
 
-  const renderNavItem = (item: NavItem, iconOnly: boolean, nested = false) => {
+  const activeGroups = (items: NavItem[]): string[] => {
+    const group = items.find(item => item.children && isBranchActive(item))
+    return group ? [group.to, ...activeGroups(group.children!)] : []
+  }
+  // Manual expansion belongs to this company and page. Navigation opens the
+  // current branch again without preserving unrelated groups from other pages.
+  const route = `${user?.company?.id ?? ''}:${location.key}:${location.pathname}`
+  const openGroups = expandedBranch?.route === route ? expandedBranch.groups : activeGroups(navItems)
+  const expandGroup = (item: NavItem, parents: string[]) => {
+    setExpandedBranch({ route, groups: [...parents, item.to, ...activeGroups(item.children ?? [])] })
+  }
+
+  const renderNavItem = (item: NavItem, iconOnly: boolean, parents: string[] = []) => {
+    const nested = parents.length > 0
     const Icon = item.icon ?? DocumentIcon
 
     if (item.children) {
       const groupActive = isBranchActive(item)
-      const isExpanded = expandedGroups[item.to] ?? groupActive
+      const isExpanded = openGroups.includes(item.to)
       const groupId = 'sidebar-group-' + item.to
 
       if (iconOnly) {
@@ -262,13 +273,12 @@ function Sidebar({ isOpen, onClose, onOpen }: SidebarProps) {
           <button
             key={item.to}
             type="button"
-            className="app-sidebar__link app-sidebar__link--icon-only app-sidebar__group-toggle"
+            className={`app-sidebar__link app-sidebar__link--icon-only app-sidebar__group-toggle${groupActive ? ' app-sidebar__link--active' : ''}`}
             title={item.label}
             aria-label={`Abrir ${item.label}`}
             aria-expanded={false}
             onClick={() => {
-              setExpandedGroups(current => ({ ...current, [item.to]: true }))
-              if (item.to === 'nomina-electronica') navigate('/nomina')
+              expandGroup(item, parents)
               onOpen()
             }}
           >
@@ -278,7 +288,7 @@ function Sidebar({ isOpen, onClose, onOpen }: SidebarProps) {
       }
 
       return (
-        <div key={item.to} className={`app-sidebar__group${nested || item.to === 'categorias' ? ' app-sidebar__group--nested' : ''}`}>
+        <div key={item.to} className={`app-sidebar__group${nested ? ' app-sidebar__group--nested' : ''}`}>
           <button
             type="button"
             className={[
@@ -288,7 +298,7 @@ function Sidebar({ isOpen, onClose, onOpen }: SidebarProps) {
             ]
               .filter(Boolean)
               .join(' ')}
-            onClick={() => setExpandedGroups(current => ({ ...current, [item.to]: !isExpanded }))}
+            onClick={() => isExpanded ? setExpandedBranch({ route, groups: parents }) : expandGroup(item, parents)}
             aria-controls={isExpanded ? groupId : undefined}
             aria-expanded={isExpanded}
           >
@@ -306,7 +316,7 @@ function Sidebar({ isOpen, onClose, onOpen }: SidebarProps) {
 
           {isExpanded && (
             <div id={groupId} className="app-sidebar__group-children">
-              {item.children.map((child) => renderNavItem(child, false, true))}
+              {item.children.map((child) => renderNavItem(child, false, [...parents, item.to]))}
             </div>
           )}
         </div>
@@ -345,6 +355,7 @@ function Sidebar({ isOpen, onClose, onOpen }: SidebarProps) {
       <NavLink
         key={item.to}
         to={item.to}
+        end={item.to === '/nomina'}
         className={linkClass}
         title={iconOnly ? item.label : undefined}
         aria-label={iconOnly ? item.label : undefined}
@@ -362,24 +373,7 @@ function Sidebar({ isOpen, onClose, onOpen }: SidebarProps) {
       className={`app-sidebar${isOpen ? '' : ' app-sidebar--collapsed'}`}
       aria-label="Menú principal"
     >
-      <div className="app-sidebar__brand">
-        <button
-          type="button"
-          className="app-sidebar__brand-logo-btn"
-          onClick={isOpen ? undefined : onOpen}
-          aria-label={isOpen ? undefined : 'Mostrar menú lateral'}
-          title={isOpen ? undefined : 'Mostrar menú'}
-          disabled={isOpen}
-        >
-          <img
-            src={SIDEBAR_LOGO_SRC}
-            alt="Jarvis"
-            className="app-sidebar__brand-logo"
-          />
-        </button>
-
-        {isOpen && (
-          <div className="app-sidebar__brand-row">
+      <SidebarBrand collapsed={!isOpen} onExpand={onOpen}>
             {companies.length > 0 || isAdvisorRole(user?.role) ? (
               <CompanySelector location="company" />
             ) : (
@@ -399,9 +393,7 @@ function Sidebar({ isOpen, onClose, onOpen }: SidebarProps) {
                   una división) no dejaba claro qué hacía el botón. */}
               <ChevronsLeftIcon className="app-sidebar__collapse-icon" />
             </button>
-          </div>
-        )}
-      </div>
+      </SidebarBrand>
 
       <nav
         className={`app-sidebar__nav${isOpen ? '' : ' app-sidebar__nav--rail'}`}
@@ -422,6 +414,7 @@ function Sidebar({ isOpen, onClose, onOpen }: SidebarProps) {
                     : `${remaining} de ${limit} ${quotaLabel} disponibles`}
                 </span>
               </div>
+              <NavLink to="/configuracion/mi-plan-y-pagos?tab=topups" className="app-sidebar__help-link">Ver mi plan y recargas</NavLink>
               {!isUnlimited && (
                 <div
                   className="app-sidebar__usage-bar"
@@ -487,11 +480,11 @@ function Sidebar({ isOpen, onClose, onOpen }: SidebarProps) {
                 {getUserInitials(userName)}
               </span>
               <span className="app-sidebar__profile-info">
-                <span className="app-sidebar__profile-name">
+                <span className="app-sidebar__profile-name" title={userName}>
                   {isLoading ? 'Cargando...' : userName}
                 </span>
                 {userEmail && (
-                  <span className="app-sidebar__profile-role">{userEmail}</span>
+                  <span className="app-sidebar__profile-role" title={userEmail}>{userEmail}</span>
                 )}
               </span>
             </div>

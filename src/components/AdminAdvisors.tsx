@@ -2,7 +2,7 @@ import { invalidateQueryCache } from '../services/queryCache'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import type { AdminAdvisor, AdminCompanyListItem, AdvisorAccessDelivery, AdvisorConversionUser } from '../types/admin'
-import { assignAdvisorClient, convertUserToAdvisor, createAdminAdvisor, fetchAdminAdvisors, lookupAdvisorConversionUser, sendAdvisorAccess, updateAdminAdvisor } from '../services/adminAdvisorsService'
+import { assignAdvisorClient, convertUserToAdvisor, createAdminAdvisor, fetchAdminAdvisors, fetchAdvisorConversionUsers, sendAdvisorAccess, updateAdminAdvisor } from '../services/adminAdvisorsService'
 import { getApiErrorMessage } from '../services/apiClient'
 import { shouldShowTablePagination } from '../utils/tablePagination'
 import Button from './Button'
@@ -64,8 +64,20 @@ export default function AdminAdvisors({ companies, onCompanyAssigned }: { compan
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [converting, setConverting] = useState(false)
-  const [conversionEmail, setConversionEmail] = useState('')
+  const [conversionUsers, setConversionUsers] = useState<AdvisorConversionUser[]>([])
+  const [conversionLoading, setConversionLoading] = useState(false)
+  const [conversionRevision, setConversionRevision] = useState(0)
+  const [conversionError, setConversionError] = useState('')
   const [conversionUser, setConversionUser] = useState<AdvisorConversionUser | null>(null)
+  useEffect(() => {
+    if (!converting) return
+    let cancelled = false
+    setConversionLoading(true); setConversionError(''); setConversionUser(null); setConversionUsers([])
+    void fetchAdvisorConversionUsers().then(data => { if (!cancelled) setConversionUsers(data.items) })
+      .catch(failure => { if (!cancelled) setConversionError(getApiErrorMessage(failure, 'No se pudo cargar la lista de usuarios.')) })
+      .finally(() => { if (!cancelled) setConversionLoading(false) })
+    return () => { cancelled = true }
+  }, [converting, conversionRevision])
   useEffect(() => {
     let cancelled = false
     void fetchAdminAdvisors().then(data => { if (!cancelled) setItems(data.items) }).catch(failure => { if (!cancelled) setError(getApiErrorMessage(failure, 'No se pudo cargar la lista de asesores.')) }).finally(() => { if (!cancelled) setLoading(false) })
@@ -76,19 +88,12 @@ export default function AdminAdvisors({ companies, onCompanyAssigned }: { compan
     setConverting(false); setEditing(advisor); setError(''); setNotice(null)
     setName(advisor === 'new' ? '' : advisor.name); setEmail(advisor === 'new' ? '' : advisor.email)
   }
-  const findConversionUser = async (event: FormEvent) => {
-    event.preventDefault(); if (busy) return
-    setBusy(true); setError(''); setNotice(null); setConversionUser(null)
-    try { const result = await lookupAdvisorConversionUser(conversionEmail.trim()); setConversionUser(result.user) }
-    catch (failure) { setError(getApiErrorMessage(failure, 'No se pudo buscar el usuario.')) }
-    finally { setBusy(false) }
-  }
   const convert = async () => {
     if (busy || !conversionUser?.canConvert) return
     setBusy(true); setError(''); setNotice(null)
     try {
       const result = await convertUserToAdvisor(conversionUser.id)
-      update(result.advisor); setRegistration(''); setSearch(''); setConverting(false); setConversionUser(null); setConversionEmail('')
+      update(result.advisor); setRegistration(''); setSearch(''); setConverting(false); setConversionUser(null)
       setNotice({ status: 'SENT', message: result.changed ? 'Comercial habilitado. El usuario debe volver a iniciar sesión con su cuenta actual.' : 'El usuario ya tiene acceso comercial.' })
     } catch (failure) { setError(getApiErrorMessage(failure, 'No se pudo convertir el usuario a comercial.')) }
     finally { setBusy(false) }
@@ -127,14 +132,20 @@ export default function AdminAdvisors({ companies, onCompanyAssigned }: { compan
       { label: 'Por registrarse', value: items.filter(item => !item.registered).length, detail: 'Invitaciones pendientes', tone: 'warning', onClick: () => setRegistration('pending') },
       { label: 'Correo por revisar', value: items.filter(item => item.lastDeliveryStatus === 'FAILED').length, detail: 'Reenviar acceso', tone: 'danger', onClick: () => setRegistration('failed') },
     ]} />}
-    <div className="advisors__heading"><h2>Equipo comercial</h2><div className="advisors__actions"><Button variant="outline" onClick={() => setShowCommissions(value => !value)}>{showCommissions ? 'Ocultar comisiones' : 'Comisiones mensuales'}</Button><Button variant="outline" disabled={busy || loading} onClick={() => { setConverting(value => !value); setEditing(null); setConversionUser(null); setConversionEmail(''); setError(''); setNotice(null) }}>Convertir a comercial</Button><Button disabled={busy || loading} onClick={() => openEditor('new')}>+ Crear asesor</Button></div></div>
+    <div className="advisors__heading"><h2>Equipo comercial</h2><div className="advisors__actions"><Button variant="outline" onClick={() => setShowCommissions(value => !value)}>{showCommissions ? 'Ocultar comisiones' : 'Comisiones mensuales'}</Button><Button variant="outline" disabled={busy || loading} onClick={() => { setConverting(value => !value); setEditing(null); setConversionUser(null); setError(''); setNotice(null) }}>Convertir a comercial</Button><Button disabled={busy || loading} onClick={() => openEditor('new')}>+ Crear asesor</Button></div></div>
     {showCommissions && <CommissionReport admin />}
     {error && <ErrorMessage inline message={error} />}{notice && <Banner variant={notice.status === 'SENT' ? 'success' : 'warning'} message={notice.message} />}
     {converting && <section className="admin-card"><h2>Convertir a comercial</h2>
-      <form className="advisors__assign" onSubmit={event => void findConversionUser(event)}>
-        <label className="admin-form__field">Correo del usuario<input type="email" value={conversionEmail} onChange={event => { setConversionEmail(event.target.value); setConversionUser(null); setError('') }} required maxLength={254} disabled={busy} autoComplete="off" /></label>
-        <Button type="submit" variant="outline" disabled={busy || !conversionEmail.trim()}>{busy && !conversionUser ? 'Buscando…' : 'Buscar usuario'}</Button>
-      </form>
+      <div className="advisors__assign">
+        <label className="admin-form__field">Usuario registrado<select value={conversionUser?.id ?? ''} onChange={event => { setConversionUser(conversionUsers.find(user => user.id === event.target.value) ?? null); setError('') }} disabled={busy || conversionLoading || !conversionUsers.length}>
+          <option value="">Selecciona un usuario</option>
+          {conversionUsers.map(user => <option key={user.id} value={user.id}>{user.name} · {user.email}</option>)}
+        </select></label>
+        <Button variant="outline" disabled={busy || conversionLoading} onClick={() => setConversionRevision(value => value + 1)}>Actualizar lista</Button>
+      </div>
+      {conversionLoading && <LoadingIndicator message="Cargando usuarios…" />}
+      {conversionError && <ErrorMessage inline message={conversionError} />}
+      {!conversionLoading && !conversionError && !conversionUsers.length && <p>No hay usuarios registrados disponibles para convertir a comercial.</p>}
       {conversionUser && <div className="advisors__conversion-user" role="status"><strong>{conversionUser.name}</strong><span>{conversionUser.email}</span>
         {conversionUser.reason ? <span>{conversionUser.reason}</span> : <span>Conservará su contraseña y su historial comercial.</span>}
         {!conversionUser.canConvert && conversionUser.active && conversionUser.role === 'advisor' && conversionUser.advisorId && <Link to={`/admin/asesores/${encodeURIComponent(conversionUser.advisorId)}`}>Ver panel comercial</Link>}

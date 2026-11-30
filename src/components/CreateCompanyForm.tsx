@@ -257,7 +257,7 @@ return <form className="admin-form company-create" onSubmit={handleSubmit}>
       </>}
       {includesJarvis && <>
         <CompanyPlanCards compact title="Plan Jarvis" name="company-plan-jarvis" plans={jarvisPlans.filter(isJarvisPortfolioPlan)} value={jarvisPlanId} disabled={isSubmitting} onChange={plan => { setJarvisPlanId(plan.id); setJarvisTopUpCodes(compatibleTopUpCodes(plan, jarvisTopUpCodes, topUpCatalog)); setJarvisModules(jarvisPlanAssignment(plan).jarvisModules!) }} />
-        <p className="company-create__hint">Suscripción anual · Vence con el certificado digital.</p>
+        <p className="company-create__hint">Suscripción anual · Puedes crear la empresa sin token ni certificado digital.</p>
 
       </>}
       {includesBold && !includesSiigo && !includesJarvis && <p className="company-create__hint">La integración Bold se configura después de crear la empresa.</p>}

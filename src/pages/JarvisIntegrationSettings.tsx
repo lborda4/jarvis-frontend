@@ -1,3 +1,4 @@
+import ConfigurationTabs from '../components/ConfigurationTabs'
 import { useEffect } from 'react'
 import AdminBillingEnvironmentSettings from '../components/AdminBillingEnvironmentSettings'
 import AdminPayrollNumberingSettings from '../components/AdminPayrollNumberingSettings'
@@ -277,7 +278,7 @@ function JarvisIntegrationSettings() {
   return (
     <main className="settings-page integration-page">
       <PageHeader
-        title="Configuración Jarvis"
+        title="Configuración inicial"
         description={
           allRequiredStepsComplete
             ? 'Su configuración ya está completa. Abra una sección solo si necesita actualizarla.'
@@ -287,6 +288,7 @@ function JarvisIntegrationSettings() {
         }
       />
 
+      <ConfigurationTabs setupPath="/configuracion/integracion-jarvis" />
       {showSetupRequiredNotice && (
         <div className="settings-page__setup-notice" role="status">
           {showResolutionsStep

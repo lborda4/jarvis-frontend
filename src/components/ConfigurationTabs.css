@@ -1,0 +1,5 @@
+.configuration-tabs { display: flex; flex-wrap: wrap; gap: var(--space-5); border-bottom: 1px solid var(--jarvis-border); margin-bottom: var(--space-5); }
+.configuration-tabs a { padding: var(--space-3) 0; border-bottom: 2px solid var(--jarvis-transparent); color: var(--jarvis-text-muted); text-decoration: none; font-size: var(--text-md); font-weight: var(--font-weight-label); }
+.configuration-tabs a[aria-current="page"] { border-bottom-color: var(--jarvis-primary); color: var(--jarvis-primary); }
+.configuration-tabs a:focus-visible { outline: 2px solid var(--jarvis-primary); outline-offset: 2px; }
+

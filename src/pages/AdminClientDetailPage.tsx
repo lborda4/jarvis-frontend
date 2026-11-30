@@ -9,7 +9,6 @@ import ErrorMessage from '../components/ErrorMessage'
 import SuccessMessage from '../components/SuccessMessage'
 import CompanyJarvisCommercialEditor from '../components/CompanyJarvisCommercialEditor'
 import { TrackingEditor } from '../components/AdminTracking'
-import CommissionReport from '../components/CommissionReport'
 import ClientPaymentCard from '../components/ClientPaymentCard'
 import { useAuth } from '../context/AuthContext'
 import { addAdminCompanyComment, fetchAdminCompanyDetails, fetchAdminJarvisTopUps, fetchAdminPlans, updateAdminCompanyProfile } from '../services/adminService'
@@ -181,7 +180,7 @@ function ClientDetailContent({ companyId }: { companyId?: string }) {
       <div className="client-detail__tabs" role="tablist" aria-label="Detalle del cliente">{([{ id: 'topUps', label: 'Ver recargas' }, { id: 'payments', label: 'Pagos y recargas' }, { id: 'comments', label: 'Comentarios' }, { id: 'nextpyme', label: 'NextPyme' }] as const).map(item => <button id={`client-tab-${item.id}`} aria-controls={`client-panel-${item.id}`} role="tab" aria-selected={tab === item.id} key={item.id} onClick={() => setTab(current => current === item.id ? null : item.id)}>{item.label}</button>)}</div>
       {tab && <div id={`client-panel-${tab}`} role="tabpanel" aria-labelledby={`client-tab-${tab}`}>
         {tab === 'topUps' && <RechargeHistory company={company} onRecharge={() => setEditor('topUps')} />}
-        {tab === 'payments' && <><div className="client-detail__actions">{jarvis?.plan && <Button onClick={() => setEditor('topUps')}>Agregar recarga</Button>}</div>{company.advisorId && <CommissionReport admin pendingOnly companyId={company.id} onPaid={() => saved(company, 'Pago registrado.')} />}<section className="admin-card"><div className="client-detail__section-heading"><h2>Pagos registrados</h2><Button onClick={() => setEditor('renew')}>Renovar plan</Button></div><PaymentHistory activity={details.activity} lastPaidAt={company.trackingLastPaidAt} /></section></>}
+        {tab === 'payments' && <><div className="client-detail__actions">{jarvis?.plan && <Button onClick={() => setEditor('topUps')}>Agregar recarga</Button>}</div><section className="admin-card"><div className="client-detail__section-heading"><h2>Pagos registrados</h2><Button onClick={() => setEditor('renew')}>Renovar plan</Button></div><PaymentHistory activity={details.activity} lastPaidAt={company.trackingLastPaidAt} /></section></>}
         {tab === 'comments' && <section className="admin-card"><h2>Comentarios</h2><form className="admin-form" onSubmit={event => void saveComment(event)}><label className="admin-form__field">Nuevo comentario<textarea value={comment} onChange={event => setComment(event.target.value)} required maxLength={2000} rows={3} disabled={busy} /></label><Button type="submit" disabled={busy || !comment.trim()}>{busy ? 'Guardando…' : 'Guardar comentario'}</Button></form><div className="client-detail__comments">{details.activity.filter(item => item.kind === 'COMMENT').slice().reverse().map(item => <article key={item.id}><small>{dateLabel(item.createdAt)}</small><p>{item.text}</p></article>)}{!details.activity.some(item => item.kind === 'COMMENT') && <p>Sin comentarios.</p>}</div></section>}
         {tab === 'nextpyme' && <AdminDocumentPackages key={company.id} company={company} />}
       </div>}

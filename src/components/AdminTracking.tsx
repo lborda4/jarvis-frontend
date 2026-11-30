@@ -26,10 +26,11 @@ export function TrackingEditor({ company, onClose, onSaved, inline = false }: { 
   const [months, setMonths] = useState(String(jarvis ? jarvis.plan?.commercialTerms?.billingMonths ?? 12 : trackingBillingMonths(company) ?? 1))
   const [paymentReceived, setPaymentReceived] = useState(false)
   const [busy, setBusy] = useState(false)
+  const locked = busy
   const [error, setError] = useState<string | null>(null)
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    if (busy) return
+    if (locked) return
     const billingMonths = Number(months)
     if (!Number.isInteger(billingMonths) || billingMonths < 1 || billingMonths > 1200) { setError('Indica una cantidad entera de meses entre 1 y 1200.'); return }
     setBusy(true); setError(null)
@@ -42,18 +43,18 @@ export function TrackingEditor({ company, onClose, onSaved, inline = false }: { 
     <p>{company.name}</p>
     {error && <ErrorMessage message={error} />}
     <form className="admin-form" onSubmit={submit}>
-      <div className="admin-form__field"><label htmlFor="tracking-commercial">{company.advisorId ? 'Asesor asignado' : 'Comercial'}</label><input id="tracking-commercial" value={commercial} onChange={event => setCommercial(event.target.value)} maxLength={120} disabled={busy || Boolean(company.advisorId)} placeholder="Nombre del comercial" /></div>
-      <div className="admin-form__field"><label htmlFor="tracking-months">Periodicidad del plan (meses)</label><input id="tracking-months" type="number" min="1" max="1200" step="1" required value={months} onChange={event => setMonths(event.target.value)} disabled={busy || Boolean(jarvis)} /><small>{jarvis ? 'Vence con el certificado digital.' : 'Por ejemplo: 3 para tres meses o 12 para un año.'}</small></div>
-      <div className="admin-form__field"><label htmlFor="tracking-payment">Pago del nuevo período</label><select id="tracking-payment" value={paymentReceived ? 'paid' : 'unpaid'} onChange={event => setPaymentReceived(event.target.value === 'paid')} disabled={busy}><option value="unpaid">{company.trackingLastPaidAt ? 'No registrar un pago nuevo' : 'No, aún no ha pagado'}</option><option value="paid">Sí, ya pagó: renovar un período</option></select></div>
+      <div className="admin-form__field"><label htmlFor="tracking-commercial">{company.advisorId ? 'Asesor asignado' : 'Comercial'}</label><input id="tracking-commercial" value={commercial} onChange={event => setCommercial(event.target.value)} maxLength={120} disabled={locked || Boolean(company.advisorId)} placeholder="Nombre del comercial" /></div>
+      <div className="admin-form__field"><label htmlFor="tracking-months">Periodicidad del plan (meses)</label><input id="tracking-months" type="number" min="1" max="1200" step="1" required value={months} onChange={event => setMonths(event.target.value)} disabled={locked || Boolean(jarvis)} /><small>{jarvis ? 'La periodicidad está definida por el plan.' : 'Por ejemplo: 3 para tres meses o 12 para un año.'}</small></div>
+      {!company.advisorId && <div className="admin-form__field"><label htmlFor="tracking-payment">Pago del nuevo período</label><select id="tracking-payment" value={paymentReceived ? 'paid' : 'unpaid'} onChange={event => setPaymentReceived(event.target.value === 'paid')} disabled={locked}><option value="unpaid">{company.trackingLastPaidAt ? 'No registrar un pago nuevo' : 'No, aún no ha pagado'}</option><option value="paid">Sí, ya pagó: renovar un período</option></select></div>}
       <p className="tracking__muted">Vencimiento actual: {dateLabel(trackingDueDate(company))}.{company.trackingLastPaidAt && <> Último pago registrado: {dateLabel(colombiaToday(new Date(company.trackingLastPaidAt)))}.</>}</p>
       {paymentReceived ? <p className="tracking__muted" role="status">{jarvis ? 'Renueva el plan Jarvis con su cupo base y sin saldos anteriores. La vigencia se verifica con el certificado.' : <>Nuevo vencimiento: <strong>{dateLabel(trackingRenewalDueDate(company, Number(months)))}</strong>.</>}</p> : null}
-      <div className="modal-dialog__actions"><Button type="button" variant="secondary" onClick={onClose} disabled={busy}>Cancelar</Button><Button type="submit" variant="primary" disabled={busy}>{busy ? 'Guardando…' : 'Guardar'}</Button></div>
+      <div className="modal-dialog__actions"><Button type="button" variant="secondary" onClick={onClose} disabled={locked}>Cancelar</Button><Button type="submit" variant="primary" disabled={locked}>{busy ? 'Guardando…' : 'Guardar'}</Button></div>
     </form>
   </>
-  return inline ? <section className="admin-card">{content}</section> : <Modal isOpen onClose={onClose} busy={busy} labelledBy="tracking-editor-title">{content}</Modal>
+  return inline ? <section className="admin-card">{content}</section> : <Modal isOpen size="lg" onClose={onClose} busy={locked} labelledBy="tracking-editor-title">{content}</Modal>
 }
 
-export default function AdminTracking({ companies, loading, onUpdated, onCreate, initialStatus = '' }: { companies: AdminCompanyListItem[]; loading: boolean; onUpdated: (company: AdminCompanyListItem) => void; onCreate: () => void; initialStatus?: string }) {
+export default function AdminTracking({ companies, loading, onUpdated, onCreate, initialStatus = '', advisor = false, onEdit }: { companies: AdminCompanyListItem[]; loading: boolean; onUpdated: (company: AdminCompanyListItem) => void; onCreate: () => void; initialStatus?: string; advisor?: boolean; onEdit?: (company: AdminCompanyListItem) => void }) {
   const [search, setSearch] = useState('')
   const [plan, setPlan] = useState('')
   const [lifecycle, setLifecycle] = useState('')
@@ -81,7 +82,7 @@ export default function AdminTracking({ companies, loading, onUpdated, onCreate,
   return <section className="tracking" aria-label="Seguimiento de clientes">
     <div className="tracking__heading"><div><h2>Seguimiento de clientes</h2><p>Comerciales, planes y vencimientos en un solo lugar.</p></div><Button variant="primary" onClick={onCreate}>+ Nuevo cliente</Button></div>
     <div className="tracking__stats">
-      {[{ label: 'Clientes totales', value: companies.length, detail: `${active} activos · ${companies.length - active} inactivos`, tone: 'blue' }, { label: 'Próximos a vencer', value: count(['DUE_SOON', 'DUE_TODAY']), detail: 'Hoy y en los próximos 7 días', tone: 'teal' }, { label: 'Vencidos', value: count(['OVERDUE']), detail: 'Requieren seguimiento', tone: 'red' }, { label: 'Sin periodicidad', value: count(['UNCONFIGURED']), detail: 'Pendientes de configurar', tone: 'gray' }].map(card => <div key={card.label} className="tracking__stat"><span aria-hidden="true" className={`tracking__stat-icon tracking__stat-icon--${card.tone}`}><SummaryIcon kind={card.tone} /></span><div><span>{card.label}</span><strong>{loading ? '—' : card.value}</strong><small>{card.detail}</small></div></div>)}
+      {[{ label: 'Clientes totales', value: companies.length, detail: `${active} activos · ${companies.length - active} inactivos`, tone: 'blue' }, { label: 'Próximos a vencer', value: count(['DUE_SOON', 'DUE_TODAY']), detail: 'Hoy y en los próximos 7 días', tone: 'teal' }, { label: 'Vencidos', value: count(['OVERDUE']), detail: 'Requieren seguimiento', tone: 'red' }].map(card => <div key={card.label} className="tracking__stat"><span aria-hidden="true" className={`tracking__stat-icon tracking__stat-icon--${card.tone}`}><SummaryIcon kind={card.tone} /></span><div><span>{card.label}</span><strong>{loading ? '—' : card.value}</strong><small>{card.detail}</small></div></div>)}
     </div>
     <div className="tracking__card">
       <div className="tracking__filters">
@@ -93,21 +94,21 @@ export default function AdminTracking({ companies, loading, onUpdated, onCreate,
         <Button variant="outline" onClick={exportCsv} disabled={loading || !filtered.length}>↓ Exportar</Button>
       </div>
       {loading ? <LoadingIndicator message="Cargando clientes…" /> : !filtered.length ? <div className="tracking__empty">{companies.length ? 'No hay clientes que coincidan con los filtros.' : 'Aún no hay empresas registradas.'}</div> : <>
-        <div className="tracking__table-wrap"><table className="tracking__table"><colgroup><col className="tracking__col-client" /><col className="tracking__col-commercial" /><col className="tracking__col-plan" /><col className="tracking__col-documents" /><col className="tracking__col-period" /><col className="tracking__col-date" /><col className="tracking__col-date" /><col className="tracking__col-status" /><col className="tracking__col-actions" /></colgroup><thead><tr><th>Cliente</th><th>Comercial</th><th>Integración / plan</th><th className="tracking__documents">Documentos<br />disponibles</th><th>Periodicidad</th><th>Creación</th><th>Vencimiento</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
+        <div className="tracking__table-wrap"><table className="tracking__table"><colgroup><col className="tracking__col-client" />{!advisor && <col className="tracking__col-commercial" />}<col className="tracking__col-plan" /><col className="tracking__col-documents" /><col className="tracking__col-period" /><col className="tracking__col-date" /><col className="tracking__col-date" /><col className="tracking__col-status" /><col className="tracking__col-actions" /></colgroup><thead><tr><th>Cliente</th>{!advisor && <th>Comercial</th>}<th>Integración / plan</th><th className="tracking__documents">Documentos<br />disponibles</th><th>Periodicidad</th><th>Creación</th><th>Vencimiento</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
           {filtered.slice((currentPage - 1) * 10, currentPage * 10).map(company => { const state = companyTrackingStatus(company, today); return <tr key={company.id}>
-            <td data-label="Cliente"><div className="tracking__client"><span className="tracking__avatar" aria-hidden="true">{company.name.trim().slice(0, 2).toUpperCase()}</span><div><Link to={`/admin/clientes/${encodeURIComponent(company.id)}`}><strong>{company.name}</strong></Link><small>NIT {company.nit}</small>{company.responsible?.email && <small>{company.responsible.email}</small>}</div></div></td>
-            <td data-label="Comercial">{company.commercial || <span className="tracking__muted">Sin asignar</span>}</td>
+            <td data-label="Cliente"><div className="tracking__client"><span className="tracking__avatar" aria-hidden="true">{company.name.trim().slice(0, 2).toUpperCase()}</span><div>{advisor ? <strong>{company.name}</strong> : <Link to={`/admin/clientes/${encodeURIComponent(company.id)}`}><strong>{company.name}</strong></Link>}<small>NIT {company.nit}</small>{company.responsible?.email && <small>{company.responsible.email}</small>}</div></div></td>
+            {!advisor && <td data-label="Comercial">{company.commercial || <span className="tracking__muted">Sin asignar</span>}</td>}
             <td data-label="Integración / plan"><div className="tracking__plans">{company.integrations.length ? company.integrations.map(item => <span className="tracking__integration-row" key={item.id}><b>{item.provider === 'JARVIS' ? 'Jarvis' : item.provider === 'SIIGO' ? 'Siigo' : 'Bold'}</b><span title={item.plan?.name ?? 'Sin plan'}>{item.plan?.name ?? 'Sin plan'}{item.subscriptionStatus && item.subscriptionStatus !== 'ACTIVE' && <small>{item.subscriptionStatus === 'SUSPENDED' ? 'Suspendido' : 'Cancelado'}</small>}</span></span>) : 'Sin integración'}</div></td>
             <td data-label="Documentos disponibles" className="tracking__documents"><div className="tracking__balances">{company.integrations.length ? company.integrations.map(item => <span className="tracking__balance-row" key={item.id}>{company.integrations.length > 1 && <small className="tracking__balance-provider">{item.provider}</small>}<strong aria-label={item.provider + ': ' + (item.provider === 'BOLD' ? 'No aplica' : trackingDocumentBalance(item))}>{item.provider === 'BOLD' ? '—' : trackingDocumentBalance(item)}</strong></span>) : <span className="tracking__muted">—</span>}</div></td>
             <td data-label="Periodicidad">{trackingPeriodLabel(company)}</td><td data-label="Creación" className="tracking__date">{dateLabel(colombiaToday(new Date(company.createdAt)))}</td><td data-label="Vencimiento" className="tracking__date">{dateLabel(trackingDueDate(company))}</td>
             <td data-label="Estado"><span className={`tracking__badge tracking__badge--${company.clientStatus && company.clientStatus !== 'ACTIVE' ? 'due_soon' : state.toLowerCase()}`}>{company.clientStatus ? CLIENT_STATUS_LABELS[company.clientStatus] : TRACKING_STATUS_LABELS[state]}</span></td>
-            <td data-label="Acciones"><button type="button" className="tracking__edit" aria-label={`Configurar seguimiento de ${company.name}`} onClick={() => setEditing(company)}>Editar</button></td>
+            <td data-label="Acciones"><button type="button" className="tracking__edit" aria-label={`Configurar seguimiento de ${company.name}`} onClick={() => onEdit ? onEdit(company) : setEditing(company)}>Editar</button></td>
           </tr> })}
         </tbody></table></div>
         {shouldShowTablePagination(filtered.length) && <footer className="tracking__pagination"><span>{(currentPage - 1) * 10 + 1}–{Math.min(currentPage * 10, filtered.length)} de {filtered.length} clientes</span><div><Button variant="outline" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Anterior</Button><span>{currentPage} / {pages}</span><Button variant="outline" disabled={currentPage === pages} onClick={() => setPage(currentPage + 1)}>Siguiente</Button></div></footer>}
       </>}
     </div>
-    <p className="tracking__muted">Los pagos registrados renuevan un período según los meses configurados y activan el plan del cliente.</p>
+    <p className="tracking__muted">{advisor ? 'Las renovaciones reportadas quedan pendientes de autorización por administración. La comisión se cuenta en el mes del pago autorizado.' : 'Los pagos registrados renuevan un período según los meses configurados y activan el plan del cliente.'}</p>
     {editing && <TrackingEditor key={editing.id} company={editing} onClose={() => setEditing(null)} onSaved={company => { onUpdated(company); setEditing(null) }} />}
   </section>
 }

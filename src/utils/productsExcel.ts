@@ -17,7 +17,7 @@ export const LEGACY_PRODUCTS_EXCEL_COLUMNS = [
   'Precio 3', 'Nombre precio 3', 'Precio 3 activo',
 ] as const
 export const PRODUCTS_EXCEL_COLUMNS = [
-  'Código / SKU *', 'Nombre *', 'Tipo *', 'Unidad DIAN *', 'Precio de venta *',
+  'Código *', 'Nombre *', 'Tipo *', 'Unidad DIAN *', 'Precio de venta *',
   'Categoría', 'Descripción', 'Impuesto 1', 'Impuesto 2', 'Impuesto 3', 'Precio incluye IVA',
 ] as const
 
@@ -53,7 +53,7 @@ function buildProductsTemplate(catalogs?: ProductsImportCatalogs): { book: XLSX.
   const columns = PRODUCTS_EXCEL_COLUMNS
   const validations: ExcelTemplateValidation[] = []
   const help: Record<typeof columns[number], string> = {
-    'Código / SKU *': 'Código único del producto. Conserva el formato Texto para mantener los ceros iniciales.',
+    'Código *': 'Código único del producto. Acepta números, letras y símbolos. El formato Texto conserva los ceros iniciales.',
     'Nombre *': 'Nombre del producto o servicio.',
     'Tipo *': 'Selecciona Producto o Servicio.',
     'Unidad DIAN *': 'Selecciona la unidad de medida DIAN.',
@@ -101,7 +101,6 @@ function buildProductsTemplate(catalogs?: ProductsImportCatalogs): { book: XLSX.
   for (const header of ['Impuesto 1', 'Impuesto 2', 'Impuesto 3'] as const) addList(header, 'ImpuestosProducto', productTaxChoices(catalogs).map(tax => tax.value))
   addList('Precio incluye IVA', 'BooleanosProducto', ['Sí', 'No'])
   validations.push(
-    { column: 0, type: 'custom', formula1: 'AND(ISTEXT(A2),LEN(TRIM(A2))>0)', prompt: help['Código / SKU *'] },
     { column: 1, type: 'custom', formula1: 'LEN(TRIM(B2))>0', prompt: help['Nombre *'] },
     { column: 4, type: 'custom', formula1: 'AND(ISNUMBER(E2),E2>0,ROUND(E2,2)=E2)', prompt: help['Precio de venta *'] },
     { column: 6, type: 'textLength', operator: 'between', formula1: '0', formula2: String(PRODUCT_DESCRIPTION_MAX_LENGTH), optional: true, prompt: help['Descripción'] },
@@ -143,7 +142,10 @@ export function readProductsWorkbook(buffer: ArrayBuffer, catalogs: ProductsImpo
   const columns: readonly string[] = modern ? PRODUCTS_EXCEL_COLUMNS : LEGACY_PRODUCTS_EXCEL_COLUMNS
   if (range.e.r > 10000 || range.e.c >= columns.length + (modern ? 5 : 0)) throw new Error('El archivo no tiene el formato de la plantilla de productos.')
   if (Array.from({ length: Math.max(0, range.e.c + 1 - columns.length) }, (_, index) => index + columns.length).some(column => !sheet['!cols']?.[column]?.hidden)) throw new Error('El archivo no tiene el formato de la plantilla de productos.')
-  if (columns.some((header, c) => sheet[XLSX.utils.encode_cell({ r: 0, c })]?.v !== header)) {
+  if (columns.some((header, c) => {
+    const value = sheet[XLSX.utils.encode_cell({ r: 0, c })]?.v
+    return value !== header && !(c === 0 && value === LEGACY_PRODUCTS_EXCEL_COLUMNS[0])
+  })) {
     throw new Error('Los encabezados no coinciden con la plantilla de productos. Conserva las columnas y su orden.')
   }
   const existingKeys = new Set(existing.map(item => productImportKey(item.sku)))
@@ -154,15 +156,15 @@ export function readProductsWorkbook(buffer: ArrayBuffer, catalogs: ProductsImpo
     const sourceCells = columns.map((_, c) => sheet[XLSX.utils.encode_cell({ r, c })] as XLSX.CellObject | undefined)
     if (!sourceCells.some(cell => cell?.f || String(cell?.v ?? '').trim())) continue
     if (rows.length >= PRODUCTS_IMPORT_LIMIT) throw new Error('El archivo admite máximo 1.000 productos.')
-    const cells = LEGACY_PRODUCTS_EXCEL_COLUMNS.map(header => sourceCells[columns.indexOf(header)])
+    const cells = LEGACY_PRODUCTS_EXCEL_COLUMNS.map((header, c) => sourceCells[c === 0 ? 0 : columns.indexOf(header)])
     const values = cells.map(cell => String(cell?.v ?? '').trim())
     const [sku, name, kindText, unitValue, , categoryName, description, taxCodes, includesIva] = values
     const unit = catalogs.units.find(item => item.code === unitValue || unitLabel(item) === unitValue)?.code ?? unitValue
     const selectedTaxes = modern ? ['Impuesto 1', 'Impuesto 2', 'Impuesto 3'].map(header => String(sourceCells[columns.indexOf(header)]?.v ?? '').trim()) : taxCodes.split(';')
     const errors: string[] = []
     if (sourceCells.some(cell => cell?.f || cell?.t === 'e')) errors.push('Usa valores de texto o números, sin fórmulas ni errores de Excel.')
-    if (cells[0]?.t === 'n' && (typeof cells[0].v !== 'number' || !Number.isSafeInteger(cells[0].v) || Math.abs(cells[0].v) >= 1e15)) errors.push('Conserva el SKU como texto para evitar pérdida de dígitos.')
-    if (!sku) errors.push('El código / SKU es obligatorio.')
+    if (cells[0]?.t === 'n' && (typeof cells[0].v !== 'number' || !Number.isFinite(cells[0].v) || Math.abs(cells[0].v) >= 1e15)) errors.push('Conserva el código como texto para evitar pérdida de dígitos.')
+    if (!sku) errors.push('El código es obligatorio.')
     if (!name) errors.push('El nombre es obligatorio.')
     const kind = PRODUCT_KIND_OPTIONS.find(item => normalize(item.label) === normalize(kindText) || item.value === normalize(kindText))?.value
     if (!kind) errors.push('El tipo es obligatorio: Producto o Servicio.')
@@ -196,7 +198,7 @@ export function readProductsWorkbook(buffer: ArrayBuffer, catalogs: ProductsImpo
     }
     if (!priceLists.some(item => item.enabled)) errors.push('Activa al menos un precio.')
     const key = productImportKey(sku)
-    const duplicate = existingKeys.has(key) ? 'El SKU ya existe en Jarvis.' : fileKeys.has(key) ? 'SKU repetido en el archivo.' : ''
+    const duplicate = existingKeys.has(key) ? 'El código ya existe en Jarvis.' : fileKeys.has(key) ? 'Código repetido en el archivo.' : ''
     if (!errors.length) fileKeys.add(key)
     rows.push({ row: r + 1, sku, name, errors, status: errors.length ? 'invalid' : duplicate ? 'duplicate' : 'ready',
       ...(duplicate ? { message: duplicate } : {}),

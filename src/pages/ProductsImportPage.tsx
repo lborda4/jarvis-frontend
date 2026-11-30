@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react'
+import useImportSelection from '../hooks/useImportSelection'
+import ImportSelectionCheckbox from '../components/ImportSelectionCheckbox'
 import { useNavigate } from 'react-router-dom'
 import Button from '../components/Button'
 import ErrorMessage from '../components/ErrorMessage'
@@ -30,6 +32,8 @@ export default function ProductsImportPage() {
   const busyRef = useRef(false)
   const previewCompanyRef = useRef<string | null>(null)
   const busy = isReading || isSaving || isDownloading
+  const selection = useImportSelection(rows, row => !row.errors.length && (row.status === 'ready' || row.status === 'failed'))
+  const selectedCount = selection.selectedRows.length
   const invalid = rows.filter(row => row.status === 'invalid').length
   const pending = rows.filter(row => row.status === 'ready' || row.status === 'failed').length
   const saved = rows.filter(row => row.status === 'saved').length
@@ -58,6 +62,7 @@ export default function ProductsImportPage() {
     busyRef.current = true
     setIsReading(true)
     setRows([])
+    selection.reset()
     setPage(1)
     setFileName(file.name)
     setError('')
@@ -78,17 +83,18 @@ export default function ProductsImportPage() {
   }
 
   const save = async () => {
-    if (busyRef.current || invalid || !pending) return
+    if (busyRef.current || !selectedCount) return
     busyRef.current = true
     setIsSaving(true)
     setError('')
     try {
       if (previewCompanyRef.current !== getActiveCompanyId()) throw new Error('La empresa activa cambió. Vuelve a cargar el archivo antes de guardar.')
-      const result = await saveImportedProducts(rows, updated => {
+      const result = await saveImportedProducts(selection.selectedRows, updated => {
         setRows(current => current.map(row => row.row === updated.row ? updated : row))
       })
-      setRows(result)
-      const newSaved = result.filter(row => row.status === 'saved').length - saved
+      const byRow = new Map(result.map(row => [row.row, row]))
+      setRows(current => current.map(row => byRow.get(row.row) ?? row))
+      const newSaved = result.filter(row => row.status === 'saved').length
       if (newSaved > 0) setSuccess(`Productos guardados: ${newSaved}.`)
     } catch (failure) {
       setError(getApiErrorMessage(failure, 'No se pudo guardar la carga. Puedes reintentar.'))
@@ -103,17 +109,19 @@ export default function ProductsImportPage() {
     busy={busy} downloading={isDownloading}
     status={isReading ? 'Leyendo y validando el Excel…' : isSaving ? `Importando productos… (${saved} guardados)` : undefined}
     notice={<>{error && <ErrorMessage inline message={error} />}{success && <SuccessMessage message={success} />}</>}
-    importLabel={failed > 0 ? `Reintentar (${pending})` : pending ? `Guardar productos (${pending})` : 'Guardar productos'}
-    importDisabled={invalid > 0 || pending === 0} finished={pending === 0 && invalid === 0}
+    importLabel={failed > 0 ? `Reintentar (${selectedCount})` : pending ? `Guardar productos (${selectedCount})` : 'Guardar productos'}
+    importDisabled={selectedCount === 0} finished={pending === 0 && invalid === 0}
     onDownload={() => void download()} onFile={file => void readFile(file)} onImport={() => void save()} onClose={() => navigate('/productos/listar')}
   >
     {rows.length > 0 && <>
       <p role="status" className="productos-import__summary">{summary}</p>
-      {invalid > 0 && <p role="alert">Corrige los errores y vuelve a subir el Excel.</p>}
+      {invalid > 0 && <p role="alert">Puedes guardar los registros válidos seleccionados. Corrige los demás y vuelve a subir el Excel.</p>}
+      <p role="status">Seleccionados: {selectedCount} de {pending} pendientes válidos.</p>
       <div className="productos-import__table-wrap" tabIndex={0} aria-label="Revisión de productos del Excel">
         <table className="integration-table">
-          <thead><tr><th>Fila</th><th>Código / SKU</th><th>Nombre</th><th>Precio de venta</th><th>Resultado</th></tr></thead>
+          <thead><tr><th scope="col"><ImportSelectionCheckbox label="Seleccionar todos los registros válidos" checked={selection.allSelected} indeterminate={selection.someSelected} disabled={busy || selection.noneAvailable} onChange={selection.toggleAll} /></th><th>Fila</th><th>Código</th><th>Nombre</th><th>Precio de venta</th><th>Resultado</th></tr></thead>
           <tbody>{visible.map(row => <tr key={row.row}>
+            <td><ImportSelectionCheckbox label={`Seleccionar fila ${row.row}`} checked={selection.isSelected(row)} disabled={busy || !selection.isEligible(row)} onChange={() => selection.toggle(row)} /></td>
             <td>{row.row}</td><td>{row.sku}</td><td>{row.name || '—'}</td>
             <td>{row.payload?.priceLists[0]?.price.toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) ?? '—'}</td>
             <td><strong className={`productos-import__status productos-import__status--${row.status}`}>{statusLabels[row.status]}</strong>

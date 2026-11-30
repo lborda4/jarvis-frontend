@@ -36,7 +36,7 @@ export async function saveImportedProducts(rows: ProductImportRow[], onProgress:
       const key = productImportKey(row.sku)
       let update: ProductImportRow
       if (seen.has(key)) {
-        update = { ...row, status: 'duplicate', message: 'El SKU ya existe en Jarvis.' }
+        update = { ...row, status: 'duplicate', message: 'El código ya existe en Jarvis.' }
       } else {
         seen.add(key)
         try {

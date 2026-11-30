@@ -1,4 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
+import useImportSelection from '../hooks/useImportSelection'
+import ImportSelectionCheckbox from '../components/ImportSelectionCheckbox'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import Button from '../components/Button'
@@ -39,7 +41,9 @@ export default function SupportDocumentsImportPage({ kind = 'support' }: { kind?
   const [municipalities, setMunicipalities] = useState<JarvisMunicipality[]>([])
   const [products, setProducts] = useState<Array<{ sku: string; name?: string }>>([])
   const busyRef = useRef(false)
-  const previewCompanyRef = useRef<string | null>(null)
+  const [previewCompanyId, setPreviewCompanyId] = useState<string | null>(null)
+  const selection = useImportSelection(rows, row => !row.errors.length && Boolean(row.state.selectedCustomer) && !row.delivery && ['ready', 'failed', 'saved'].includes(row.status))
+  const selectedCount = selection.selectedRows.length
   const invalid = rows.filter(row => row.errors.length).length
   const missing = useMemo(() => [...new Map(rows.filter(row => !row.state.selectedCustomer && !row.delivery && row.status !== 'duplicate'
     && JARVIS_DOCUMENT_TYPE_OPTIONS.some(option => option.value === row.documentType)
@@ -83,9 +87,9 @@ export default function SupportDocumentsImportPage({ kind = 'support' }: { kind?
   }
   const readFile = (file: File) => {
     void run('Leyendo y validando el Excel…', async () => {
-      setRows([]); setPage(1); setFileName(file.name); setSuccess('')
+      setRows([]); selection.reset(); setPage(1); setFileName(file.name); setSuccess('')
       const company = getActiveCompanyId()
-      previewCompanyRef.current = company
+      setPreviewCompanyId(company)
       if (!/\.xlsx?$/i.test(file.name)) throw new Error('Selecciona un Excel .xlsx o .xls con el formato de la plantilla.')
       if (file.size > SUPPORT_IMPORT_MAX_BYTES) throw new Error('El archivo no debe superar 5 MB.')
       const [buffer, catalogs, suppliers] = await Promise.all([file.arrayBuffer(), fetchSupportImportCatalogs(kind), fetchJarvisTerceros(undefined, { force: true })])
@@ -96,33 +100,33 @@ export default function SupportDocumentsImportPage({ kind = 'support' }: { kind?
     })
   }
   const revalidate = () => void run('Validando terceros…', async () => {
-    if (previewCompanyRef.current !== getActiveCompanyId()) throw new Error('La empresa activa cambió. Vuelve a cargar el archivo.')
+    if (previewCompanyId !== getActiveCompanyId()) throw new Error('La empresa activa cambió. Vuelve a cargar el archivo.')
     const suppliers = await fetchJarvisTerceros(undefined, { force: true })
-    if (previewCompanyRef.current !== getActiveCompanyId()) throw new Error('La empresa activa cambió. Vuelve a cargar el archivo.')
+    if (previewCompanyId !== getActiveCompanyId()) throw new Error('La empresa activa cambió. Vuelve a cargar el archivo.')
     setRows(current => resolveSupportSuppliers(current, suppliers.items, kind))
   })
   const createSelectedSuppliers = async (selected: PendingSupplierRow[]) => {
     if (busyRef.current) throw new Error('Espera a que termine la operación actual.')
-    if (previewCompanyRef.current !== getActiveCompanyId()) throw new Error('La empresa activa cambió. Vuelve a cargar el archivo.')
+    if (previewCompanyId !== getActiveCompanyId()) throw new Error('La empresa activa cambió. Vuelve a cargar el archivo.')
     if (selected.some(row => !municipalities.some(city => city.id === row.municipality_id))) throw new Error('Selecciona la ciudad de cada tercero.')
     busyRef.current = true
     setBusy('Creando terceros…'); setError('')
     try {
-      const { suppliers, failures } = await createSupportImportSuppliers(selected, previewCompanyRef.current)
+      const { suppliers, failures } = await createSupportImportSuppliers(selected, previewCompanyId)
       setRows(current => resolveSupportSuppliers(current, suppliers, kind))
       if (failures.length) throw new Error(failures.join(' · '))
     } finally { busyRef.current = false; setBusy('') }
   }
   const handleCreated = (supplier: JarvisTercero) => {
     setCreating(null)
-    if (previewCompanyRef.current !== getActiveCompanyId()) { setError('La empresa activa cambió. Vuelve a cargar el archivo.'); return }
+    if (previewCompanyId !== getActiveCompanyId()) { setError('La empresa activa cambió. Vuelve a cargar el archivo.'); return }
     setRows(current => resolveSupportSuppliers(current, [...current.flatMap(row => row.state.selectedCustomer ? [row.state.selectedCustomer as JarvisTercero] : []), supplier], kind))
   }
-  const send = (selectedRows: SupportImportRow[] = rows) => {
+  const send = (selectedRows: SupportImportRow[] = selection.selectedRows) => {
     if (selectedRows.some(row => row.errors.length || !row.state.selectedCustomer)
       || !selectedRows.some(row => !row.delivery && ['ready', 'failed', 'saved'].includes(row.status))) return
     void run(selectedRows.length === 1 ? 'Enviando documento a DIAN…' : 'Guardando y enviando documentos a DIAN…', async () => {
-      if (previewCompanyRef.current !== getActiveCompanyId()) throw new Error('La empresa activa cambió. Vuelve a cargar el archivo.')
+      if (previewCompanyId !== getActiveCompanyId()) throw new Error('La empresa activa cambió. Vuelve a cargar el archivo.')
       const attempted = new Set<number>()
       const completed = new Set<number>()
       const result = await sendImportedSupportDocuments(selectedRows, update => {
@@ -141,8 +145,8 @@ export default function SupportDocumentsImportPage({ kind = 'support' }: { kind?
     reviewTitle={sales ? 'Facturas' : 'Documentos'}
     className="support-import" fileName={fileName} hasPreview={rows.length > 0}
     autoReview busy={actionsDisabled} downloading={busy === 'Descargando plantilla…'} status={busy || undefined}
-    importLabel={pending ? `Enviar a DIAN (${pending})` : 'Enviar a DIAN'}
-    importDisabled={Boolean(invalid) || missing.length > 0 || !pending} finished={!pending && !invalid && !missing.length}
+    importLabel={selectedCount ? `Enviar a DIAN (${selectedCount})` : 'Enviar a DIAN'}
+    importDisabled={!selectedCount} finished={!pending && !invalid && !missing.length}
     onDownload={() => void run('Descargando plantilla…', () => downloadSupportImportTemplate(kind))}
     onFile={readFile} onImport={() => send()} onClose={() => navigate(listPath)}
     notice={<>{error && <ErrorMessage inline message={error} />}{success && <SuccessMessage message={success} />}</>}
@@ -151,27 +155,30 @@ export default function SupportDocumentsImportPage({ kind = 'support' }: { kind?
     {rows.length > 0 && <>
       <p role="status" className="support-import__summary">{summary}</p>
       {uncertain > 0 && <p role="alert">Envíos por confirmar. Revisa el historial antes de reenviar.</p>}
-      {invalid > 0 && <p role="alert">Corrige los errores y vuelve a subir el Excel.</p>}
+      {invalid > 0 && <p role="alert">Puedes enviar los documentos válidos seleccionados. Corrige los demás y vuelve a subir el Excel.</p>}
       {missing.length > 0 && <div className="support-import__file-actions" role="group" aria-label="Acciones de terceros">
         <Button variant="outline" disabled={actionsDisabled} onClick={() => void run('Cargando ciudades…', async () => {
-          if (previewCompanyRef.current !== getActiveCompanyId()) throw new Error('La empresa activa cambió. Vuelve a cargar el archivo.')
+          if (previewCompanyId !== getActiveCompanyId()) throw new Error('La empresa activa cambió. Vuelve a cargar el archivo.')
           const result = await fetchJarvisMunicipalities()
-          if (previewCompanyRef.current !== getActiveCompanyId()) throw new Error('La empresa activa cambió. Vuelve a cargar el archivo.')
+          if (previewCompanyId !== getActiveCompanyId()) throw new Error('La empresa activa cambió. Vuelve a cargar el archivo.')
           setMunicipalities(result.items); setBulkSuppliers(pendingSuppliers); setBulkOpen(true)
         })}>Crear varios terceros ({missing.length})</Button>
         <Button variant="ghost" disabled={actionsDisabled} onClick={revalidate}>Validar terceros</Button>
       </div>}
+      <p role="status">Seleccionados: {selectedCount} documentos válidos. Cada selección incluye todos los ítems del documento.</p>
       <div className="support-import__table-wrap" tabIndex={0} aria-label={`Revisión de ${documentLabel}`}>
         <table className="integration-table">
           <colgroup>
+            <col className="support-import__col--selection" />
             <col className="support-import__col--reference" /><col className="support-import__col--identification" />
             <col className="support-import__col--company" /><col className="support-import__col--product" />
             <col className="support-import__col--code" /><col className="support-import__col--total" />
             <col className="support-import__col--status" /><col className="support-import__col--actions" />
           </colgroup>
-          <thead><tr><th>Referencia</th><th>NIT / ID</th><th>{sales ? 'Cliente' : 'Empresa'}</th><th>Producto</th><th>Código</th><th>Total</th><th>Estado</th><th>Acciones</th></tr></thead>
+          <thead><tr><th scope="col"><ImportSelectionCheckbox label="Seleccionar todos los registros válidos" checked={selection.allSelected} indeterminate={selection.someSelected} disabled={actionsDisabled || selection.noneAvailable} onChange={selection.toggleAll} /></th><th>Referencia</th><th>NIT / ID</th><th>{sales ? 'Cliente' : 'Empresa'}</th><th>Producto</th><th>Código</th><th>Total</th><th>Estado</th><th>Acciones</th></tr></thead>
           <tbody>{visible.flatMap(row => row.state.lines.map((line, index) => <tr key={`${row.row}-${line.id}`}>
             {index === 0 && <>
+              <td rowSpan={row.state.lines.length}><ImportSelectionCheckbox label={`Seleccionar documento ${row.reference || row.row}`} checked={selection.isSelected(row)} disabled={actionsDisabled || !selection.isEligible(row)} onChange={() => selection.toggle(row)} /></td>
               <td rowSpan={row.state.lines.length}><strong>{row.reference || 'Sin referencia'}</strong><span>Filas {row.sourceRows.join(', ')}</span></td>
               <td rowSpan={row.state.lines.length}>{row.documentType} {row.identification}</td>
               <td rowSpan={row.state.lines.length}>{row.state.selectedCustomer?.name || 'Tercero sin crear'}</td>
@@ -205,7 +212,7 @@ export default function SupportDocumentsImportPage({ kind = 'support' }: { kind?
       </nav>}
     </>}
   </ExcelImportLayout>
-  {creating && createPortal(<CreateJarvisTerceroModal isOpen expectedCompanyId={previewCompanyRef.current} initialDocumentType={creating.documentType} initialDocumentNumber={creating.identification}
+  {creating && createPortal(<CreateJarvisTerceroModal isOpen expectedCompanyId={previewCompanyId} initialDocumentType={creating.documentType} initialDocumentNumber={creating.identification}
     onClose={() => setCreating(null)} onCreated={handleCreated} />, document.body)}
   {bulkOpen && createPortal(<CreateTercerosBulkModal isOpen onClose={() => setBulkOpen(false)} suppliers={bulkSuppliers} municipalities={municipalities}
     title="Crear terceros del Excel" descriptionLines={['Selecciona los terceros y completa sus datos.']} onSubmit={createSelectedSuppliers} />, document.body)}

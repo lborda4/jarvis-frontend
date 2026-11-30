@@ -3,7 +3,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import ProtectedRoute from './ProtectedRoute'
 import AdvisorAccountPage from '../pages/AdvisorAccountPage'
-import AdvisorCompanyAccess from './AdvisorCompanyAccess'
 import type { AuthCompany, AuthUser } from '../types/auth'
 
 const auth = vi.hoisted(() => ({ user: { id: 'advisor', email: 'laura@example.test', name: 'Laura', role: 'advisor', company: null } as AuthUser, companies: [] as AuthCompany[], isLoading: false, isAuthenticated: true, logout: vi.fn(), switchCompany: vi.fn() }))
@@ -26,14 +25,16 @@ it('permite operar la empresa seleccionada y conserva el rol comercial', () => {
 it('muestra únicamente los vínculos de usuario al elegir una empresa', () => {
   auth.companies = [{ id: 'linked', name: 'Mi empresa', nit: '900' }, { id: 'other-linked', name: 'Otra empresa', nit: '901' }]
   auth.user.company = auth.companies[1]
-  const html = renderToStaticMarkup(<MemoryRouter><AdvisorCompanyAccess /></MemoryRouter>)
-  expect(html).toContain('Ir a la aplicación')
-  expect(html).toContain('Mi empresa · NIT 900')
-  expect(html).toContain('value="other-linked" selected=""')
+  const html = renderToStaticMarkup(<MemoryRouter><AdvisorAccountPage /></MemoryRouter>)
+  expect(html).toContain('Mi empresa')
+  expect(html).toContain('Otra empresa')
+  expect(html).toContain('aria-label="Empresa activa"')
+  expect((html.match(/<select/g) ?? []).length).toBe(1)
+  expect(html).not.toContain('Acceso a mis empresas')
+  expect(html).not.toContain('Ir a la aplicación</button>')
   expect(html).not.toContain('portfolio-only')
 })
 it('no ofrece acceso a la aplicación sin empresas vinculadas ni al administrador que consulta un asesor', () => {
-  expect(renderToStaticMarkup(<MemoryRouter><AdvisorCompanyAccess /></MemoryRouter>)).toBe('')
   auth.user.role = 'admin'
   auth.companies = [{ id: 'admin-company', name: 'Empresa admin', nit: '900' }]
   const html = renderToStaticMarkup(<MemoryRouter><AdvisorAccountPage advisorId="other-advisor" /></MemoryRouter>)

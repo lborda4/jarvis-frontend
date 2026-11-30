@@ -1,0 +1,10 @@
+.import-selection-checkbox {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  vertical-align: middle;
+  accent-color: var(--jarvis-primary);
+  cursor: pointer;
+}
+.import-selection-checkbox:disabled { cursor: default; }
+.import-selection-checkbox:focus-visible { outline: 2px solid var(--jarvis-primary); outline-offset: 3px; }
