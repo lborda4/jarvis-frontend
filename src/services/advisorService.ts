@@ -1,9 +1,24 @@
 import { cachedQuery, invalidateQueryCache } from './queryCache'
 import { apiClient } from './apiClient'
 import type { AdvisorCatalog, AdvisorDashboard, CommissionReportData } from '../types/advisor'
-import type { AdminCompanyListItem, CreateAdminCompanyRequest, CreateAdminCompanyResponse } from '../types/admin'
+import type { AdminCompanyDetails, AdminCompanyListItem, CreateAdminCompanyRequest, CreateAdminCompanyResponse } from '../types/admin'
 
 const advisorEndpoint = (advisorId?: string) => advisorId ? `/admin/advisors/${encodeURIComponent(advisorId)}` : '/advisor'
+
+export interface AdvisorClientDetails extends AdminCompanyDetails { payments: Pick<CommissionReportData, 'pending' | 'paid'> }
+export const fetchAdvisorClientDetails = async (companyId: string, advisorId?: string): Promise<AdvisorClientDetails> =>
+  (await apiClient.get(`${advisorEndpoint(advisorId)}/companies/${encodeURIComponent(companyId)}`)).data
+
+export interface AdvisorClientCredentials { hasNextPymeToken: boolean; idSoftware: string | null }
+export const fetchAdvisorClientCredentials = async (companyId: string, advisorId?: string): Promise<AdvisorClientCredentials> =>
+  (await apiClient.get(`${advisorEndpoint(advisorId)}/companies/${encodeURIComponent(companyId)}/credentials`)).data
+export const saveAdvisorClientCredentials = async (companyId: string, input: { nextPymeToken?: string; idSoftware: string | null }, advisorId?: string): Promise<{ message: string }> => {
+  const response = await apiClient.post(`${advisorEndpoint(advisorId)}/companies/${encodeURIComponent(companyId)}/credentials`, input)
+  invalidateQueryCache('advisor:dashboard')
+  invalidateQueryCache('admin:companies')
+  invalidateQueryCache('admin:company-details')
+  return response.data
+}
 
 export const openAdvisorDemo = async (): Promise<{ company: import('../types/auth').AuthCompany }> =>
   (await apiClient.post('/advisor/demo/access')).data

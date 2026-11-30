@@ -54,7 +54,7 @@ export function ClientSummary({ company, paymentCard, onRecharge, onPlan, onRene
   </div>
 }
 
-function RechargeHistory({ company, onRecharge }: { company: AdminCompanyListItem; onRecharge: () => void }) {
+export function RechargeHistory({ company, onRecharge }: { company: AdminCompanyListItem; onRecharge?: () => void }) {
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear())
   const [page, setPage] = useState(1)
   const jarvis = company.integrations.find(item => item.provider === 'JARVIS')
@@ -72,7 +72,7 @@ function RechargeHistory({ company, onRecharge }: { company: AdminCompanyListIte
     ...filtered.map(item => ({ id: item.id, createdAt: item.createdAt, label: item.topUps.map(topUp => topUp.name).join(' · '), documents: item.topUps.filter(topUp => topUp.kind === 'DOCUMENTS').reduce((sum, topUp) => sum + topUp.units, 0), value: item.topUps.reduce((sum, topUp) => sum + topUp.priceCop, 0), status: operationLabels[item.status], payment: 'No registrado' })),
   ]
   return <section className="admin-card client-detail__card">
-    <div className="client-detail__section-heading"><h2>Recargas del cliente</h2><div><label className="client-detail__year">Año <select value={year} onChange={event => { setSelectedYear(Number(event.target.value)); setPage(1) }}>{years.map(value => <option key={value}>{value}</option>)}</select></label><Button disabled={!jarvis?.plan} onClick={onRecharge}>+ Agregar recarga</Button></div></div>
+    <div className="client-detail__section-heading"><h2>Recargas del cliente</h2><div><label className="client-detail__year">Año <select value={year} onChange={event => { setSelectedYear(Number(event.target.value)); setPage(1) }}>{years.map(value => <option key={value}>{value}</option>)}</select></label>{onRecharge && <Button disabled={!jarvis?.plan} onClick={onRecharge}>+ Agregar recarga</Button>}</div></div>
     <div className="client-detail__table"><table><thead><tr><th>Fecha</th><th>Movimiento</th><th>Documentos</th><th>Valor</th><th>Pago</th><th>Activación</th></tr></thead><tbody>
       {allRows.slice((currentPage - 1) * 10, currentPage * 10).map(item => <tr key={item.id}><td>{dateLabel(item.createdAt)}</td><td>{item.label}</td><td>{item.documents === null ? 'Sin límite' : item.documents}</td><td>{item.value === null ? 'Sin registrar' : formatCop(item.value)}</td><td>{item.payment}</td><td>{item.status}</td></tr>)}
       {!allRows.length && <tr><td colSpan={6}>No hay recargas registradas en este año.</td></tr>}
@@ -147,13 +147,16 @@ function ClientDetailContent({ companyId }: { companyId?: string }) {
   useEffect(() => {
     if (editor !== 'plan' && editor !== 'topUps') return
     let cancelled = false
-    setCatalogLoading(true)
     void Promise.all([fetchAdminPlans(), fetchAdminJarvisTopUps()]).then(([availablePlans, topUps]) => {
       if (!cancelled) { setPlans(availablePlans.items); setCatalog(topUps.items) }
     }).catch(failure => { if (!cancelled) { setError(getApiErrorMessage(failure, 'No se pudo cargar el catálogo.')); setEditor(null) } })
       .finally(() => { if (!cancelled) setCatalogLoading(false) })
     return () => { cancelled = true }
   }, [editor, companyId])
+  const openCatalogEditor = (value: 'plan' | 'topUps') => {
+    if (editor === value) return
+    setCatalogLoading(true); setEditor(value)
+  }
   const saved = (company: AdminCompanyListItem, message = 'Cambios guardados.') => {
     setDetails(current => current ? { ...current, company } : current); setEditor(null); setSuccess(message)
     void fetchAdminCompanyDetails(company.id).then(setDetails).catch(failure => setError(getApiErrorMessage(failure, 'Actualiza la página para consultar el detalle guardado.')))
@@ -172,15 +175,15 @@ function ClientDetailContent({ companyId }: { companyId?: string }) {
     {error && <ErrorMessage message={error} />}{success && <SuccessMessage message={success} />}
     {!company ? !error && <LoadingIndicator message="Cargando cliente…" /> : <>
       <PageHeader title={company.name} description={`NIT ${company.nit}${company.responsible?.name ? ` · Contacto: ${company.responsible.name}` : ''}`} actions={<><Button variant="outline" onClick={() => setEditor('profile')}>Editar cliente</Button><Button onClick={() => { setTab('payments'); setEditor(null) }}>Registrar pago / recarga</Button></>} />
-      <ClientSummary company={company} onRecharge={() => setEditor('topUps')} onPlan={() => setEditor('plan')} onRenew={() => setEditor('renew')}
+      <ClientSummary company={company} onRecharge={() => openCatalogEditor('topUps')} onPlan={() => openCatalogEditor('plan')} onRenew={() => setEditor('renew')}
         paymentCard={<ClientPaymentCard company={company} activity={details.activity} onPaid={message => saved(company, message)} />} />
       {editor === 'profile' && <ProfileEditor key={company.id} company={company} onCancel={() => setEditor(null)} onSaved={data => { setDetails(data); setEditor(null); setSuccess('Cliente actualizado.') }} />}
       {editor === 'renew' && <TrackingEditor inline company={company} onClose={() => setEditor(null)} onSaved={saved} />}
       {(editor === 'plan' || editor === 'topUps') && jarvis && <section className="admin-card"><div className="client-detail__section-heading"><h2>{editor === 'plan' ? 'Asignar plan' : 'Agregar recarga'}</h2><Button variant="outline" onClick={() => setEditor(null)}>Cerrar</Button></div>{catalogLoading ? <LoadingIndicator message="Cargando planes y recargas…" /> : <CompanyJarvisCommercialEditor key={`${editor}:${jarvis.jarvisDocumentCycle?.id ?? jarvis.id}`} initialMode={editor} company={company} integration={jarvis} plans={plans.filter(item => item.provider === 'JARVIS')} catalog={catalog} onSaved={saved} />}</section>}
       <div className="client-detail__tabs" role="tablist" aria-label="Detalle del cliente">{([{ id: 'topUps', label: 'Ver recargas' }, { id: 'payments', label: 'Pagos y recargas' }, { id: 'comments', label: 'Comentarios' }, { id: 'nextpyme', label: 'NextPyme' }] as const).map(item => <button id={`client-tab-${item.id}`} aria-controls={`client-panel-${item.id}`} role="tab" aria-selected={tab === item.id} key={item.id} onClick={() => setTab(current => current === item.id ? null : item.id)}>{item.label}</button>)}</div>
       {tab && <div id={`client-panel-${tab}`} role="tabpanel" aria-labelledby={`client-tab-${tab}`}>
-        {tab === 'topUps' && <RechargeHistory company={company} onRecharge={() => setEditor('topUps')} />}
-        {tab === 'payments' && <><div className="client-detail__actions">{jarvis?.plan && <Button onClick={() => setEditor('topUps')}>Agregar recarga</Button>}</div><section className="admin-card"><div className="client-detail__section-heading"><h2>Pagos registrados</h2><Button onClick={() => setEditor('renew')}>Renovar plan</Button></div><PaymentHistory activity={details.activity} lastPaidAt={company.trackingLastPaidAt} /></section></>}
+        {tab === 'topUps' && <RechargeHistory company={company} onRecharge={() => openCatalogEditor('topUps')} />}
+        {tab === 'payments' && <><div className="client-detail__actions">{jarvis?.plan && <Button onClick={() => openCatalogEditor('topUps')}>Agregar recarga</Button>}</div><section className="admin-card"><div className="client-detail__section-heading"><h2>Pagos registrados</h2><Button onClick={() => setEditor('renew')}>Renovar plan</Button></div><PaymentHistory activity={details.activity} lastPaidAt={company.trackingLastPaidAt} /></section></>}
         {tab === 'comments' && <section className="admin-card"><h2>Comentarios</h2><form className="admin-form" onSubmit={event => void saveComment(event)}><label className="admin-form__field">Nuevo comentario<textarea value={comment} onChange={event => setComment(event.target.value)} required maxLength={2000} rows={3} disabled={busy} /></label><Button type="submit" disabled={busy || !comment.trim()}>{busy ? 'Guardando…' : 'Guardar comentario'}</Button></form><div className="client-detail__comments">{details.activity.filter(item => item.kind === 'COMMENT').slice().reverse().map(item => <article key={item.id}><small>{dateLabel(item.createdAt)}</small><p>{item.text}</p></article>)}{!details.activity.some(item => item.kind === 'COMMENT') && <p>Sin comentarios.</p>}</div></section>}
         {tab === 'nextpyme' && <AdminDocumentPackages key={company.id} company={company} />}
       </div>}

@@ -107,7 +107,7 @@ export async function updateAdminCompanyProfile(companyId: string, request: { na
   return (await apiClient.patch<import('../types/admin').AdminCompanyDetails>(`${ADMIN_COMPANIES_ENDPOINT}/${encodeURIComponent(companyId)}/profile`, request)).data
 }
 
-export async function updateCompanyTracking(companyId: string, request: { commercial: string | null; billingMonths: number; paymentReceived?: boolean; expectedDueDate?: string | null; expectedJarvisCycleId?: string | null }) {
+export async function updateCompanyTracking(companyId: string, request: { commercial: string | null; billingMonths: number; paymentReceived?: boolean; expectedDueDate?: string | null; expectedJarvisCycleId?: string | null; expectedLastPaidAt?: string | null }) {
   const { data } = await apiClient.patch<CreateAdminCompanyResponse>(`${ADMIN_COMPANIES_ENDPOINT}/${encodeURIComponent(companyId)}/tracking`, request)
   return data.company
 }

@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router-dom'
 import { expect, it } from 'vitest'
 import CreateCompanyForm from './CreateCompanyForm'
 import AdvisorCommissionPreview from './AdvisorCommissionPreview'
@@ -41,7 +42,7 @@ it('offers payment registration only to administrators and paginates the full re
 it('reuses administrator tracking for advisor client dates, documents and expiry summary', () => {
   const tracking = { id: 'c', name: 'Cliente', nit: '900', createdAt: '2026-11-21T15:00:00Z', subscriptionDueDate: '2026-12-01',
     billingMonths: 12, integrations: [{ id: 'i', provider: 'SIIGO', active: true, plan: { id: 'p', name: 'Plus' }, documentQuota: { documentLimit: 50, documentsUsed: 12, remaining: 38 } }] } as never;
-  const html = renderToStaticMarkup(<AdvisorClients clients={[{ id: 'c', name: 'Cliente', nit: '900', createdAt: '2026-11-21T15:00:00Z', plans: [], tracking }]} />)
+  const html = renderToStaticMarkup(<MemoryRouter><AdvisorClients clients={[{ id: 'c', name: 'Cliente', nit: '900', createdAt: '2026-11-21T15:00:00Z', plans: [], tracking }]} /></MemoryRouter>)
   for (const label of ['Seguimiento de clientes', 'Próximos a vencer', 'Creación', 'Vencimiento', 'disponibles', '38', 'Editar']) expect(html).toContain(label)
   expect(html).not.toContain('/admin/clientes/')
   expect(html).not.toContain('Siguiente')

@@ -236,10 +236,20 @@
 /* Dígito de verificación: al lado del número de documento, no debajo — se
  * ve como su continuación (2 dígitos como mucho), así que no necesita el
  * mismo ancho que el número completo. */
-.terceros-page__check-digit-input {
+.terceros-page__document-row .terceros-page__check-digit-input {
   flex: 0 0 3.5rem;
   min-width: 0;
   text-align: center;
+}
+
+.terceros-page__autocomplete-button {
+  align-self: flex-end;
+  margin-top: 0.15rem;
+  min-height: 2.25rem;
+}
+
+.terceros-page__autocomplete-button svg {
+  flex-shrink: 0;
 }
 
 .terceros-page__lookup-feedback {

@@ -2,6 +2,8 @@
 
 Configuración conserva «Configuración inicial» y «Mi plan y pagos» (/configuracion/mi-plan-y-pagos). El cliente puede consultar su plan, preparar recargas o renovaciones y reportar una transferencia. La pantalla sigue disponible con el plan vencido, sin habilitar la emisión de documentos.
 
+El vencimiento de la empresa y sus suscripciones corresponde al certificado digital consultado en NextPyme mediante `POST /api/ubl2.1/certificates-listing/{nit_empresa}`. Se guarda en `jarvis_certificate_term` y se reutiliza cuando ya está disponible. Sin certificado, el vencimiento es `null`: la creación de la empresa, la periodicidad del plan y el registro de una renovación no generan una fecha estimada. Administración, comerciales y las validaciones de acceso usan esta misma regla.
+
 ## Flujo
 
 1. El cliente selecciona productos del catálogo real. El servidor calcula el total COP, congela productos y precios y guarda la compra por empresa. Prepararla no cobra ni activa saldo.

@@ -2,7 +2,7 @@ import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import AdminRoute from './components/AdminRoute'
 import AdminClientDetailPage from './pages/AdminClientDetailPage'
 import AdvisorRegistrationPage from './pages/AdvisorRegistrationPage'
-import AdvisorAccountPage, { AdminAdvisorAccountPage } from './pages/AdvisorAccountPage'
+import AdvisorAccountPage, { AdminAdvisorAccountPage, AdvisorClientDetailRoute } from './pages/AdvisorAccountPage'
 import AdvisorDemoPage from './pages/AdvisorDemoPage'
 import DefaultAppRedirect from './components/DefaultAppRedirect'
 import ProtectedRoute from './components/ProtectedRoute'
@@ -60,10 +60,12 @@ function App() {
             <Route path="/registro" element={<RegisterPage />} />
             <Route path="/registro/asesor" element={<AdvisorRegistrationPage />} />
             <Route path="/asesor" element={<AdvisorAccountPage />} />
+            <Route path="/asesor/clientes/:companyId" element={<AdvisorClientDetailRoute />} />
             <Route path="/asesor/demo" element={<AdvisorDemoPage />} />
             <Route path="/politica-de-tratamiento-de-datos" element={<PrivacyPolicyPage />} />
             <Route path="/admin" element={<AdminRoute />} />
             <Route path="/admin/asesores/:advisorId" element={<AdminRoute><AdminAdvisorAccountPage /></AdminRoute>} />
+            <Route path="/admin/asesores/:advisorId/clientes/:companyId" element={<AdminRoute><AdvisorClientDetailRoute /></AdminRoute>} />
             <Route path="/admin/clientes/:companyId" element={<AdminRoute><AdminClientDetailPage /></AdminRoute>} />
 
             <Route element={<ProtectedRoute />}>

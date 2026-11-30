@@ -268,15 +268,6 @@ function CreateJarvisTerceroModal({
     setLookupError(null)
     setLookupCity({ cityCode: null, cityName: null })
 
-    // Ya no hay botón "Autocompletar": la consulta a NextPyme (vía
-    // lookup-nit) se dispara sola apenas se abre el modal, para que el
-    // usuario vea los datos ya llenos en vez de tener que pedirlos a mano.
-    if (documentNumber && !editingTercero) {
-      // La apertura con documento inicia la consulta y su indicador de carga.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      void handleLookupDocument(documentType, documentNumber)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, initialDocumentType, initialDocumentNumber, resumeDocumentId, editingTercero])
 
   useEffect(() => {
@@ -511,9 +502,6 @@ function CreateJarvisTerceroModal({
                   }))
                   setLookupMessage(null)
                   setLookupError(null)
-                  if (!editingTercero && form.document_number.trim() && nextType !== form.document_type) {
-                    void handleLookupDocument(nextType, form.document_number.trim())
-                  }
                 }}
                 disabled={isSaving || isLookingUpNit}
                 required
@@ -544,22 +532,6 @@ function CreateJarvisTerceroModal({
                     setLookupMessage(null)
                     setLookupError(null)
                   }}
-                  // Cuando se abre "en blanco" (crear uno nuevo desde el
-                  // listado, sin documento precargado) la búsqueda a
-                  // NextPyme solo se disparaba al ABRIR el modal — si el
-                  // usuario tipeaba el número a mano, nunca se llamaba al
-                  // mismo lookup que ya reutiliza el flujo de "Requiere
-                  // proveedor" (bug real reportado). Se reusa el mismo
-                  // handleLookupDocument al salir del campo.
-                  onBlur={(event) => {
-                    // El selector consultará con el nuevo tipo; evita iniciar
-                    // primero una consulta con el tipo anterior y bloquearlo.
-                    if (event.relatedTarget?.id === 'tercero-document-type') return
-                    const value = event.target.value.trim()
-                    if (value && !editingTercero) {
-                      void handleLookupDocument(form.document_type, value)
-                    }
-                  }}
                   disabled={isSaving || isLookingUpNit}
                   required
                 />
@@ -581,10 +553,28 @@ function CreateJarvisTerceroModal({
                   maxLength={2}
                 />
               </div>
+              {!editingTercero && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="terceros-page__autocomplete-button"
+                  disabled={isSaving || isLookingUpNit || form.document_number.split('-')[0].replace(/\D/g, '').length < 5}
+                  aria-busy={isLookingUpNit}
+                  onClick={() => void handleLookupDocument(form.document_type, form.document_number.trim())}
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3Z" />
+                    <path d="M20 2v4M18 4h4" />
+                  </svg>
+                  {isLookingUpNit ? 'Consultando…' : 'Autocompletar'}
+                </Button>
+              )}
             </div>
 
             {(lookupMessage || lookupError || isLookingUpNit) && (
               <p
+                role="status"
+                aria-live="polite"
                 className={`terceros-page__lookup-feedback ${
                   lookupError
                     ? 'terceros-page__lookup-feedback--error'
