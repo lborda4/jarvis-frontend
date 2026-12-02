@@ -2,6 +2,7 @@ import { peekCachedQuery } from '../services/queryCache'
 import { shouldShowTablePagination } from '../utils/tablePagination'
 import { formatJarvisDocumentNumber } from '../utils/jarvisDocumentNumber'
 import PageHeader from '../components/PageHeader'
+import CreationTutorial from '../components/CreationTutorial'
 import { deleteInvoiceDraft } from '../services/invoiceDraftService'
 import DateRangeFilter from '../components/DateRangeFilter'
 import InvoiceNoteActions from '../components/InvoiceNoteActions'
@@ -186,6 +187,7 @@ export default function SalesInvoiceListPage({ supportDocument = false, creditNo
       title={debitNote ? 'Notas débito' : adjustmentNote ? 'Notas de ajuste' : creditNote ? 'Notas crédito' : supportDocument ? 'Documentos soporte' : 'Facturas de venta'}
       description={`Consulta tus ${plural} y crea ${supportDocument ? 'uno nuevo' : 'una nueva'} cuando lo necesites.`}
       actions={<>
+        {(isSalesInvoice || creditNote) && <CreationTutorial kind={creditNote ? 'credit' : 'sales'} />}
         {canImport && (supportDocument
           ? <Link className="btn btn--outline btn--md" to="/documento-soporte/importar"><ImportIcon />Importar documentos soporte</Link>
           : <Link className="btn btn--outline btn--md" to="/factura-venta/importar"><ImportIcon />Importar facturas de venta</Link>)}

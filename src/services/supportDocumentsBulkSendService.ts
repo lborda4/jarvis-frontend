@@ -9,12 +9,14 @@ import { supportReferenceKey, type InvoiceImportKind, type SupportImportCatalogs
 import { buildPaymentBreakdown } from '../utils/paymentNegotiation'
 import type { InvoiceDraftState } from '../types/invoiceDraft'
 import { getColombiaToday } from '../utils/colombiaDate'
+import { isValidPurchaseOrder } from '../utils/purchaseOrder'
 
 type ImportedDraftState = InvoiceDraftState & { importSource?: string; importReference?: string }
 
 export function buildImportedSupportRequest(row: SupportImportRow, catalogs: SupportImportCatalogs, kind: InvoiceImportKind = 'support'): CreateJarvisInvoiceRequest {
   const state = row.state
   if (row.errors.length || !state.selectedCustomer) throw new Error('Corrige los errores y crea los terceros antes de enviar.')
+  if (kind === 'sales' && state.purchaseOrder && !isValidPurchaseOrder(state.purchaseOrder)) throw new Error('Completa el prefijo, consecutivo y una fecha válida de la orden de compra.')
   if (kind === 'sales' && state.selectedSellers?.some(selected => !catalogs.sellers?.some(seller => seller.id === selected.id))) throw new Error('Un vendedor ya no está disponible. Vuelve a cargar el Excel.')
   const tax = (id: string) => {
     const found = catalogs.taxes.find(item => item.id === id)
@@ -33,6 +35,7 @@ export function buildImportedSupportRequest(row: SupportImportRow, catalogs: Sup
     issueDate: state.issueDate, customerDocumentType: state.selectedCustomer.document_type,
     customerIdentification: state.selectedCustomer.document_number, customerName: state.selectedCustomer.name,
     currency: state.currency,
+    ...(kind === 'sales' && state.purchaseOrder?.prefix.trim() ? { purchaseOrder: { prefix: state.purchaseOrder.prefix.trim(), consecutive: state.purchaseOrder.consecutive.trim(), issueDate: state.purchaseOrder.issueDate.trim() } } : {}),
     ...(kind === 'sales' ? { sellerIds: (state.selectedSellers ?? []).map(seller => seller.id), paymentBreakdown: buildPaymentBreakdown(state.paymentEntries, catalogs.paymentMethods),
       ...(state.headNote?.trim() ? { headNote: state.headNote.trim() } : {}), ...(state.footNote?.trim() ? { footNote: state.footNote.trim() } : {}) } : {}),
     ...(state.notes ? { observations: state.notes } : {}),

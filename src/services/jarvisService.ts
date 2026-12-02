@@ -141,6 +141,7 @@ export interface CreateJarvisInvoiceItem {
 }
 
 export interface CreateJarvisInvoiceRequest {
+  includeAttachmentInEmail?: boolean
   attachmentDraftId?: string
   attachment?: import('./invoiceAttachmentService').InvoiceAttachment
   paymentBreakdown?: import('../utils/paymentNegotiation').InvoicePaymentAllocation[]
@@ -175,6 +176,7 @@ export interface CreateJarvisInvoiceRequest {
 
 export interface CreateJarvisInvoiceResponse {
   success: boolean
+  emailWarning?: string
   noteDocumentCredit?: 'APPLIED' | 'PROCESSING' | 'FAILED' | 'UNCERTAIN' | 'SKIPPED'
   invoice: {
     historyId?: string
@@ -201,7 +203,7 @@ export async function fetchJarvisInvoiceXml(id: string): Promise<Blob> {
   return data
 }
 
-export async function sendJarvisDocumentEmail(id: string, request: { recipientEmail?: string; additionalEmails: string[]; message: string }): Promise<{ success: boolean; delivery?: import('../types/electronicDocument').DocumentEmailDelivery }> {
+export async function sendJarvisDocumentEmail(id: string, request: { recipientEmail?: string; additionalEmails: string[]; message: string; includeAttachment?: boolean }): Promise<{ success: boolean; delivery?: import('../types/electronicDocument').DocumentEmailDelivery }> {
   const { data } = await apiClient.post<{ success: boolean; delivery?: import('../types/electronicDocument').DocumentEmailDelivery }>(`${JARVIS_INVOICES_ENDPOINT}/${encodeURIComponent(id)}/send-email`, request, { timeout: 90000 })
   return data
 }

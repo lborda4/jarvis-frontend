@@ -73,6 +73,10 @@ export async function fetchRegistrationPolicy(registrationToken: string): Promis
   return (await apiClient.post<import('../types/auth').RegistrationLinkInfo>(AUTH_REGISTRATION_POLICY_ENDPOINT, { registrationToken })).data
 }
 
+export interface AccountantInvitations { limit: number; emails: string[]; remaining: number }
+export async function fetchAccountantInvitations(signal?: AbortSignal): Promise<AccountantInvitations> {
+  return (await apiClient.get<AccountantInvitations>('/auth/company/accountant-invitations', { signal })).data
+}
 export async function inviteAccountant(email: string): Promise<{ status: 'SENT' | 'FAILED'; message: string }> {
   return (await apiClient.post<{ status: 'SENT' | 'FAILED'; message: string }>('/auth/company/invite-accountant', { email })).data
 }

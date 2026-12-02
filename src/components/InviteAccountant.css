@@ -22,3 +22,7 @@
 .invite-accountant__cancel { padding: .6rem 1rem; border: 1px solid var(--jarvis-border); border-radius: var(--r-md); background: var(--jarvis-transparent); color: var(--jarvis-navy); cursor: pointer; }
 .invite-accountant__cancel:disabled { opacity: .6; cursor: not-allowed; }
 .invite-accountant__cancel:focus-visible { outline: 2px solid var(--jarvis-primary); outline-offset: 2px; }
+.invite-accountant .invite-accountant__limit { margin-top: var(--space-3); font-size: var(--text-sm); }
+.invite-accountant__recipients { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; gap: var(--space-2); }
+.invite-accountant__recipients li { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
+.invite-accountant__recipients span { overflow-wrap: anywhere; min-width: 0; font-size: var(--text-sm); color: var(--jarvis-text); }

@@ -2,11 +2,20 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import SalesInvoiceListPage from './SalesInvoiceListPage'
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'tutorial-test-user' } }) }))
 const mocks = vi.hoisted(() => ({ cached: null as unknown, noteActions: vi.fn() }))
 vi.mock('../services/queryCache', () => ({ peekCachedQuery: () => mocks.cached, companyQueryKey: () => 'test', invalidateQueryCache: vi.fn() }))
 vi.mock('../components/InvoiceNoteActions', () => ({ default: (props: unknown) => { mocks.noteActions(props); return null } }))
 vi.mock('../components/DateRangeFilter', () => ({ default: () => null }))
 beforeEach(() => { mocks.noteActions.mockClear(); mocks.cached = { items: [], total: 0, page: 1, pageSize: 20 } })
+
+it('offers the matching tutorial in sales invoices and credit notes', () => {
+  expect(renderToStaticMarkup(<MemoryRouter><SalesInvoiceListPage /></MemoryRouter>)).toContain('Ver tutorial')
+  expect(renderToStaticMarkup(<MemoryRouter><SalesInvoiceListPage creditNote /></MemoryRouter>)).toContain('Ver tutorial')
+  for (const props of [{ supportDocument: true }, { debitNote: true }, { adjustmentNote: true }]) {
+    expect(renderToStaticMarkup(<MemoryRouter><SalesInvoiceListPage {...props} /></MemoryRouter>)).not.toContain('Ver tutorial')
+  }
+})
 
 it('habilita la descarga XML solo para facturas de venta enviadas', () => {
   mocks.cached = { items: [

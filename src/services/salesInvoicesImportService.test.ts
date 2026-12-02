@@ -35,8 +35,18 @@ describe('guardado masivo de facturas de venta', () => {
     const sales = await assignSalesDraftIds(rows(), 'company-a')
     const support = await assignSupportDraftIds(rows(), 'company-a')
     expect(sales[0].draftId).not.toBe(support[0].draftId)
-    expect(sales[0].draftId).toBe((await assignSalesDraftIds(rows(['fv-1']), 'company-a'))[0].draftId)
+    expect(sales[0].draftId).toBe((await assignSalesDraftIds(sales, 'company-a'))[0].draftId)
+    expect(sales[0].draftId).not.toBe((await assignSalesDraftIds(rows(), 'company-a'))[0].draftId)
     expect(sales[0].draftId).not.toBe((await assignSalesDraftIds(rows(), 'company-b'))[0].draftId)
+  })
+  it('crea facturas diferentes al volver a cargar el grupo 1 y conserva el ID al reintentar', async () => {
+    const first = await saveImportedSalesInvoices(await assignSalesDraftIds(rows(['1']), 'company-a'), vi.fn())
+    vi.mocked(apiClient.get).mockImplementation(async url => ({ data: { items: url === '/integrations/jarvis/terceros' ? [customer] : [{ id: first[0].draftId }] } }))
+    const second = await saveImportedSalesInvoices(await assignSalesDraftIds(rows(['1']), 'company-a'), vi.fn())
+    expect(second[0].status).toBe('saved')
+    expect(second[0].draftId).not.toBe(first[0].draftId)
+    expect((await assignSalesDraftIds(second, 'company-a'))[0].draftId).toBe(second[0].draftId)
+    expect(apiClient.put).toHaveBeenCalledTimes(2)
   })
   it('no guarda ninguna factura si un cliente falta al revalidar en el servidor', async () => {
     vi.mocked(apiClient.get).mockResolvedValue({ data: { items: [] } })
@@ -80,7 +90,7 @@ describe('guardado masivo de facturas de venta', () => {
     await expect(saveImportedSalesInvoices(rows(), vi.fn())).rejects.toThrow('empresa activa cambió')
     expect(apiClient.put).not.toHaveBeenCalled()
   })
-  it('descarga una sola hoja con los productos, monedas, vendedores y formas de pago de la empresa', async () => {
+  it('descarga una sola hoja con productos, vendedores y formas de pago, sin catálogo de monedas', async () => {
     vi.mocked(apiClient.get).mockImplementation(async url => ({ data: url === '/integrations/jarvis/catalogs' ? { taxes: [], currencies: [{ code: 'USD' }] }
       : { items: url === '/integrations/jarvis/sellers' ? [{ id: 'seller', name: 'Ana' }]
         : url === '/products' ? [{ sku: '00042', name: 'Mi producto' }]
@@ -92,13 +102,18 @@ describe('guardado masivo de facturas de venta', () => {
     const book = XLSX.read(buffer, { type: 'array' })
     expect(book.SheetNames).toEqual(['Facturas de venta'])
     const sheet = book.Sheets['Facturas de venta']
-    expect(sheet.AB2.v).toBe('00042')
-    expect(sheet.AC2.v).toBe('COP')
-    expect(sheet.AC3.v).toBe('USD')
-    expect(sheet.AD2.v).toBe('Ana')
+    const catalogValue = (name: string, offset = 0) => {
+      const reference = book.Workbook!.Names!.find(item => item.Name === name)!.Ref
+      const start = XLSX.utils.decode_cell(reference.split('!')[1].split(':')[0].replaceAll('$', ''))
+      return sheet[XLSX.utils.encode_cell({ r: start.r + offset, c: start.c })].v
+    }
+    expect(catalogValue('CodigosProductosVenta')).toBe('00042 - Mi producto')
+    expect(book.Workbook!.Names!.some(item => item.Name === 'MonedasVenta')).toBe(false)
+    expect(catalogValue('VendedoresVenta')).toBe('Ana')
     const archive = CFB.read(new Uint8Array(buffer), { type: 'buffer' })
     const xml = new TextDecoder().decode(new Uint8Array(CFB.find(archive, '/xl/worksheets/sheet1.xml')!.content))
-    for (const name of ['CodigosProductosVenta', 'MonedasVenta', 'VendedoresVenta', 'FormasPagoVenta']) expect(xml).toContain(`<formula1>${name}</formula1>`)
+    for (const name of ['CodigosProductosVenta', 'VendedoresVenta', 'FormasPagoVenta']) expect(xml).toContain(`<formula1>${name}</formula1>`)
+    expect(xml).not.toContain('MonedasVenta')
   })
   it('no descarga la plantilla con datos de otra empresa si cambia durante la consulta', async () => {
     vi.mocked(apiClient.get).mockImplementation(async url => {

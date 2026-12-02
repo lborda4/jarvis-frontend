@@ -5,7 +5,6 @@ import AdminPayrollNumberingSettings from '../components/AdminPayrollNumberingSe
 import CompanyLogoSettings from '../components/CompanyLogoSettings'
 import InvoiceAppearanceSettings from '../components/InvoiceAppearanceSettings'
 import InviteAccountant from '../components/InviteAccountant'
-import JarvisDocumentQuotaCard from '../components/JarvisDocumentQuotaCard'
 import AuthCompanyDisplay from '../components/AuthCompanyDisplay'
 import ErrorMessage from '../components/ErrorMessage'
 import { CheckIcon } from '../components/icons/SidebarIcons'
@@ -304,10 +303,8 @@ function JarvisIntegrationSettings() {
         </div>
       )}
 
-      <JarvisDocumentQuotaCard />
       <AdminBillingEnvironmentSettings disabled={isBusy} onConfigured={reloadBillingConfiguration} />
       <AdminPayrollNumberingSettings disabled={isBusy} />
-      <InviteAccountant />
 
       {/* Sin barra de pasos, igual que en SIIGO: el acordeón ya numera cada
           paso y muestra su estado (Completo / Bloqueado). */}
@@ -744,6 +741,7 @@ function JarvisIntegrationSettings() {
           }
         />
       )}
+      <InviteAccountant />
       {successMessage && <SuccessMessage message={successMessage} />}
       {errorMessage && <ErrorMessage message={errorMessage} />}
     </main>

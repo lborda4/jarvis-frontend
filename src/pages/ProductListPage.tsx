@@ -8,6 +8,7 @@ import CreateProductModal from '../components/CreateProductModal'
 import ErrorMessage from '../components/ErrorMessage'
 import LoadingIndicator from '../components/LoadingIndicator'
 import PageHeader from '../components/PageHeader'
+import CreationTutorial from '../components/CreationTutorial'
 import SuccessMessage from '../components/SuccessMessage'
 import { PackageIcon } from '../components/icons/SidebarIcons'
 import { ImportIcon, PlusIcon } from '../components/icons/ImportIcons'
@@ -174,6 +175,7 @@ function ProductListPage() {
         description="Consulta el catálogo de productos y servicios registrados en Jarvis."
         actions={
           <>
+            <CreationTutorial kind="product" />
             {PRODUCTS_BULK_IMPORT_ENABLED && <Link className="btn btn--outline btn--md" to="/productos/importar"><ImportIcon />Importar productos</Link>}
             <Button
               variant="primary"

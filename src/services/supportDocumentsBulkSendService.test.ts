@@ -40,6 +40,16 @@ beforeEach(() => {
 })
 
 describe('envío masivo de documentos soporte importados', () => {
+  it('envía la orden de compra solo en facturas de venta y omite la orden vacía', () => {
+    const [row] = rows()
+    row.state.purchaseOrder = { prefix: 'OC', consecutive: '00123', issueDate: '2026-11-18' }
+    expect(buildImportedSupportRequest(row, catalogs, 'sales').purchaseOrder).toEqual(row.state.purchaseOrder)
+    expect(buildImportedSupportRequest(row, catalogs).purchaseOrder).toBeUndefined()
+    row.state.purchaseOrder = { prefix: '', consecutive: '', issueDate: '' }
+    expect(buildImportedSupportRequest(row, catalogs, 'sales').purchaseOrder).toBeUndefined()
+    row.state.purchaseOrder.prefix = 'OC'
+    expect(() => buildImportedSupportRequest(row, catalogs, 'sales')).toThrow('orden de compra')
+  })
   it('envía datos del Excel y guarda el intento antes de emitir y la confirmación después', async () => {
     vi.mocked(createJarvisSupportInvoice).mockImplementation(async () => {
       expect(stored.get('draft-0')?.importDelivery?.status).toBe('sending')

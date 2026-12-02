@@ -8,6 +8,7 @@ import DashboardCreateMenu from '../components/DashboardCreateMenu'
 import PurchaseInvoiceImportBadge from '../components/supportDocument/PurchaseInvoiceImportBadge'
 import JarvisDocumentQuotaNotice from '../components/JarvisDocumentQuotaNotice'
 import SubscriptionExpiryNotice from '../components/SubscriptionExpiryNotice'
+import DianServiceNotice from '../components/DianServiceNotice'
 import { useSubscriptionAccess } from '../context/SubscriptionAccessContext'
 import JarvisBackNavigation from '../components/JarvisBackNavigation'
 import { useAuth } from '../context/AuthContext'
@@ -42,7 +43,8 @@ function AppLayout() {
 
       <div className="app-layout__content" ref={contentRef}>
         <GlobalSearch />
-        <SubscriptionExpiryNotice key={user?.company?.id} />
+        <DianServiceNotice key={user?.id} />
+        <SubscriptionExpiryNotice key={`${user?.id}:${user?.company?.id}`} provider={isJarvisCompany ? 'JARVIS' : 'SIIGO'} />
         <JarvisDocumentQuotaNotice />
         <JarvisBackNavigation key={user?.company?.id} enabled={isJarvisCompany}>
           {moduleUnavailable ? <Navigate to="/inicio" replace /> : <Outlet />}

@@ -6,8 +6,7 @@ import { useIntegrationSetup } from '../context/IntegrationSetupContext'
 import { cancelBillingOrder, createBillingOrder, fetchBillingOrders, fetchBillingOverview, fetchBillingPaymentInstructions } from '../services/billingService'
 import { getApiErrorMessage } from '../services/apiClient'
 import type { BillingPaymentInstructions, BillingItem, BillingOrder, BillingOrders, BillingOverview } from '../types/billing'
-import { formatAdminPlanPrice, formatCop } from '../utils/adminPlan'
-import { JARVIS_MODULE_LABELS } from '../types/companyModules'
+import { formatCop } from '../utils/adminPlan'
 import { shouldShowTablePagination } from '../utils/tablePagination'
 import Button from '../components/Button'
 import PageHeader from '../components/PageHeader'
@@ -19,6 +18,7 @@ import ErrorMessage from '../components/ErrorMessage'
 import CompanyPlanCards from '../components/CompanyPlanCards'
 import ConfigurationTabs from '../components/ConfigurationTabs'
 import BillingReceiptButton from '../components/BillingReceiptButton'
+import BillingSubscriptionCard from '../components/BillingSubscriptionCard'
 import '../components/CreateCompanyForm.css'
 import './BillingPage.css'
 
@@ -102,14 +102,7 @@ function CompanyBilling() {
     {overview && <>
       {overview.company.isDemo ? <Banner variant="info" message="Estás en una empresa demo. Puedes consultar el catálogo; las compras no están habilitadas." /> :
         <Banner variant="info" message="Paga con el QR o la llave de Bancolombia. Después de reportar tu transferencia, administración verificará el ingreso antes de activar la compra." />}
-      <section className="billing-plans" aria-label="Plan actual">{overview.subscriptions.map(item => <article className="integration-card billing-plan" key={item.provider}>
-        <div className="billing-plan__heading"><span className="billing-provider">{item.provider === 'JARVIS' ? 'Jarvis' : 'Siigo'}</span><span className={'billing-status ' + (item.access.canWrite ? 'billing-status--success' : 'billing-status--warning')}>{item.access.canWrite ? 'Activo' : item.access.expired ? 'Vencido' : 'Inactivo'}</span></div>
-        <h2>{item.plan?.name ?? 'Sin plan asignado'}</h2>
-        {item.plan?.commercialTerms && <p>{item.plan.commercialTerms.modules.map(module => JARVIS_MODULE_LABELS[module]).join(' · ')}<small>{formatAdminPlanPrice(item.plan)}</small></p>}
-        <dl><div><dt>Vencimiento</dt><dd>{dateLabel(item.access.expiresAt)}</dd></div><div><dt>Documentos disponibles</dt><dd>{!item.plan ? 'Sin cupo asignado' : item.documentLimit === null ? 'Sin límite' : item.documentsRemaining?.toLocaleString('es-CO') ?? 'Sin información'}</dd></div>
-          {item.plan?.commercialTerms?.modules.includes('PAYROLL') && <div><dt>Cupo de empleados</dt><dd>{item.employeeLimit === null ? 'Sin límite' : item.employeeLimit}</dd></div>}</dl>
-        <Button variant="outline" disabled={busy} onClick={() => chooseTab('renewal')}>Renovar plan</Button>
-      </article>)}</section>
+      <section className="billing-plans" aria-label="Plan actual">{overview.subscriptions.map(item => <BillingSubscriptionCard key={item.provider} subscription={item} busy={busy} onRenew={() => chooseTab('renewal')} />)}</section>
       {!overview.subscriptions.length && <section className="integration-card"><h2>Tu empresa aún no tiene un plan asignado</h2><p>Comunícate con tu asesor para conocer las opciones disponibles.</p></section>}
       <div className="billing-tabs" role="group" aria-label="Compras y pagos">{[{id:'topups',label:'Comprar recargas'},{id:'renewal',label:'Renovar plan'},{id:'history',label:'Historial'}].map(item => <Button key={item.id} variant={tab === item.id ? 'primary' : 'outline'} aria-pressed={tab === item.id} disabled={busy} onClick={() => chooseTab(item.id)}>{item.label}</Button>)}</div>
       {tab !== 'history' && <section className="integration-card billing-purchase">

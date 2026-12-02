@@ -2,11 +2,11 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, expect, it, vi } from 'vitest'
 import InviteAccountant from './InviteAccountant'
 import { isAuthRequestUrl } from '../constants/authEndpoints'
-import { inviteAccountant } from '../services/authService'
+import { fetchAccountantInvitations, inviteAccountant } from '../services/authService'
 
-const mocks = vi.hoisted(() => ({ useAuth: vi.fn(), post: vi.fn() }))
+const mocks = vi.hoisted(() => ({ useAuth: vi.fn(), post: vi.fn(), get: vi.fn() }))
 vi.mock('../context/AuthContext', () => ({ useAuth: mocks.useAuth }))
-vi.mock('../services/apiClient', () => ({ apiClient: { post: mocks.post }, getApiErrorMessage: () => 'No se pudo enviar' }))
+vi.mock('../services/apiClient', () => ({ apiClient: { post: mocks.post, get: mocks.get }, getApiErrorMessage: () => 'No se pudo enviar' }))
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -30,4 +30,11 @@ it('envía solo el destinatario por un endpoint que requiere la sesión actual',
   await expect(inviteAccountant('contador@example.com')).resolves.toEqual(result)
   expect(mocks.post).toHaveBeenCalledWith('/auth/company/invite-accountant', { email: 'contador@example.com' })
   expect(isAuthRequestUrl('/auth/company/invite-accountant')).toBe(false)
+})
+it('consulta los destinatarios de la empresa activa por un endpoint privado', async () => {
+  const result = { limit: 2, remaining: 0, emails: ['uno@example.com', 'dos@example.com'] }
+  mocks.get.mockResolvedValue({ data: result })
+  await expect(fetchAccountantInvitations()).resolves.toEqual(result)
+  expect(mocks.get).toHaveBeenCalledWith('/auth/company/accountant-invitations', { signal: undefined })
+  expect(isAuthRequestUrl('/auth/company/accountant-invitations')).toBe(false)
 })

@@ -78,13 +78,25 @@ describe('carga masiva de documentos soporte', () => {
     expect(result.every(row => row.status === 'saved')).toBe(true)
     expect(result[1].state.selectedCustomer?.id).toBe('supplier-2')
   })
-  it('crea IDs estables por empresa y referencia para conservar la identidad en reintentos', async () => {
+  it('crea una identidad por carga y grupo, y la conserva solo para reintentos de esa carga', async () => {
     const first = await assignSupportDraftIds(rows(), 'company-a')
-    const same = await assignSupportDraftIds(rows(['ref-1']), 'company-a')
-    const other = await assignSupportDraftIds(rows(), 'company-b')
+    const same = await assignSupportDraftIds(first, 'company-a')
+    const other = await assignSupportDraftIds(rows(), 'company-a')
     expect(first[0].draftId).toBe(same[0].draftId)
     expect(first[0].draftId).not.toBe(other[0].draftId)
+    expect(first[0].importBatchId).not.toBe(other[0].importBatchId)
+    const company = await assignSupportDraftIds(first, 'company-b')
+    expect(first[0].draftId).not.toBe(company[0].draftId)
     expect(first[0].draftId).toMatch(/^[a-f0-9]{8}-[a-f0-9]{4}-5[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/)
+  })
+  it('guarda dos cargas con grupo 1 como documentos distintos, incluso si sus datos son iguales', async () => {
+    const first = await saveImportedSupportDocuments(await assignSupportDraftIds(rows(['1']), 'company-a'), vi.fn())
+    vi.mocked(apiClient.get).mockImplementation(async url => ({ data: { items: url === '/integrations/jarvis/terceros' ? [supplier] : [{ id: first[0].draftId }] } }))
+    const second = await saveImportedSupportDocuments(await assignSupportDraftIds(rows(['1']), 'company-a'), vi.fn())
+    expect(first[0].status).toBe('saved')
+    expect(second[0].status).toBe('saved')
+    expect(first[0].draftId).not.toBe(second[0].draftId)
+    expect(apiClient.put).toHaveBeenCalledTimes(2)
   })
   it('omite referencias ya guardadas sin sobrescribir sus cambios', async () => {
     const input = await assignSupportDraftIds(rows(), 'company-a')

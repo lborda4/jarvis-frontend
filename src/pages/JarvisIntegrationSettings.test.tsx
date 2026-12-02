@@ -7,7 +7,6 @@ import { COMPANY_PERSON_TYPE } from '../types/admin'
 
 vi.mock('../hooks/useJarvisIntegrationSettings', () => ({ useJarvisIntegrationSettings: vi.fn() }))
 vi.mock('../components/AuthCompanyDisplay', () => ({ default: () => null }))
-vi.mock('../components/JarvisDocumentQuotaCard', () => ({ default: () => null }))
 vi.mock('../components/CompanyLogoSettings', () => ({ default: () => null }))
 vi.mock('../components/InvoiceAppearanceSettings', () => ({ default: () => null }))
 vi.mock('../components/InviteAccountant', () => ({ default: () => null }))

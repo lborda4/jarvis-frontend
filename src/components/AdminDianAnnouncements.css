@@ -1,0 +1,11 @@
+.admin-dian { max-width: 960px; }
+.admin-dian > p { color: var(--jarvis-text-muted); line-height: var(--line-height-body); }
+.admin-dian__form { padding: 1.5rem; }
+.admin-dian__form fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.admin-dian__form label { display: flex; flex-direction: column; gap: .5rem; margin: 1rem 0; color: var(--jarvis-text); font-size: var(--text-sm); font-weight: var(--font-weight-label); }
+.admin-dian__form input, .admin-dian__form select, .admin-dian__form textarea { width: 100%; min-width: 0; padding: .75rem; background: var(--jarvis-white); color: var(--jarvis-text); border: 1px solid var(--jarvis-border); border-radius: var(--r-md); font: inherit; font-weight: var(--font-weight-normal); }
+.admin-dian__form textarea { resize: vertical; }
+.admin-dian__form small { font-size: var(--text-sm); color: var(--jarvis-text-muted); }
+.admin-dian__preview { margin-top: 1.5rem; }
+.admin-dian__preview h2 { font-size: var(--text-2xl); font-weight: var(--font-weight-heading); color: var(--jarvis-navy); }
+.admin-dian__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .75rem; margin-top: 1.5rem; }

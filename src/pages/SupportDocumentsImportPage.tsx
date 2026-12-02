@@ -1,5 +1,9 @@
 import { useMemo, useRef, useState } from 'react'
 import useImportSelection from '../hooks/useImportSelection'
+import { useSubscriptionAccess } from '../context/SubscriptionAccessContext'
+import ExpiredBulkImport from '../components/ExpiredBulkImport'
+import { jarvisBulkImportExpired } from '../utils/bulkImportAccess'
+import type { SubscriptionAccess } from '../services/subscriptionAccessStore'
 import ImportSelectionCheckbox from '../components/ImportSelectionCheckbox'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
@@ -9,7 +13,7 @@ import SuccessMessage from '../components/SuccessMessage'
 import ExcelImportLayout from '../components/ExcelImportLayout'
 import CreateJarvisTerceroModal from '../components/CreateJarvisTerceroModal'
 import CreateTercerosBulkModal, { type PendingSupplierRow } from '../components/CreateTercerosBulkModal'
-import { getApiErrorMessage } from '../services/apiClient'
+import { apiClient, getApiErrorMessage } from '../services/apiClient'
 import { fetchJarvisMunicipalities, fetchJarvisTerceros } from '../services/jarvisService'
 import { getActiveCompanyId } from '../services/queryCache'
 import { assignSupportDraftIds, downloadSupportImportTemplate, fetchSupportImportCatalogs, MissingSupportSuppliersError } from '../services/supportDocumentsImportService'
@@ -29,6 +33,9 @@ export default function SupportDocumentsImportPage({ kind = 'support' }: { kind?
   const newPath = sales ? '/factura-venta/nueva' : '/documento-soporte/nuevo'
   const documentLabel = sales ? 'facturas de venta' : 'documentos soporte'
   const navigate = useNavigate()
+  const { items: subscriptionItems } = useSubscriptionAccess()
+  const [expiredCompanyId, setExpiredCompanyId] = useState<string | null>(null)
+  const expired = jarvisBulkImportExpired(subscriptionItems) || Boolean(expiredCompanyId && expiredCompanyId === getActiveCompanyId())
   const [success, setSuccess] = useState('')
   const [rows, setRows] = useState<SupportImportRow[]>([])
   const [fileName, setFileName] = useState('')
@@ -87,6 +94,7 @@ export default function SupportDocumentsImportPage({ kind = 'support' }: { kind?
   }
   const readFile = (file: File) => {
     void run('Leyendo y validando el Excel…', async () => {
+      if (!await checkImportAccess()) return
       setRows([]); selection.reset(); setPage(1); setFileName(file.name); setSuccess('')
       const company = getActiveCompanyId()
       setPreviewCompanyId(company)
@@ -126,6 +134,7 @@ export default function SupportDocumentsImportPage({ kind = 'support' }: { kind?
     if (selectedRows.some(row => row.errors.length || !row.state.selectedCustomer)
       || !selectedRows.some(row => !row.delivery && ['ready', 'failed', 'saved'].includes(row.status))) return
     void run(selectedRows.length === 1 ? 'Enviando documento a DIAN…' : 'Guardando y enviando documentos a DIAN…', async () => {
+      if (!await checkImportAccess()) return
       if (previewCompanyId !== getActiveCompanyId()) throw new Error('La empresa activa cambió. Vuelve a cargar el archivo.')
       const attempted = new Set<number>()
       const completed = new Set<number>()
@@ -138,6 +147,20 @@ export default function SupportDocumentsImportPage({ kind = 'support' }: { kind?
       if (completed.size > 0) setSuccess(`Enviados a DIAN: ${completed.size}.`)
     })
   }
+
+  async function checkImportAccess() {
+    const company = getActiveCompanyId()
+    if (!company) throw new Error('Selecciona una empresa antes de cargar el Excel.')
+    const { data } = await apiClient.get<{ items: SubscriptionAccess[] }>('/subscriptions/access')
+    if (company !== getActiveCompanyId()) throw new Error('La empresa activa cambió. Vuelve a cargar el archivo.')
+    if (jarvisBulkImportExpired(data.items)) {
+      setExpiredCompanyId(company)
+      return false
+    }
+    return true
+  }
+
+  if (expired) return <ExpiredBulkImport key={`${getActiveCompanyId()}:${kind}`} title={`Importar ${documentLabel}`} onBack={() => navigate(listPath)} />
 
   return <><ExcelImportLayout
     presentation="page"
@@ -175,11 +198,11 @@ export default function SupportDocumentsImportPage({ kind = 'support' }: { kind?
             <col className="support-import__col--code" /><col className="support-import__col--total" />
             <col className="support-import__col--status" /><col className="support-import__col--actions" />
           </colgroup>
-          <thead><tr><th scope="col"><ImportSelectionCheckbox label="Seleccionar todos los registros válidos" checked={selection.allSelected} indeterminate={selection.someSelected} disabled={actionsDisabled || selection.noneAvailable} onChange={selection.toggleAll} /></th><th>Referencia</th><th>NIT / ID</th><th>{sales ? 'Cliente' : 'Empresa'}</th><th>Producto</th><th>Código</th><th>Total</th><th>Estado</th><th>Acciones</th></tr></thead>
+          <thead><tr><th scope="col"><ImportSelectionCheckbox label="Seleccionar todos los registros válidos" checked={selection.allSelected} indeterminate={selection.someSelected} disabled={actionsDisabled || selection.noneAvailable} onChange={selection.toggleAll} /></th><th>Grupo</th><th>NIT / ID</th><th>{sales ? 'Cliente' : 'Empresa'}</th><th>Producto</th><th>Código</th><th>Total</th><th>Estado</th><th>Acciones</th></tr></thead>
           <tbody>{visible.flatMap(row => row.state.lines.map((line, index) => <tr key={`${row.row}-${line.id}`}>
             {index === 0 && <>
               <td rowSpan={row.state.lines.length}><ImportSelectionCheckbox label={`Seleccionar documento ${row.reference || row.row}`} checked={selection.isSelected(row)} disabled={actionsDisabled || !selection.isEligible(row)} onChange={() => selection.toggle(row)} /></td>
-              <td rowSpan={row.state.lines.length}><strong>{row.reference || 'Sin referencia'}</strong><span>Filas {row.sourceRows.join(', ')}</span></td>
+              <td rowSpan={row.state.lines.length}><strong>{row.reference || 'Sin grupo'}</strong><span>Filas {row.sourceRows.join(', ')}</span></td>
               <td rowSpan={row.state.lines.length}>{row.documentType} {row.identification}</td>
               <td rowSpan={row.state.lines.length}>{row.state.selectedCustomer?.name || 'Tercero sin crear'}</td>
             </>}

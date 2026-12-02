@@ -188,7 +188,6 @@ function SiigoIntegrationSettings() {
         subscription={subscription}
         onUpdated={setSubscription}
       />
-      <InviteAccountant />
 
       {planBlockedReason && (isSiigoConfigured || hasSiigoAccounts) && (
         <div className="settings-page__setup-notice" role="status">
@@ -568,6 +567,7 @@ function SiigoIntegrationSettings() {
       </div>
 
       {hasPurchaseInvoiceAccess && <CompanyAiSettings key={user?.company?.id} />}
+      <InviteAccountant />
 
       {errorMessage && <ErrorMessage message={errorMessage} />}
     </main>

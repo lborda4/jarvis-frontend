@@ -27,16 +27,20 @@ export async function downloadSupportImportTemplate(kind: InvoiceImportKind = 's
   triggerBrowserDownload(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), kind === 'sales' ? SALES_TEMPLATE_FILENAME : SUPPORT_TEMPLATE_FILENAME)
 }
 
-/** Stable company/reference IDs make retrying a lost PUT response safe and keep existing drafts intact. */
+/** A group belongs to one upload. Preserve its identity only when retrying that upload. */
 export async function assignSupportDraftIds(rows: SupportImportRow[], company: string | null, kind: InvoiceImportKind = 'support'): Promise<SupportImportRow[]> {
+  const batchId = crypto.randomUUID()
   return Promise.all(rows.map(async row => {
-    const input = JSON.stringify([kind === 'sales' ? 'jarvis-sales-excel-v1' : 'jarvis-support-excel-v1', company, supportReferenceKey(row.reference)])
+    // Existing previews without batch metadata must keep their in-flight draft IDs.
+    if (row.draftId && !row.importBatchId) return row
+    const importBatchId = row.importBatchId ?? batchId
+    const input = JSON.stringify(['jarvis-excel-upload-v2', kind, company, importBatchId, supportReferenceKey(row.reference)])
     const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input))).slice(0, 16)
     bytes[6] = (bytes[6] & 0x0f) | 0x50
     bytes[8] = (bytes[8] & 0x3f) | 0x80
     const hex = Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
     const draftId = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
-    return { ...row, draftId }
+    return { ...row, draftId, importBatchId }
   }))
 }
 export class MissingSupportSuppliersError extends Error {
@@ -69,7 +73,7 @@ export async function saveImportedSupportDocuments(rows: SupportImportRow[], onP
       const row = result[index]
       if (row.status === 'saved' || row.status === 'duplicate') continue
       let updated: SupportImportRow
-      if (existing.has(row.draftId!)) updated = { ...row, status: 'duplicate', message: 'La referencia ya tiene un documento guardado. Se conserva sin cambios.' }
+      if (existing.has(row.draftId!)) updated = { ...row, status: 'duplicate', message: 'Este grupo de esta carga ya tiene un documento guardado. Se conserva sin cambios.' }
       else {
         existing.add(row.draftId!)
         try {

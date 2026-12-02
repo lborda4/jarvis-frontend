@@ -1,8 +1,24 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
-import { expect, it } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 import SupportDocumentsImportPage from './SupportDocumentsImportPage'
 import ExcelImportLayout from '../components/ExcelImportLayout'
+
+const access = vi.hoisted(() => ({ items: [] as Array<Record<string, unknown>> }))
+vi.mock('../context/SubscriptionAccessContext', () => ({ useSubscriptionAccess: () => ({ items: access.items, readOnly: false }) }))
+vi.mock('../components/DocumentNotice', () => ({ default: ({ durationMs, message }: { durationMs: number; message: string }) => <aside data-duration={durationMs}>{message}</aside> }))
+beforeEach(() => { access.items = [] })
+
+it.each(['sales', 'support'] as const)('blocks file selection and sending on the expired %s import screen and shows the 40 second notice', kind => {
+  access.items = [{ provider: 'JARVIS', expired: true, expiresAt: null }]
+  const html = renderToStaticMarkup(<MemoryRouter><SupportDocumentsImportPage kind={kind} /></MemoryRouter>)
+  expect(html).toContain('La empresa está vencida')
+  expect(html).toContain('data-duration="40000"')
+  expect(html).toContain('Volver al listado')
+  expect(html).not.toContain('type="file"')
+  expect(html).not.toContain('Subir Excel')
+  expect(html).not.toContain('Enviar a DIAN')
+})
 
 it('abre la importación como página con plantilla y carga del Excel disponibles desde el inicio', () => {
   const html = renderToStaticMarkup(<MemoryRouter><SupportDocumentsImportPage /></MemoryRouter>)

@@ -3,6 +3,7 @@ import { noteDocumentCreditNeedsReview } from '../utils/noteDocumentCredit'
 import MoneyInput from '../components/MoneyInput'
 import InvoiceSellerSelect from '../components/InvoiceSellerSelect'
 import InvoiceAttachmentAction from '../components/InvoiceAttachmentAction'
+import AttachmentEmailConfirmation from '../components/AttachmentEmailConfirmation'
 import { uploadInvoiceAttachment, deleteInvoiceAttachment, fetchInvoiceAttachment, type InvoiceAttachment } from '../services/invoiceAttachmentService'
 import { fetchJarvisSellers, type JarvisSeller } from '../services/jarvisSellerService'
 import { duplicateInvoicePrefill } from '../utils/documentDuplication'
@@ -283,6 +284,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
   const [attachedFile, setAttachedFile] = useState<File | null>(null)
   const [storedAttachment, setStoredAttachment] = useState<InvoiceAttachment | null>(null)
   const [storedAttachmentDraftId, setStoredAttachmentDraftId] = useState(draftId ?? '')
+  const [confirmAttachmentEmail, setConfirmAttachmentEmail] = useState(false)
   const [attachmentRemoved, setAttachmentRemoved] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -833,7 +835,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
     return storedAttachment
   }
 
-  const handleSubmit = async (mode: SubmitMode) => {
+  const handleSubmit = async (mode: SubmitMode, includeAttachmentInEmail?: boolean) => {
     if (sourceLoading || isSubmitting) return
     if (duplicateId && !duplicateLoaded) { setErrorMessage('No se pudo completar la copia. Vuelve a duplicar el documento desde el listado.'); return }
     if (draftId && !draftLoaded) { setErrorMessage('Espera a que se cargue el borrador. Si hubo un error, vuelve a abrirlo desde el listado.'); return }
@@ -853,6 +855,8 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
       return
     }
     if (!validate()) { setErrorMessage('Revisa los campos marcados antes de continuar.'); return }
+    if ((attachedFile || storedAttachment) && includeAttachmentInEmail === undefined) { setConfirmAttachmentEmail(true); return }
+    setConfirmAttachmentEmail(false)
     setIsSubmitting(true)
     setSubmitMode(mode)
     try {
@@ -861,7 +865,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
         if (reason) { setErrorMessage(reason); return }
       }
       const attachment = await persistAttachment()
-      const response = await (debitNote ? createJarvisDebitNote : adjustmentNote ? createJarvisSupportCreditNote : isNote ? createJarvisCreditNote : supportDocument ? createJarvisSupportInvoice : createJarvisInvoice)(buildRequest(attachment ? draftIdRef.current : undefined))
+      const response = await (debitNote ? createJarvisDebitNote : adjustmentNote ? createJarvisSupportCreditNote : isNote ? createJarvisCreditNote : supportDocument ? createJarvisSupportInvoice : createJarvisInvoice)({ ...buildRequest(attachment ? draftIdRef.current : undefined), includeAttachmentInEmail: includeAttachmentInEmail === true })
       const consecutive = response.invoice?.consecutive || response.invoice?.number
       setSuccessMessage(`${documentTitle} ${isSiigoCompany && creditNote ? consecutive ?? '' : formatJarvisDocumentNumber(response.invoice?.prefix, consecutive)} ${supportDocument ? "enviado" : "enviada"} a DIAN.`)
       const creditPending = noteDocumentCreditNeedsReview(response.noteDocumentCredit)
@@ -872,6 +876,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
           : (nextConsecutive ?? 1) + 1,
       )
       resetForm()
+      if (response.emailWarning) setWarningMessage(response.emailWarning)
       if (creditPending) setWarningMessage('La nota fue creada correctamente. El ajuste del cupo está pendiente de revisión. No vuelvas a crearla.')
       if (duplicateId) setSearchParams(current => { const next = new URLSearchParams(current); next.delete('duplicar'); return next }, { replace: true })
       if ((draftId || attachment) && (!attachment || response.invoice.historyId)) {
@@ -880,7 +885,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
         setSearchParams(current => { const next = new URLSearchParams(current); next.delete('borrador'); return next }, { replace: true })
       }
       draftIdRef.current = crypto.randomUUID()
-      if (mode === 'send' && response.invoice.historyId && !creditPending) {
+      if (mode === 'send' && response.invoice.historyId && !creditPending && !response.emailWarning) {
         navigate(`${listPath}/${encodeURIComponent(response.invoice.historyId)}/visualizar`)
       }
     } catch (error) {
@@ -1355,6 +1360,8 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
         </footer>
         </fieldset>
       </form>
+
+      {confirmAttachmentEmail && (attachedFile || storedAttachment) && <AttachmentEmailConfirmation name={(attachedFile || storedAttachment)!.name} onClose={() => setConfirmAttachmentEmail(false)} onChoose={include => void handleSubmit('send', include)} />}
 
       <DocumentSendOverlay
         open={isSubmitting && submitMode === 'send'}

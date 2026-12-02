@@ -1,0 +1,4 @@
+.dian-service-notice { margin-bottom: 1rem; }
+.dian-service-notice__title { display: block; font-size: var(--text-md); font-weight: var(--font-weight-heading); }
+.dian-service-notice__message { display: block; margin-top: .4rem; white-space: pre-line; overflow-wrap: anywhere; }
+.dian-service-notice__updated { display: block; margin-top: .75rem; font-size: var(--text-xs); }

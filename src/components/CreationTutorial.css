@@ -1,0 +1,25 @@
+.creation-tutorial {
+  width: min(100%, 1080px);
+}
+
+.creation-tutorial h2 {
+  margin: 0 2rem 0.75rem 0;
+  color: var(--jarvis-navy);
+  font-size: var(--text-2xl);
+  font-weight: var(--font-weight-heading);
+}
+
+.creation-tutorial p {
+  color: var(--jarvis-text-muted);
+  font-size: var(--text-sm);
+  line-height: var(--line-height-body);
+}
+
+.creation-tutorial video {
+  display: block;
+  width: 100%;
+  max-height: 65vh;
+  margin-top: 1rem;
+  border-radius: var(--r-md);
+  background: var(--jarvis-navy-deep);
+}
