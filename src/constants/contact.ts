@@ -1,5 +1,5 @@
-export const CONTACT_PHONE = '+573223221407'
-export const CONTACT_PHONE_LABEL = '+57 322 3221407'
+export const CONTACT_PHONE = '+573118252655'
+export const CONTACT_PHONE_LABEL = '+57 311 8252655'
 export const SALES_EMAIL = 'ventas@jarviscol.com'
 export const INSTAGRAM_HANDLE = 'jarviscol_oficial'
 export const INSTAGRAM_HREF = `https://www.instagram.com/${INSTAGRAM_HANDLE}/`

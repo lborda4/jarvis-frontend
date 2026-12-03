@@ -8,7 +8,7 @@ it('ofrece los cinco planes del servidor con sus precios y conserva el ID selecc
   expect(html.match(/<option /g)).toHaveLength(6)
   for (const plan of portfolioPlans) expect(html).toContain(plan.name)
   expect(html).toContain('value="server-combo" selected=""')
-  for (const amount of ['139.900', '129.900', '230.000', '720.000']) expect(html).toContain(`$${amount} COP / año`)
+  for (const amount of ['139.900', '129.900', '225.900', '720.000']) expect(html).toContain(`$${amount} COP / año`)
   expect(html).not.toContain('Recarga')
 })
 

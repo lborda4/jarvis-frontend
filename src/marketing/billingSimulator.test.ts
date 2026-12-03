@@ -4,8 +4,8 @@ import { billingEstimateMessage, buildManualBillingPlan, estimateBillingPlan } f
 
 describe('simulador de facturación', () => {
   it('suma las recargas elegidas manualmente al cupo del plan', () => {
-    expect(buildManualBillingPlan('initial', { 100: 1, 50: 1 })).toMatchObject({ capacity: 200, totalAmount: 369800, unlimited: false })
-    expect(buildManualBillingPlan('regular', { 100: 2 })).toMatchObject({ capacity: 225, totalAmount: 439700 })
+    expect(buildManualBillingPlan('initial', { 100: 1, 50: 1 })).toMatchObject({ capacity: 200, totalAmount: 369900, unlimited: false })
+    expect(buildManualBillingPlan('regular', { 100: 2 })).toMatchObject({ capacity: 225, totalAmount: 439900 })
     expect(buildManualBillingPlan('initial', {})).toMatchObject({ capacity: 50, totalAmount: 139900, packs: [] })
   })
   it('respeta la selección manual aunque el ilimitado sea más económico', () => {
@@ -18,7 +18,7 @@ describe('simulador de facturación', () => {
     const message = billingEstimateMessage(buildManualBillingPlan('initial', { 100: 1, 50: 1 })!, NaN, 'month', true)
     expect(message).toContain('Elegí las recargas manualmente')
     expect(message).toContain('1 × 50 documentos, 1 × 100 documentos')
-    expect(message).toContain('$369.800 COP')
+    expect(message).toContain('$369.900 COP')
     expect(message).not.toContain('Emito')
     expect(message).not.toContain('NaN')
   })
@@ -29,9 +29,10 @@ describe('simulador de facturación', () => {
   })
   it('combina paquetes y permite repetirlos sin quedarse corto ni duplicar el valor del plan', () => {
     const combined = estimateBillingPlan(200, 'year', 'initial')!
-    expect(combined.packs).toEqual([{ documents: 100, quantity: 1, amount: 149900 }, { documents: 50, quantity: 1, amount: 80000 }])
-    expect(combined.totalAmount).toBe(369800)
-    expect(estimateBillingPlan(250, 'year', 'initial')!.packs).toEqual([{ documents: 100, quantity: 2, amount: 149900 }])
+    expect(combined.packs).toEqual([{ documents: 100, quantity: 1, amount: 150000 }, { documents: 50, quantity: 1, amount: 80000 }])
+    expect(combined.totalAmount).toBe(369900)
+    // At the same cost as two 100 packs, the 250 pack provides more documents.
+    expect(estimateBillingPlan(250, 'year', 'initial')!.packs).toEqual([{ documents: 250, quantity: 1, amount: 300000 }])
     const repeated = estimateBillingPlan(70, 'year', 'initial')!
     expect(repeated.packs).toEqual([{ documents: 25, quantity: 1, amount: 45000 }])
     // A 25 pack is cheaper than two 10 packs, even with five spare documents.
@@ -67,7 +68,7 @@ describe('simulador de facturación', () => {
     const result = estimateBillingPlan(200, 'year', 'initial')!
     const message = billingEstimateMessage(result, 200, 'year')
     expect(message).toContain('1 × 100 documentos, 1 × 50 documentos')
-    expect(message).toContain('$369.800 COP')
+    expect(message).toContain('$369.900 COP')
     expect(message).toContain('200 facturas al año')
   })
 })

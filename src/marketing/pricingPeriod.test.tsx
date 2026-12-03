@@ -7,7 +7,7 @@ import { periodicPrice } from './pricingPeriod'
 
 it.each([
   [BILLING_PLANS[0], '$11.658'], [PAYROLL_PLAN, '$10.825'],
-  [COMPLIANCE_COMBOS[0], '$19.167'], [COMPLIANCE_COMBOS[1], '$60.000'],
+  [COMPLIANCE_COMBOS[0], '$18.825'], [COMPLIANCE_COMBOS[1], '$60.000'],
 ])('divide el valor anual de $name entre doce y mantiene claro el cobro anual', (plan, monthly) => {
   expect(periodicPrice(plan.amount, 'month')).toMatchObject({ price: monthly, suffix: '/mes', label: 'Equivalente mensual' })
   expect(periodicPrice(plan.amount, 'month').terms).toContain(`Pago anual de ${plan.price} COP`)
@@ -22,9 +22,9 @@ it('multiplica la causación por doce sin cambiar su cobro mensual', () => {
 it('muestra los combos anuales al seleccionar año y conserva los enlaces comerciales', () => {
   const monthly = renderToStaticMarkup(<ComplianceCombos period="month" />)
   const annual = renderToStaticMarkup(<ComplianceCombos period="year" />)
-  expect(monthly).toContain('$19.167')
-  expect(annual).not.toContain('$19.167')
-  expect(annual).toContain('$230.000')
+  expect(monthly).toContain('$18.825')
+  expect(annual).not.toContain('$18.825')
+  expect(annual).toContain('$225.900')
   expect(annual).toContain('/año')
   expect(annual.match(/href="[^"]+"/g)).toEqual(monthly.match(/href="[^"]+"/g))
 })

@@ -31,7 +31,7 @@ it('ofrece accesos a cada producto y a sus precios desde la portada', () => {
   expect(html).toContain('Causación')
   expect(html).toContain('$139.900')
   expect(html).toContain('$129.900')
-  expect(html).toContain('$230.000')
+  expect(html).toContain('$225.900')
   expect(html).toContain('$720.000')
   expect(html).toContain('href="/nomina-electronica"')
   expect(html).not.toContain('id="detalle-nomina"')
@@ -89,7 +89,7 @@ it('presenta la inscripción inicial, regular, combos y las seis recargas con su
   expect(html).toContain('$139.900')
   expect(html).toContain('Facturación electrónica ilimitada')
   expect(html).toContain('$720.000')
-  expect(html).toContain('$230.000')
+  expect(html).toContain('$225.900')
   expect(html).not.toContain('Pago mensual')
   expect(html).not.toContain('$35.000')
   expect(html).not.toContain('Cargue masivo a SIIGO')
@@ -98,7 +98,7 @@ it('presenta la inscripción inicial, regular, combos y las seis recargas con su
     .map(([, href]) => new URL(href.replaceAll('&amp;', '&')).searchParams.get('text'))
   expect(messages).toContain('Hola, me interesa el Combo cumplimiento ilimitado de Jarvis por $720.000 COP al año: Facturación y nómina ilimitadas')
   expect(messages).toContain('Hola, me interesa la Inscripción inicial de facturación de Jarvis por $139.900 COP al año: 50 documentos de obsequio')
-  for (const [documents, price] of [[10, '$25.000'], [25, '$45.000'], [50, '$80.000'], [100, '$149.900'], [250, '$300.000'], [500, '$480.000']]) {
+  for (const [documents, price] of [[10, '$25.000'], [25, '$45.000'], [50, '$80.000'], [100, '$150.000'], [250, '$300.000'], [500, '$480.000']]) {
     expect(messages).toContain(`Hola, quiero una recarga de ${documents} documentos electrónicos para Facturación Jarvis por ${price}`)
   }
 })

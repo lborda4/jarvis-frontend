@@ -15,7 +15,7 @@ it('permite seleccionar recargas de documentos y empleados con sus precios y sin
   expect(html).toContain('type="checkbox"')
   expect(html).toContain('checked="" value="documents_100"')
   expect(html).toContain('checked="" value="payroll_5"')
-  expect(html).toContain('$149.000 COP')
+  expect(html).toContain('$150.000 COP')
   expect(html).toContain('$88.000 COP')
 })
 
@@ -43,12 +43,12 @@ it('permite combinar 100 y 50 documentos y diferencia las recargas del cupo base
 
 it('muestra plan anual, recargas de pago único y un total sin mezclar sus periodicidades', () => {
   const selected = topUpCatalog.filter(item => ['documents_100','payroll_5'].includes(item.code))
-  expect(commercialSelectionTotal(portfolioPlans[3], selected)).toBe(467000)
+  expect(commercialSelectionTotal(portfolioPlans[3], selected)).toBe(463900)
   const html = renderToStaticMarkup(<JarvisCommercialSummary plan={portfolioPlans[3]} topUps={selected} />)
-  expect(html).toContain('Plan: $230.000 COP / año')
+  expect(html).toContain('Plan: $225.900 COP / año')
   expect(html.match(/pago único/g)).toHaveLength(2)
-  expect(html).toContain('Total: $467.000 COP')
-  expect(commercialSelectionTotal(portfolioPlans[3], [])).toBe(230000)
+  expect(html).toContain('Total: $463.900 COP')
+  expect(commercialSelectionTotal(portfolioPlans[3], [])).toBe(225900)
 })
 
 it('ofrece recargar sin editar el plan y muestra el saldo y el historial confirmado', () => {
@@ -59,7 +59,7 @@ it('ofrece recargar sin editar el plan y muestra el saldo y el historial confirm
   expect(html).toContain('>Recargar</button>')
   expect(html).toContain('Combo cumplimiento inicial')
   expect(html).toContain('Recarga 100 documentos')
-  expect(html).toContain('$149.000 COP')
+  expect(html).toContain('$150.000 COP')
   expect(html).toContain('Documentos disponibles: 108')
   expect(html).toContain('Historial de recargas (1)')
   expect(html).toContain('Aplicada')

@@ -24,12 +24,12 @@ export const BILLING_TOP_UPS = [
   { documents: 10, amount: 25000, price: '$25.000' },
   { documents: 25, amount: 45000, price: '$45.000' },
   { documents: 50, amount: 80000, price: '$80.000' },
-  { documents: 100, amount: 149900, price: '$149.900' },
+  { documents: 100, amount: 150000, price: '$150.000' },
   { documents: 250, amount: 300000, price: '$300.000' },
   { documents: 500, amount: 480000, price: '$480.000' },
 ]
 
-// Precios por venta de la hoja «Productos» de Modelo_costos_punto_equilibrio_JENIUS_actualizado.xlsx. Facturación, nómina y combos se cobran anualmente.
+// Precios de «Comisiones» en JARVIS Calculadora de comisiones.xlsx. Facturación, nómina y combos se cobran anualmente.
 export const BILLING_PLANS = [
   { name: 'Inscripción inicial de facturación', price: '$139.900', amount: 139900, documents: 50, capacity: '50 documentos de obsequio', description: 'El obsequio de 50 documentos aplica únicamente en la primera inscripción.', action: 'Quiero empezar a facturar' },
   { name: 'Inscripción regular de facturación', price: '$139.900', amount: 139900, documents: 25, capacity: '25 documentos incluidos', description: 'Para quienes ya realizaron su primera inscripción.', action: 'Consultar inscripción regular' },
@@ -38,7 +38,7 @@ export const BILLING_PLANS = [
 export const PAYROLL_PLAN = { name: 'Nómina electrónica básica', price: '$129.900', amount: 129900, employees: 2, capacity: 'Hasta 2 empleados' } as const
 
 export const COMPLIANCE_COMBOS = [
-  { name: 'Combo cumplimiento inicial', price: '$230.000', amount: 230000, capacity: '50 documentos + nómina para 2 empleados', description: 'Combina la inscripción inicial de facturación con nómina electrónica básica.', features: ['50 documentos en la primera inscripción', 'Nómina para hasta 2 empleados', 'RADIAN incluido', 'Permite recargas de documentos y empleados'] },
+  { name: 'Combo cumplimiento inicial', price: '$225.900', amount: 225900, capacity: '50 documentos + nómina para 2 empleados', description: 'Combina la inscripción inicial de facturación con nómina electrónica básica.', features: ['50 documentos en la primera inscripción', 'Nómina para hasta 2 empleados', 'RADIAN incluido', 'Permite recargas de documentos y empleados'] },
   { name: 'Combo cumplimiento ilimitado', price: '$720.000', amount: 720000, capacity: 'Facturación y nómina ilimitadas', description: 'Una solución para facturar y enviar la nómina de todo tu equipo.', features: ['Facturación electrónica ilimitada', 'Nómina electrónica ilimitada', 'RADIAN incluido', 'Sin necesidad de recargas'] },
 ] as const
 
