@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { isAdvisorRole } from '../constants/userRole'
+import { isAdminRole, isAdvisorRole } from '../constants/userRole'
 import { useAuth } from '../context/AuthContext'
 import { getApiErrorMessage } from '../services/apiClient'
 import { ADVISOR_DEMO_SELECTION, selectCompany } from '../utils/selectCompany'
@@ -15,8 +15,8 @@ export default function CompanySelector({ location, demoName }: {
   const [error, setError] = useState('')
   const advisor = isAdvisorRole(user?.role)
   const demo = location === 'demo' || user?.company?.isDemo === true
-  const realCompanies = companies.filter(company => !company.isDemo)
-  const value = location === 'panel' ? '' : demo ? ADVISOR_DEMO_SELECTION : user?.company?.id ?? ''
+  const realCompanies = companies.filter(company => !company.isDemo || isAdminRole(user?.role))
+  const value = location === 'panel' ? '' : demo && advisor ? ADVISOR_DEMO_SELECTION : user?.company?.id ?? ''
 
   const handleChange = async (event: ChangeEvent<HTMLSelectElement>) => {
     const selection = event.target.value

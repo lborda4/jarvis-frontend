@@ -3,11 +3,25 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import DocumentPreviewActions from './DocumentPreviewActions'
 
-function render(kind: string) {
-  return renderToStaticMarkup(<MemoryRouter><DocumentPreviewActions id="document/1" number="FVJ3" kind={kind} /></MemoryRouter>)
+function render(kind: string, isDemo = false) {
+  return renderToStaticMarkup(<MemoryRouter><DocumentPreviewActions id="document/1" number="FVJ3" kind={kind} isDemo={isDemo} /></MemoryRouter>)
 }
 
 describe('acciones en la visualización de documentos', () => {
+  it('deshabilita XML en la demo y explica la limitación debajo del botón sin mostrar un error', () => {
+    const html = render('ELECTRONIC_INVOICE', true)
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*aria-describedby="[^"]+"[^>]*>Descargar XML<\/button><p[^>]*class="invoice-pdf__demo-hint"/)
+    expect(html).toContain('Disponible al emitir documentos en tu empresa. No aplica para la demo.')
+    expect(html).not.toContain('role="alert"')
+    expect(html).toContain('Duplicar')
+  })
+
+  it('mantiene habilitada la descarga XML para documentos de empresas reales', () => {
+    const html = render('ELECTRONIC_INVOICE')
+    expect(html).toMatch(/<button[^>]*class="invoice-pdf__action"[^>]*>Descargar XML<\/button>/)
+    expect(html).not.toContain('disabled=""')
+    expect(html).not.toContain('No aplica para la demo')
+  })
   it('ofrece verificar RADIAN antes de crear notas débito y crédito', () => {
     const html = render('ELECTRONIC_INVOICE')
     expect(html).toContain('Nota Débito</button>')

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import DocumentEmailModal, { MailIcon } from './DocumentEmailModal'
 import { jarvisPdfCopy } from '../utils/jarvisPdfDocument'
@@ -12,7 +12,8 @@ function NoteIcon() {
   return <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M14 3H5v18h14V8l-5-5ZM14 3v5h5M8 12h8M8 16h5" strokeLinejoin="round" /></svg>
 }
 
-export default function DocumentPreviewActions({ id, number, kind, onEmailSent }: { id: string; number: string; kind: string; onEmailSent?: (delivery: DocumentEmailDelivery) => void }) {
+export default function DocumentPreviewActions({ id, number, kind, isDemo = false, onEmailSent }: { id: string; number: string; kind: string; isDemo?: boolean; onEmailSent?: (delivery: DocumentEmailDelivery) => void }) {
+  const demoHintId = useId()
   const [emailOpen, setEmailOpen] = useState(false)
   const [downloading, setDownloading] = useState(false)
   const [downloadError, setDownloadError] = useState('')
@@ -33,7 +34,7 @@ export default function DocumentPreviewActions({ id, number, kind, onEmailSent }
     return () => { document.removeEventListener('pointerdown', closeOutside); document.removeEventListener('keydown', closeOnEscape) }
   }, [])
   async function downloadXml() {
-    if (downloading) return
+    if (isDemo || downloading) return
     setDownloading(true); setDownloadError('')
     try {
       const blob = await fetchJarvisInvoiceXml(id)
@@ -50,8 +51,8 @@ export default function DocumentPreviewActions({ id, number, kind, onEmailSent }
         <Link className="invoice-pdf__action" to={invoiceDuplicatePath(id)}><NoteIcon />Duplicar</Link>
         <InvoiceNoteAction className="invoice-pdf__action" invoiceId={id} kind="debit"><NoteIcon />Nota Débito</InvoiceNoteAction>
         <InvoiceNoteAction className="invoice-pdf__action" invoiceId={id} kind="credit"><NoteIcon />Nota Crédito</InvoiceNoteAction>
-        <button type="button" className="invoice-pdf__action" disabled={downloading} onClick={() => void downloadXml()}>{downloading ? 'Descargando XML...' : 'Descargar XML'}</button>
-        {downloadError && <p role="alert">{downloadError}</p>}
+        <button type="button" className="invoice-pdf__action" disabled={isDemo || downloading} aria-describedby={isDemo ? demoHintId : undefined} onClick={() => void downloadXml()}>{downloading ? 'Descargando XML...' : 'Descargar XML'}</button>
+        {isDemo ? <p id={demoHintId} className="invoice-pdf__demo-hint">Disponible al emitir documentos en tu empresa. No aplica para la demo.</p> : downloadError && <p role="alert">{downloadError}</p>}
       </div>
     </details> : <button type="button" className="invoice-pdf__action" onClick={() => setEmailOpen(true)}><MailIcon />Enviar correo</button>}
     {kind === 'SUPPORT_DOCUMENT' && <Link className="invoice-pdf__action" to={`/nota-ajuste/nueva?documento=${encodeURIComponent(id)}`}><NoteIcon />Nota de ajuste</Link>}

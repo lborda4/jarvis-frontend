@@ -5,6 +5,13 @@ describe('selección de empresa del comercial', () => {
   const companies = [{ id: 'real', name: 'Empresa real', nit: '123' }, { id: 'second', name: 'Otra empresa', nit: '456' }]
   const setup = () => ({ companies, activeCompanyId: 'real', advisor: true, switchCompany: vi.fn().mockResolvedValue(undefined), navigate: vi.fn() })
 
+  it('permite al administrador entrar en la demo desde el selector usando una sesión normal', async () => {
+    const state = { ...setup(), advisor: false, companies: [...companies, { id: 'demo', name: 'Empresa demo', nit: '900', isDemo: true }] }
+    await selectCompany({ ...state, selection: 'demo' })
+    expect(state.switchCompany).toHaveBeenCalledWith('demo')
+    expect(state.navigate).toHaveBeenCalledWith('/inicio')
+  })
+
   it('abre la demo sin cambiar el token ni seleccionar una empresa operativa', async () => {
     const state = setup()
     await selectCompany({ ...state, selection: ADVISOR_DEMO_SELECTION })

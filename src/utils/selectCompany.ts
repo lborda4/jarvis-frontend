@@ -20,5 +20,5 @@ export async function selectCompany({
     throw new Error('La empresa seleccionada no está disponible.')
   }
   if (selection !== activeCompanyId) await switchCompany(selection)
-  if (advisor) navigate('/inicio')
+  if (advisor || companies.some(company => company.id === selection && company.isDemo)) navigate('/inicio')
 }

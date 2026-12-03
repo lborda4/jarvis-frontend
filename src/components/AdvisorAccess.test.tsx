@@ -3,6 +3,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import ProtectedRoute from './ProtectedRoute'
 import AdvisorAccountPage from '../pages/AdvisorAccountPage'
+import CompanySelector from './CompanySelector'
 import type { AuthCompany, AuthUser } from '../types/auth'
 
 const auth = vi.hoisted(() => ({ user: { id: 'advisor', email: 'laura@example.test', name: 'Laura', role: 'advisor', company: null } as AuthUser, companies: [] as AuthCompany[], isLoading: false, isAuthenticated: true, logout: vi.fn(), switchCompany: vi.fn() }))
@@ -44,4 +45,16 @@ it('no ofrece acceso a la aplicación sin empresas vinculadas ni al administrado
 it('conserva el acceso operativo de los usuarios normales', () => {
   auth.user.role = 'user'
   expect(privatePage()).toContain('Documentos privados')
+})
+
+it('muestra la empresa de prueba para admin con su identificador real y conserva la selección', () => {
+  auth.user.role = 'admin'
+  const demo = { id: 'shared-demo', name: 'Empresa demo Jarvis', nit: '900000000', isDemo: true }
+  auth.companies = [demo, { id: 'real', name: 'Empresa real', nit: '900' }]
+  auth.user.company = demo
+  const html = renderToStaticMarkup(<MemoryRouter><CompanySelector location="company" /></MemoryRouter>)
+  expect(html).toContain('value="shared-demo" selected=""')
+  expect(html).toContain('Empresa demo Jarvis')
+  expect(html).toContain('Empresa real')
+  expect(html).not.toContain('__advisor_demo__')
 })
