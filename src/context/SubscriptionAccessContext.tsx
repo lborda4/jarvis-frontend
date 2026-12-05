@@ -1,3 +1,4 @@
+import { startActivePolling } from '../utils/activePolling'
 import { cachedQuery, companyQueryKey } from '../services/queryCache'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
@@ -31,12 +32,11 @@ function CompanyAccess({ companyId, admin, children }: { companyId?: string; adm
       } catch { /* The server still enforces expiration if this read fails. */ }
     }
     void refresh()
-    const timer = window.setInterval(() => { if (!document.hidden) void refresh() }, 5 * 60_000)
+    const stopPolling = startActivePolling(refresh, 5 * 60_000)
     const clock = window.setInterval(() => setNow(Date.now()), 60_000)
-    const visible = () => { if (!document.hidden) { setNow(Date.now()); void refresh() } }
+    const visible = () => { if (!document.hidden) setNow(Date.now()) }
     document.addEventListener('visibilitychange', visible)
-    window.addEventListener('focus', refresh)
-    return () => { cancelled = true; window.clearInterval(timer); window.clearInterval(clock); document.removeEventListener('visibilitychange', visible); window.removeEventListener('focus', refresh); clearSubscriptionAccess(companyId) }
+    return () => { cancelled = true; stopPolling(); window.clearInterval(clock); document.removeEventListener('visibilitychange', visible); clearSubscriptionAccess(companyId) }
   }, [companyId, admin])
   const current = items.find(item => item.provider === 'SIIGO') ?? items.find(item => item.provider === 'JARVIS')
   return <AccessContext.Provider value={{ items: admin ? [] : items, readOnly: !admin && Boolean(current && subscriptionIsReadOnly(current, now)) }}>{children}</AccessContext.Provider>

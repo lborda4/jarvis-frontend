@@ -1,3 +1,4 @@
+import { startActivePolling } from '../utils/activePolling'
 import { useEffect, useState } from 'react'
 import Banner from './Banner'
 import { fetchDianAnnouncement, type DianAnnouncement } from '../services/dianAnnouncementService'
@@ -28,11 +29,8 @@ export default function DianServiceNotice() {
       finally { pending = false }
     }
     void refresh()
-    const timer = window.setInterval(() => { if (!document.hidden) void refresh() }, 30_000)
-    const visible = () => { if (!document.hidden) void refresh() }
-    document.addEventListener('visibilitychange', visible)
-    window.addEventListener('focus', visible)
-    return () => { controller.abort(); window.clearInterval(timer); document.removeEventListener('visibilitychange', visible); window.removeEventListener('focus', visible) }
+    const stopPolling = startActivePolling(refresh, 30_000)
+    return () => { controller.abort(); stopPolling() }
   }, [])
   return announcement ? <DianAnnouncementBanner announcement={announcement} /> : null
 }

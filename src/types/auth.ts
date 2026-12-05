@@ -48,5 +48,6 @@ export interface RegistrationLinkInfo {
 }
 
 export interface RefreshTokenRequest {
+  context?: 'panel'
   refreshToken: string
 }

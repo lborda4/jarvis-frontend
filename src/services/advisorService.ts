@@ -33,10 +33,12 @@ export const createAdvisorCompany = async (input: CreateAdminCompanyRequest, adv
   return response.data
 }
 export const fetchCommissionReport = async (month: string, admin: boolean, filters?: { advisorId?: string; companyId?: string }): Promise<CommissionReportData> =>
-  (await apiClient.get(admin ? '/admin/advisor-sales' : '/advisor/commissions', { params: { month, ...(admin ? filters : {}) } })).data
+  cachedQuery('advisor:commissions:' + JSON.stringify([admin, month, admin ? filters?.advisorId : null, admin ? filters?.companyId : null]), 60_000,
+    async () => (await apiClient.get(admin ? '/admin/advisor-sales' : '/advisor/commissions', { params: { month, ...(admin ? filters : {}) } })).data)
 export const registerAdvisorSalePayment = async (id: string): Promise<{ message: string }> => {
   const response = await apiClient.post(`/admin/advisor-sales/${encodeURIComponent(id)}/payment`)
   invalidateQueryCache('advisor:dashboard')
+  invalidateQueryCache('advisor:commissions')
   invalidateQueryCache('admin:company-details')
   invalidateQueryCache('admin:companies')
   return response.data

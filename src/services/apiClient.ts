@@ -1,4 +1,5 @@
 import { invalidateBusinessReads } from './businessCacheInvalidation'
+import { isPanelPath } from '../utils/panelScope'
 import { radianVerificationError } from '../utils/radianVerificationError'
 import { CLIENT_ERROR_FALLBACK, clientFacingError } from '../utils/clientFacingError'
 import { blockedSubscriptionRequest } from './subscriptionAccessStore'
@@ -52,7 +53,7 @@ async function refreshAccessToken(): Promise<string | null> {
     refreshPromise = axios
       .post(
         `${API_BASE_URL}/auth/refresh`,
-        { refreshToken },
+        { refreshToken, ...(isPanelPath() ? { context: 'panel' } : {}) },
         { timeout: API_REQUEST_TIMEOUT_MS },
       )
       .then((response) => {

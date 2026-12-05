@@ -1,4 +1,6 @@
 import AdvisorClientDetail from '../components/AdvisorClientDetail'
+import PanelWelcome from '../components/PanelWelcome'
+import { advisorNeedsDashboard } from '../utils/panelDataNeeds'
 import { invalidateQueryCache } from '../services/queryCache'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -77,8 +79,10 @@ export default function AdvisorAccountPage({ advisorId, clientId }: { advisorId?
     return clientId ? 'clients' : requested === 'clients' || requested === 'create' || requested === 'commissions' ? requested : 'overview'
   })
   const [menuOpen, setMenuOpen] = useState(false)
+  const [overviewRequested, setOverviewRequested] = useState(false)
+  const needsDashboard = advisorNeedsDashboard(tab, overviewRequested)
   const [data, setData] = useState<AdvisorDashboard | null>(null), [catalog, setCatalog] = useState<AdvisorCatalog | null>(null)
-  const [loading, setLoading] = useState(true), [error, setError] = useState(''), [revision, setRevision] = useState(0)
+  const [loading, setLoading] = useState(false), [error, setError] = useState(''), [revision, setRevision] = useState(0)
   const [catalogLoading, setCatalogLoading] = useState(() => searchParams.get('tab') === 'create'), [catalogError, setCatalogError] = useState('')
   const [catalogRevision, setCatalogRevision] = useState(0)
   const [commissionRevision, setCommissionRevision] = useState(0)
@@ -90,17 +94,18 @@ export default function AdvisorAccountPage({ advisorId, clientId }: { advisorId?
     return () => { cancelled = true }
   }, [adminView])
   useEffect(() => {
-    if (clientId || !isAuthenticated || !canView || (tab !== 'overview' && tab !== 'clients')) return
-    const refresh = () => { invalidateQueryCache('advisor:dashboard'); setRevision(value => value + 1) }
+    if (clientId || !isAuthenticated || !canView || !needsDashboard) return
+    const refresh = () => { setRevision(value => value + 1) }
     window.addEventListener('focus', refresh)
     return () => window.removeEventListener('focus', refresh)
-  }, [clientId, isAuthenticated, canView, user?.role, tab])
+  }, [clientId, isAuthenticated, canView, user?.role, needsDashboard])
   useEffect(() => {
-    if (clientId || !isAuthenticated || !canView) return
+    if (clientId || !isAuthenticated || !canView || !needsDashboard) return
+    setLoading(true)
     let cancelled = false
     void fetchAdvisorDashboard(advisorId).then(dashboard => { if (!cancelled) { setData(dashboard); setError('') } }).catch(failure => { if (!cancelled) setError(getApiErrorMessage(failure, 'No se pudo cargar tu panel.')) }).finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [clientId, isAuthenticated, canView, advisorId, user?.id, user?.role, revision, tab])
+  }, [clientId, isAuthenticated, canView, advisorId, user?.id, user?.role, revision, needsDashboard])
   useEffect(() => {
     if (!isAuthenticated || !canView || tab !== 'create') return
     let cancelled = false
@@ -123,9 +128,10 @@ export default function AdvisorAccountPage({ advisorId, clientId }: { advisorId?
   const sections = [{ id: 'overview', label: 'Resumen', Icon: HomeIcon }, { id: 'clients', label: 'Mis clientes', Icon: AdminIcon }, { id: 'create', label: 'Crear empresa', Icon: PackageIcon }, { id: 'commissions', label: 'Mis comisiones', Icon: AdminIcon }] as const
   return <div className="admin-shell advisor-shell"><aside className="admin-sidebar" aria-label="Panel de asesor"><SidebarBrand>{!adminView ? <CompanySelector location="panel" /> : <span className="app-sidebar__brand-title">Panel de asesor</span>}<button type="button" className="admin-sidebar__toggle" aria-expanded={menuOpen} aria-controls="advisor-menu" onClick={() => setMenuOpen(value => !value)}>{menuOpen ? 'Cerrar menú' : 'Abrir menú'}</button></SidebarBrand>
     <div id="advisor-menu" className={`admin-sidebar__menu${menuOpen ? ' admin-sidebar__menu--open' : ''}`}><span className="admin-sidebar__caption">MI NEGOCIO</span><nav className="admin-sidebar__sections" aria-label="Secciones de asesor">{sections.map(({ id, label, Icon }) => <button type="button" key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => showSection(id)}><Icon /><span>{label}</span></button>)}</nav><div className="admin-sidebar__footer">{adminView ? <Link to="/admin?tab=advisors">← Volver a administración</Link> : <Link to="/asesor/demo">← Ir a la aplicación demo</Link>}<button type="button" onClick={logout}>Cerrar sesión</button></div></div></aside>
-    <main className="admin-page advisor-panel">{adminView && <section className="admin-card advisor-admin-switcher" aria-label="Vista de comercial"><label className="admin-form__field">Comercial<select value={advisorId} onChange={event => navigate('/admin/asesores/' + encodeURIComponent(event.target.value))}>{!advisors.some(item => item.id === advisorId) && <option value={advisorId}>{data?.advisor.name ?? 'Cargando comercial…'}</option>}{advisors.map(item => <option key={item.id} value={item.id}>{item.name} · {item.email}</option>)}</select></label><Link className="btn btn--outline btn--md" to="/admin?tab=advisors">Volver a administración</Link></section>}{clientId ? <AdvisorClientDetail key={clientId} companyId={clientId} advisorId={advisorId} /> : <><PageHeader eyebrow="Panel de asesor" title={tab === 'overview' ? `Hola, ${data?.advisor.name ?? (adminView ? advisors.find(item => item.id === advisorId)?.name ?? 'comercial' : user?.name ?? 'asesor')}` : sections.find(item => item.id === tab)?.label} actions={<Button variant="outline" disabled={tab === 'create' ? catalogLoading : (tab === 'overview' || tab === 'clients') && loading} onClick={() => { if (tab === 'create') { setCatalogLoading(true); setCatalogError(''); invalidateQueryCache('advisor:catalog'); setCatalogRevision(value => value + 1) } else if (tab === 'commissions') setCommissionRevision(value => value + 1); else { invalidateQueryCache('advisor:dashboard'); setLoading(true); setError(''); setRevision(value => value + 1) } }}>Actualizar</Button>} />
+    <main className="admin-page advisor-panel">{adminView && <section className="admin-card advisor-admin-switcher" aria-label="Vista de comercial"><label className="admin-form__field">Comercial<select value={advisorId} onChange={event => navigate('/admin/asesores/' + encodeURIComponent(event.target.value))}>{!advisors.some(item => item.id === advisorId) && <option value={advisorId}>{data?.advisor.name ?? 'Cargando comercial…'}</option>}{advisors.map(item => <option key={item.id} value={item.id}>{item.name} · {item.email}</option>)}</select></label><Link className="btn btn--outline btn--md" to="/admin?tab=advisors">Volver a administración</Link></section>}{clientId ? <AdvisorClientDetail key={clientId} companyId={clientId} advisorId={advisorId} /> : <><PageHeader eyebrow="Panel de asesor" title={tab === 'overview' ? `Hola, ${data?.advisor.name ?? (adminView ? advisors.find(item => item.id === advisorId)?.name ?? 'comercial' : user?.name ?? 'asesor')}` : sections.find(item => item.id === tab)?.label} actions={<Button variant="outline" disabled={tab === 'create' ? catalogLoading : (tab === 'overview' || tab === 'clients') && loading} onClick={() => { if (tab === 'create') { setCatalogLoading(true); setCatalogError(''); invalidateQueryCache('advisor:catalog'); setCatalogRevision(value => value + 1) } else if (tab === 'commissions') { invalidateQueryCache('advisor:commissions'); setCommissionRevision(value => value + 1) } else { setOverviewRequested(true); invalidateQueryCache('advisor:dashboard'); setLoading(true); setError(''); setRevision(value => value + 1) } }}>Actualizar</Button>} />
     {error && (tab === 'overview' || tab === 'clients') && <ErrorMessage inline message={error} />}{notice && <Banner variant={notice.status === 'SENT' ? 'success' : 'warning'} message={notice.message} />}
     {loading && (tab === 'overview' || tab === 'clients') ? <LoadingIndicator message="Cargando tu panel…" /> : <div key={tab}>
+      {tab === 'overview' && !data && !overviewRequested && <PanelWelcome onSummary={() => setOverviewRequested(true)} onClients={() => showSection('clients')} onCreate={() => showSection('create')} />}
       {tab === 'overview' && data && <AdvisorOverview data={data} onClients={() => setTab('clients')} onCreate={() => showSection('create')} onCommissions={() => setTab('commissions')} />}
       {tab === 'clients' && data && <AdvisorClients clients={data.clients} advisorId={advisorId} pendingSales={data.commissions.pending} pendingRenewals={data.commissions.pending.filter(sale => sale.commissionStage === 'RENEWAL').map(sale => sale.companyId)} onRefresh={() => { invalidateQueryCache('advisor:dashboard'); setRevision(value => value + 1) }} onCreate={() => showSection('create')} />}
       {tab === 'create' && catalogLoading && <LoadingIndicator message="Cargando planes y ciudades…" />}

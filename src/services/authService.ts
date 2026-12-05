@@ -25,6 +25,8 @@ import {
   extractAuthCompanies,
 } from '../utils/authTokens'
 import { apiClient } from './apiClient'
+import { cachedQuery } from './queryCache'
+import { isPanelPath } from '../utils/panelScope'
 import { AUTH_ADVISOR_REGISTER_ENDPOINT } from '../constants/authEndpoints'
 import { clearTokens, getRefreshToken, setTokens } from './authStorage'
 
@@ -115,7 +117,7 @@ export async function refreshSession(
     throw new Error('No hay refresh token disponible.')
   }
 
-  const payload: RefreshTokenRequest = { refreshToken }
+  const payload: RefreshTokenRequest = { refreshToken, ...(isPanelPath() ? { context: 'panel' as const } : {}) }
   const response = await apiClient.post(AUTH_REFRESH_ENDPOINT, payload)
   const tokens = extractAuthTokens(response.data)
 
@@ -132,7 +134,7 @@ export async function fetchCurrentUser(): Promise<{
   user: AuthUser
   companies: AuthSession['companies']
 }> {
-  const response = await apiClient.get(AUTH_ME_ENDPOINT)
+  const response = await apiClient.get(isPanelPath() ? AUTH_ME_ENDPOINT + '?context=panel' : AUTH_ME_ENDPOINT)
 
   const user = extractAuthUser(response.data)
 
@@ -148,4 +150,10 @@ export async function fetchCurrentUser(): Promise<{
 
 export function logout(): void {
   clearTokens()
+}
+
+/** Se consulta al abrir el selector, nunca al iniciar la sesión del panel. */
+export function fetchAvailableCompanies(): Promise<AuthSession['companies']> {
+  return cachedQuery('auth:companies', 60_000, async () =>
+    (await apiClient.get<{ companies: AuthSession['companies'] }>('/auth/companies')).data.companies)
 }

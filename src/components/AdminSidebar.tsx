@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AdminIcon, HomeIcon, PackageIcon } from './icons/SidebarIcons'
 import SidebarBrand from './SidebarBrand'
+import CompanySelector from './CompanySelector'
 import './AdminSidebar.css'
 
 const sections = [
@@ -25,6 +26,7 @@ export default function AdminSidebar({ active, onChange, onLogout }: {
   return <aside className="admin-sidebar" aria-label="Panel de administración">
     <SidebarBrand>
       <span className="app-sidebar__brand-title">Panel de administración</span>
+      <CompanySelector location="panel" />
       <button className="admin-sidebar__toggle" type="button" aria-expanded={open} aria-controls="admin-sidebar-menu" onClick={() => setOpen(value => !value)}>{open ? 'Cerrar menú' : 'Abrir menú'}</button>
     </SidebarBrand>
     <div id="admin-sidebar-menu" className={`admin-sidebar__menu${open ? ' admin-sidebar__menu--open' : ''}`}>
