@@ -83,6 +83,7 @@ function Sidebar({ isOpen, onClose, onOpen }: SidebarProps) {
     isElectronicInvoiceResolutionConfigured,
     isSupportDocumentResolutionConfigured,
     integrationMode,
+    integrationProviders,
     isConfigured,
     isSubscriptionActive,
     documentQuotas,
@@ -98,10 +99,10 @@ function Sidebar({ isOpen, onClose, onOpen }: SidebarProps) {
   const userName = user?.name?.trim() || 'Usuario'
   const userEmail = user?.email?.trim() || ''
   const settingsItem: NavItem = { label: 'Configuración', to: 'configuracion', icon: SettingsIcon, children: [
-    { label: 'Configuración inicial', to: setupPath, icon: SettingsIcon },
+    ...(integrationMode !== 'purchases' ? [{ label: 'Configuración inicial', to: setupPath, icon: SettingsIcon }] : []),
     { label: 'Mi plan y pagos', to: '/configuracion/mi-plan-y-pagos', icon: PaymentCardIcon },
   ] }
-  const showUsageIndicator = isConfigured && isSubscriptionActive && !isJarvisCompany
+  const showUsageIndicator = isConfigured && isSubscriptionActive && !isJarvisCompany && integrationMode !== 'purchases'
   const activeQuota = !isJarvisCompany ? documentQuotas[location.pathname.startsWith('/factura-compra') ? 'PURCHASE_INVOICE' : 'SUPPORT_DOCUMENT'] : undefined
   const documentLimit = activeQuota ? activeQuota.documentLimit : totalDocumentLimit
   const documentsUsed = activeQuota ? activeQuota.documentsUsed : totalDocumentsUsed
@@ -122,9 +123,9 @@ function Sidebar({ isOpen, onClose, onOpen }: SidebarProps) {
         : 'normal'
 
   const navItems: NavItem[] = [
+    ...(integrationProviders?.includes('PURCHASES') ? [{ label: 'Mis compras', to: '/mis-compras', icon: DocumentIcon }] : []),
     ...(isJarvisCompany ? [{ label: 'Inicio', to: '/inicio', icon: HomeIcon }] : []),
     ...(isJarvisCompany && hasBilling ? [{ label: 'Reportes', to: '/reportes', icon: DocumentIcon }] : []),
-    ...(!isJarvisCompany ? [settingsItem] : []),
     ...(isJarvisCompany
       ? (hasBilling ? [
           {
@@ -220,9 +221,7 @@ function Sidebar({ isOpen, onClose, onOpen }: SidebarProps) {
       : []),
   ]
 
-  if (isJarvisCompany) {
-    navItems.push(settingsItem)
-  }
+  navItems.push(settingsItem)
 
   const handleLogout = () => {
     logout()

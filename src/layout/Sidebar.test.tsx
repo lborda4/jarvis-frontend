@@ -4,22 +4,32 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import Sidebar from './Sidebar'
 import type { JarvisModule } from '../types/companyModules'
 
-const state = vi.hoisted(() => ({ modules: undefined as JarvisModule[] | undefined, role: 'user' }))
+const state = vi.hoisted(() => ({ modules: undefined as JarvisModule[] | undefined, role: 'user', purchases: false }))
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({
   user: { name: 'Usuario', role: state.role, email: 'user@example.com', company: { id: 'company', name: 'Empresa', jarvisModules: state.modules } },
   companies: [], logout: vi.fn(), switchCompany: vi.fn(),
 }) }))
 vi.mock('../context/IntegrationSetupContext', () => ({ useIntegrationSetup: () => ({
-  isJarvisCompany: true, integrationMode: 'jarvis', documentQuotas: {},
-  hasSupportDocumentAccess: true,
+  isJarvisCompany: !state.purchases, integrationMode: state.purchases ? 'purchases' : 'jarvis', documentQuotas: {},
+  integrationProviders: state.purchases ? ['PURCHASES'] : ['JARVIS'],
+  hasSupportDocumentAccess: !state.purchases,
   setupPath: '/configuracion/integracion-jarvis',
 }) }))
 
-beforeEach(() => { state.role = 'user' })
+beforeEach(() => { state.role = 'user'; state.purchases = false })
 function render(modules?: JarvisModule[], pathname = '/') {
   state.modules = modules
   return renderToStaticMarkup(<MemoryRouter initialEntries={[pathname]}><Sidebar isOpen onClose={() => {}} onOpen={() => {}} /></MemoryRouter>)
 }
+it('muestra Mis compras independiente de Siigo y deja Configuración al final', () => {
+  state.purchases = true; state.role = 'admin'
+  const html = render()
+  expect(html).toContain('href="/mis-compras"')
+  expect(html).not.toContain('href="/factura-compra"')
+  expect(html).not.toContain('href="/documento-soporte"')
+  expect(html).not.toContain('Documentos electrónicos')
+  expect(html.indexOf('Configuración')).toBeGreaterThan(html.indexOf('Administración'))
+})
 it('keeps plan and payments available in configuration for payroll-only companies', () => {
   const html = render(['PAYROLL'], '/configuracion/mi-plan-y-pagos')
   expect(html).toContain('Configuración inicial')

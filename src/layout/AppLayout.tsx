@@ -19,7 +19,7 @@ import './AppLayout.css'
 function AppLayout() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true)
   const contentRef = useRef<HTMLDivElement>(null)
-  const { isJarvisCompany } = useIntegrationSetup()
+  const { isJarvisCompany, integrationMode } = useIntegrationSetup()
   const { user } = useAuth()
   const { readOnly } = useSubscriptionAccess()
   const location = useLocation()
@@ -42,9 +42,9 @@ function AppLayout() {
       />
 
       <div className="app-layout__content" ref={contentRef}>
-        <GlobalSearch />
+        {integrationMode !== 'purchases' && <GlobalSearch />}
         <DianServiceNotice key={user?.id} />
-        <SubscriptionExpiryNotice key={`${user?.id}:${user?.company?.id}`} provider={isJarvisCompany ? 'JARVIS' : 'SIIGO'} />
+        {integrationMode !== 'purchases' && <SubscriptionExpiryNotice key={`${user?.id}:${user?.company?.id}`} provider={isJarvisCompany ? 'JARVIS' : 'SIIGO'} />}
         <JarvisDocumentQuotaNotice />
         <JarvisBackNavigation key={user?.company?.id} enabled={isJarvisCompany}>
           {moduleUnavailable ? <Navigate to="/inicio" replace /> : <Outlet />}

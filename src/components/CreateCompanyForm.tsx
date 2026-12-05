@@ -7,7 +7,7 @@ import JarvisCommercialSummary from './JarvisCommercialSummary'
 import ErrorMessage from './ErrorMessage'
 import SuccessMessage from './SuccessMessage'
 import { formatMunicipalityLabel } from '../utils/jarvisMunicipality'
-import { compatibleTopUpCodes, isTopUpCompatible, isJarvisPortfolioPlan, jarvisPlanAssignment } from '../utils/adminPlan'
+import { compatibleTopUpCodes, isTopUpCompatible, isJarvisPortfolioPlan, jarvisPlanAssignment, formatCop } from '../utils/adminPlan'
 import { JARVIS_MODULES, type JarvisModule } from '../types/companyModules'
 import { getApiErrorMessage } from '../services/apiClient'
 import { COMPANY_PERSON_TYPE, ELECTRONIC_DOCUMENT_TYPE, INTEGRATION_PROVIDER, type AdminCityOption, type AdminPlan, type AdminJarvisTopUp, type CompanyPersonType, type ElectronicDocumentType, type IntegrationProvider, type JarvisCredentialsSeed, type CreateAdminCompanyRequest, type CreateAdminCompanyResponse } from '../types/admin'
@@ -47,6 +47,7 @@ const [selectedCity, setSelectedCity] = useState<AdminCityOption | null>(
   )
 const [companyNextPymeToken, setCompanyNextPymeToken] = useState('')
 const [siigoPlanId, setSiigoPlanId] = useState('')
+const [purchasesPlanId, setPurchasesPlanId] = useState('')
 const [jarvisPlanId, setJarvisPlanId] = useState('')
 const [selectedDocumentTypes, setSelectedDocumentTypes] = useState<
     ElectronicDocumentType[]
@@ -117,6 +118,7 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         INTEGRATION_PROVIDER.JARVIS,
       )
       if (!selectedIntegrations.length) throw new Error('Selecciona una integración.')
+      if (selectedIntegrations.includes('PURCHASES') && !purchasesPlanId) throw new Error('Selecciona el plan Mis compras.')
       const trimmedIdSoftware = idSoftware.trim()
       if (includesJarvis && !selectedJarvisPlan) throw new Error('Selecciona un plan Jarvis del portafolio.')
       if (includesJarvis && !jarvisModules.length) throw new Error('Selecciona al menos un módulo de Jarvis.')
@@ -160,6 +162,7 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
             }
           : {}),
         integrations: selectedIntegrations,
+        ...(selectedIntegrations.includes('PURCHASES') ? { purchasesPlanId } : {}),
         ...(includesSiigo
           ? {
               siigoPlanId,
@@ -206,6 +209,7 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
       setJarvisModules([...JARVIS_MODULES])
       setSelectedDocumentTypes([ELECTRONIC_DOCUMENT_TYPE.SUPPORT_DOCUMENT])
       setSiigoPlanId('')
+      setPurchasesPlanId('')
       setJarvisPlanId('')
       setJarvisTopUpCodes([])
       setHasTopUps(false)
@@ -228,8 +232,8 @@ const selectedTopUps = includesJarvis ? topUpCatalog.filter(item => compatibleTo
 return <form className="admin-form company-create" onSubmit={handleSubmit}>
   <fieldset className="admin-card company-create__integrations">
     <legend>Integraciones</legend>
-    <div className="company-create__integration-options">{([INTEGRATION_PROVIDER.SIIGO, INTEGRATION_PROVIDER.JARVIS, ...(!advisor ? [INTEGRATION_PROVIDER.BOLD] : [])]).map(provider => <label key={provider} className={`company-create__integration${selectedIntegrations.includes(provider) ? ' company-create__integration--selected' : ''}`}>
-      <input type="checkbox" checked={selectedIntegrations.includes(provider)} onChange={() => toggleIntegration(provider)} disabled={isSubmitting} />{provider === 'JARVIS' ? 'Jarvis' : provider === 'BOLD' ? 'Bold' : 'SIIGO'}
+    <div className="company-create__integration-options">{([INTEGRATION_PROVIDER.SIIGO, INTEGRATION_PROVIDER.JARVIS, ...(!advisor ? [INTEGRATION_PROVIDER.PURCHASES, INTEGRATION_PROVIDER.BOLD] : [])]).map(provider => <label key={provider} className={`company-create__integration${selectedIntegrations.includes(provider) ? ' company-create__integration--selected' : ''}`}>
+      <input type="checkbox" checked={selectedIntegrations.includes(provider)} onChange={() => toggleIntegration(provider)} disabled={isSubmitting} />{provider === 'PURCHASES' ? 'Mis compras' : provider === 'JARVIS' ? 'Jarvis' : provider === 'BOLD' ? 'Bold' : 'SIIGO'}
     </label>)}</div>
   </fieldset>
   <div className="company-create__columns">
@@ -250,6 +254,7 @@ return <form className="admin-form company-create" onSubmit={handleSubmit}>
     </section>
     <section className="admin-card company-create__commercial"><h2><span className="company-create__step" aria-hidden="true">2</span>Elige tu plan</h2>
       {!selectedIntegrations.length && <p className="company-create__empty">Selecciona una integración para ver sus planes.</p>}
+      {selectedIntegrations.includes('PURCHASES') && <label className="admin-form__field">Plan Mis compras<select value={purchasesPlanId} onChange={event => setPurchasesPlanId(event.target.value)} required disabled={isSubmitting}><option value="">Selecciona el plan</option>{plans.filter(plan => plan.provider === 'PURCHASES').map(plan => <option value={plan.id} key={plan.id}>{plan.name} · {plan.salePriceCop == null ? 'Precio por definir' : formatCop(plan.salePriceCop)}</option>)}</select><small>Excel detallado y descarga de PDF/XML. Sin IA ni conexión con Siigo.</small></label>}
       {includesSiigo && <>
         <CompanyPlanCards compact title="Plan Siigo" name="company-plan-siigo" plans={siigoPlans} value={siigoPlanId} onChange={plan => setSiigoPlanId(plan.id)} disabled={isSubmitting} />
         {siigoPlanId && <label className="admin-form__field" htmlFor="admin-company-billing-months">Periodicidad del plan Siigo (meses)<input id="admin-company-billing-months" type="number" min="1" max="1200" step="1" required value={billingMonths} onChange={event => setBillingMonths(event.target.value)} disabled={isSubmitting} /></label>}

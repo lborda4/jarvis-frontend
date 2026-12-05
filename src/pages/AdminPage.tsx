@@ -1,3 +1,4 @@
+import AdminInvoiceAssistant from '../components/AdminInvoiceAssistant'
 import { cachedQuery, invalidateQueryCache } from '../services/queryCache'
 import AdminSidebar from '../components/AdminSidebar'
 import AdminPlans from '../components/AdminPlans'
@@ -105,7 +106,7 @@ function AdminPage() {
   const [params, setParams] = useSearchParams()
   const [switchingIntegrationCompanyId, setSwitchingIntegrationCompanyId] = useState<string | null>(null)
   const requestedTab = params.get('tab')
-  const activeAdminTab = requestedTab === 'tracking' || requestedTab === 'plans' || requestedTab === 'bold' || requestedTab === 'advisors' || requestedTab === 'jarvis' || requestedTab === 'commissions' || requestedTab === 'bank-payments' || requestedTab === 'dian-notices' ? requestedTab : 'overview'
+  const activeAdminTab = requestedTab === 'tracking' || requestedTab === 'plans' || requestedTab === 'bold' || requestedTab === 'advisors' || requestedTab === 'jarvis' || requestedTab === 'commissions' || requestedTab === 'bank-payments' || requestedTab === 'dian-notices' || requestedTab === 'invoice-assistant' ? requestedTab : 'overview'
   const setActiveAdminTab = (tab: string) => setParams({ tab })
   const [creating, setCreating] = useState(false)
   const [companySearch, setCompanySearch] = useState('')
@@ -503,7 +504,7 @@ function AdminPage() {
   }
 
   const openCreate = () => { setCreating(true); setActiveAdminTab('jarvis') }
-  const titles: Record<string, string> = { 'dian-notices': 'Avisos DIAN', 'bank-payments': 'Transferencias de clientes', overview: 'Resumen del negocio', tracking: 'Clientes', jarvis: creating ? 'Crear empresa' : 'Empresas e integraciones', advisors: 'Asesores', commissions: 'Pagos y comisiones', plans: 'Planes y recargas', bold: 'Integración Bold' }
+  const titles: Record<string, string> = { 'invoice-assistant': 'Asistente WhatsApp', 'dian-notices': 'Avisos DIAN', 'bank-payments': 'Transferencias de clientes', overview: 'Resumen del negocio', tracking: 'Clientes', jarvis: creating ? 'Crear empresa' : 'Empresas e integraciones', advisors: 'Asesores', commissions: 'Pagos y comisiones', plans: 'Planes y recargas', bold: 'Integración Bold' }
 
   return (
     <div className="admin-shell">
@@ -516,6 +517,7 @@ function AdminPage() {
       />
       {successMessage && <SuccessMessage message={successMessage} />}
       {errorMessage && <ErrorMessage message={errorMessage} />}
+      <div id="admin-panel-invoice-assistant" role="tabpanel" aria-labelledby="admin-tab-invoice-assistant" hidden={activeAdminTab !== 'invoice-assistant'}>{activeAdminTab === 'invoice-assistant' && <AdminInvoiceAssistant />}</div>
       <div id="admin-panel-dian-notices" role="tabpanel" aria-labelledby="admin-tab-dian-notices" hidden={activeAdminTab !== 'dian-notices'}>{activeAdminTab === 'dian-notices' && <AdminDianAnnouncements key={dataRevision} />}</div>
       <div id="admin-panel-overview" role="tabpanel" aria-labelledby="admin-tab-overview" hidden={activeAdminTab !== 'overview'}>
         {activeAdminTab === 'overview' && (isLoading ? <LoadingIndicator message="Cargando resumen…" /> : <AdminBusinessOverview companies={companies} onClients={status => setParams(status ? { tab: 'tracking', status } : { tab: 'tracking' })} onCreate={openCreate} onAdvisors={() => setActiveAdminTab('advisors')} onCommissions={() => setActiveAdminTab('commissions')} />)}

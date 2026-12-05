@@ -34,6 +34,8 @@
 .billing-simulator__benefit { color: var(--jarvis-primary-hover); font-size: var(--text-sm); }
 .billing-simulator__total { display: flex; flex-direction: column; gap: var(--space-1); color: var(--jarvis-navy); font-size: var(--text-sm); }
 .billing-simulator__total strong { font-size: var(--text-2xl); font-weight: var(--font-weight-heading); }
+.billing-simulator__monthly-unit { font-size: var(--text-sm); font-weight: var(--font-weight-normal); }
+.billing-simulator__total small { color: var(--jarvis-text-muted); font-size: var(--text-xs); }
 .billing-simulator__result > small { display: block; margin-top: var(--space-3); font-size: var(--text-xs); color: var(--jarvis-text-muted); }
 .billing-simulator__empty { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 200px; text-align: center; color: var(--jarvis-text-muted); background: var(--jarvis-input-bg); border-color: var(--jarvis-border); font-size: var(--text-sm); }
 .billing-simulator__empty svg { width: 48px; height: 48px; color: var(--jarvis-primary); }

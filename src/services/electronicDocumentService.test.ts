@@ -1,8 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ElectronicDocumentListResponse } from '../types/electronicDocument'
 import { apiClient } from './apiClient'
+import XLSX from 'xlsx-js-style'
+import { buildElectronicDocumentListFilters } from '../utils/buildElectronicDocumentListFilters'
+import { EMPTY_SUPPORT_DOCUMENT_COLUMN_FILTERS } from '../types/supportDocumentTableFilters'
+import { buildPurchaseInvoicePeriodWorkbook, resolveExportDisplayPeriod } from '../utils/purchaseInvoicePeriodExport'
 import {
   fetchElectronicDocuments,
+  fetchAllElectronicDocuments,
   fetchImportedDocuments,
   invalidateElectronicDocumentsCache,
   peekElectronicDocuments,
@@ -10,6 +15,44 @@ import {
 import { invalidateQueryCache, setActiveCompanyId } from './queryCache'
 
 vi.mock('./apiClient', () => ({ apiClient: { get: vi.fn() } }))
+
+it('exporta todas las páginas de SIIGO sin excluir meses anteriores y conserva filas y totales en el Excel', async () => {
+  vi.resetAllMocks()
+  invalidateQueryCache()
+  setActiveCompanyId('company-export')
+  const documents = Array.from({ length: 101 }, (_, index) => ({
+    id: `purchase-${index}`, invoiceNumber: `FV${index + 1}`, supplierName: 'Proveedor de prueba',
+    supplierNit: '900123456', issueDate: index < 100 ? '2026-11-30' : '2026-12-01',
+    documentSubtotal: 100, documentIva: 19, total: 119,
+  }))
+  vi.mocked(apiClient.get)
+    .mockResolvedValueOnce({ data: { items: documents.slice(0, 100), total: 101, page: 1, limit: 100 } })
+    .mockResolvedValueOnce({ data: { items: documents.slice(100), total: 101, page: 2, limit: 100 } })
+  const filters = buildElectronicDocumentListFilters({
+    provider: 'SIIGO', electronicDocumentType: 'PURCHASE_INVOICE',
+    columnFilters: EMPTY_SUPPORT_DOCUMENT_COLUMN_FILTERS, selectedSupplierNits: [],
+  })
+  const exported = await fetchAllElectronicDocuments(filters)
+  expect(exported).toHaveLength(101)
+  expect(apiClient.get).toHaveBeenCalledTimes(2)
+  for (const [, request] of vi.mocked(apiClient.get).mock.calls) {
+    expect(request?.params).toMatchObject({ provider: 'SIIGO', electronicDocumentType: 'PURCHASE_INVOICE' })
+    expect(request?.params.issueDateFrom).toBeUndefined()
+    expect(request?.params.issueDateTo).toBeUndefined()
+  }
+  const period = resolveExportDisplayPeriod({ documents: exported, usedDefaultMonth: false })
+  expect(period).toEqual({ from: '2026-11-30', to: '2026-12-01' })
+  const workbook = buildPurchaseInvoicePeriodWorkbook({
+    documents: exported, company: { name: 'Empresa', nit: '902086460' },
+    periodFrom: period.from, periodTo: period.to,
+  })
+  const file = XLSX.write(workbook, { type: 'array', bookType: 'xlsx' })
+  const sheet = XLSX.read(file, { type: 'array' }).Sheets['Compras-por-prov']
+  expect(sheet.D7.v).toBe('Proveedor de prueba')
+  expect(sheet.F7.v).toBe('30/11/2026')
+  expect(sheet.F107.v).toBe('01/12/2026')
+  expect(sheet.L108.v).toBe(12019)
+})
 
 describe('actualizar documentos después de la clasificación de IA', () => {
   beforeEach(() => {

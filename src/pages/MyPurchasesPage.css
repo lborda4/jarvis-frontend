@@ -1,0 +1,19 @@
+.my-purchases { padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); color: var(--jarvis-text); }
+.my-purchases__card, .my-purchases__account { padding: var(--space-4); background: var(--jarvis-card-bg); border: 1px solid var(--jarvis-border); border-radius: var(--r-lg); }
+.my-purchases__account { display: flex; justify-content: space-between; gap: var(--space-4); background: var(--jarvis-primary-soft); }
+.my-purchases__account > div { display: flex; flex-direction: column; gap: var(--space-2); }
+.my-purchases__account strong, .my-purchases__card h2 { font-size: var(--text-xl); font-weight: var(--font-weight-heading); color: var(--jarvis-navy); }
+.my-purchases__account span, .my-purchases__help { font-size: var(--text-sm); color: var(--jarvis-text-muted); }
+.my-purchases__notice { padding: var(--space-3); border-radius: var(--r-md); color: var(--jarvis-warning); background: var(--jarvis-warning-soft); }
+.my-purchases__filters { display: grid; grid-template-columns: minmax(200px, 2fr) repeat(2, minmax(140px, 1fr)); gap: var(--space-3); }
+.my-purchases__filters label { display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--text-sm); font-weight: var(--font-weight-label); }
+.my-purchases__filters input { min-width: 0; width: 100%; box-sizing: border-box; min-height: var(--control-height); padding: var(--space-2) var(--space-3); border: 1px solid var(--jarvis-border); border-radius: var(--r-control); font: inherit; color: var(--jarvis-text); background: var(--jarvis-card-bg); }
+.my-purchases__actions, .my-purchases__pagination { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3) 0; }
+.my-purchases__actions > span { margin-right: auto; font-size: var(--text-sm); }
+.my-purchases__table { overflow-x: auto; margin-bottom: var(--space-3); }
+.my-purchases__table table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+.my-purchases__table th, .my-purchases__table td { text-align: left; padding: var(--space-3) var(--space-2); border-bottom: 1px solid var(--jarvis-border); }
+.my-purchases__table th { background: var(--jarvis-input-bg); font-weight: var(--font-weight-label); }
+.my-purchases__table small { display: block; color: var(--jarvis-text-muted); font-size: var(--text-xs); margin-top: var(--space-1); }
+.my-purchases input[type=checkbox] { accent-color: var(--jarvis-primary); }
+@media (max-width: 650px) { .my-purchases { padding: var(--space-3); } .my-purchases__filters { grid-template-columns: minmax(0, 1fr); } .my-purchases__account { flex-direction: column; } }

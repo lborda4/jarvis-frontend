@@ -9,6 +9,14 @@ import { buildManualComboPlan, estimateComboPlan, comboEstimateMessage, type Com
 import './BillingPlanSimulator.css'
 
 const money = (amount: number) => `$${amount.toLocaleString('es-CO')} COP`
+function EstimateTotal({ annualAmount }: { annualAmount: number }) {
+  return <div className="billing-simulator__total">
+    <span>Valor mensual estimado</span>
+    <strong>{money(Math.round(annualAmount / 12))}<span className="billing-simulator__monthly-unit"> / mes</span></strong>
+    <small>Equivalente anual: {money(annualAmount)}</small>
+  </div>
+}
+
 export function BillingEstimateResult({ estimate, manual = false }: { estimate: BillingEstimate; manual?: boolean }) {
   return <section className="billing-simulator__result" aria-label={manual ? 'Tu plan seleccionado' : 'Plan recomendado'} aria-live="polite" aria-atomic="true">
     <span className="billing-simulator__eyebrow">{manual ? 'Tu combinación' : 'Tu combinación recomendada'}</span>
@@ -18,7 +26,7 @@ export function BillingEstimateResult({ estimate, manual = false }: { estimate: 
       {estimate.packs.map(pack => <div key={pack.documents}><dt>{pack.quantity} × recarga de {pack.documents} documentos</dt><dd>{money(pack.amount * pack.quantity)}</dd></div>)}
     </dl>
     {estimate.unlimited ? <p className="billing-simulator__benefit">Te sale más económico el ilimitado. También incluye nómina.</p> : <p className="billing-simulator__benefit">{estimate.capacity?.toLocaleString('es-CO')} documentos en total{!manual && estimate.capacity! > estimate.annualDocuments ? ` · ${(estimate.capacity! - estimate.annualDocuments).toLocaleString('es-CO')} de margen` : ''}{!estimate.packs.length ? manual ? ' · Sin recargas' : ' · No necesitas recargas' : ''}</p>}
-    <div className="billing-simulator__total"><span>Pago anual estimado</span><strong>{money(estimate.totalAmount)}</strong></div>
+    <EstimateTotal annualAmount={estimate.totalAmount} />
     <small>Las recargas vencen con la suscripción.</small>
   </section>
 }
@@ -66,7 +74,7 @@ export function PayrollEstimateResult({ estimate, manual }: { estimate: PayrollE
       {estimate.packs.map(pack => <div key={pack.employees}><dt>{pack.quantity} × recarga de {pack.employees} empleados</dt><dd>{money(pack.amount * pack.quantity)}</dd></div>)}
     </dl>
     <p className="billing-simulator__benefit">{estimate.unlimited ? 'Nómina y facturación ilimitadas.' : `Cupo total: ${estimate.capacity?.toLocaleString('es-CO')} empleados`}</p>
-    <div className="billing-simulator__total"><span>Pago anual estimado</span><strong>{money(estimate.totalAmount)}</strong></div>
+    <EstimateTotal annualAmount={estimate.totalAmount} />
     <small>Las recargas vencen con la suscripción.</small>
   </section>
 }
@@ -80,7 +88,7 @@ export function ComboEstimateResult({ estimate, manual }: { estimate: ComboEstim
       {estimate.payrollPacks.map(pack => <div key={`employees-${pack.employees}`}><dt>{pack.quantity} × recarga de {pack.employees} empleados</dt><dd>{money(pack.amount * pack.quantity)}</dd></div>)}
     </dl>
     <p className="billing-simulator__benefit">{estimate.unlimited ? 'Facturación y nómina ilimitadas.' : `${estimate.documents?.toLocaleString('es-CO')} documentos · ${estimate.employees?.toLocaleString('es-CO')} empleados`}</p>
-    <div className="billing-simulator__total"><span>Pago anual estimado</span><strong>{money(estimate.totalAmount)}</strong></div>
+    <EstimateTotal annualAmount={estimate.totalAmount} />
     <small>Las recargas vencen con la suscripción.</small>
   </section>
 }

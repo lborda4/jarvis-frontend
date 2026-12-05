@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import AdminSidebar from '../components/AdminSidebar'
 import AdminDocumentPackages from '../components/AdminDocumentPackages'
+import AdminPurchasesPlan from '../components/AdminPurchasesPlan'
 import PageHeader from '../components/PageHeader'
 import Button from '../components/Button'
 import LoadingIndicator from '../components/LoadingIndicator'
@@ -201,7 +202,7 @@ function ClientDetailContent({ companyId }: { companyId?: string }) {
         {tab === 'comments' && <section className="admin-card"><h2>Comentarios</h2><form className="admin-form" onSubmit={event => void saveComment(event)}><label className="admin-form__field">Nuevo comentario<textarea value={comment} onChange={event => setComment(event.target.value)} required maxLength={2000} rows={3} disabled={busy} /></label><Button type="submit" disabled={busy || !comment.trim()}>{busy ? 'Guardando…' : 'Guardar comentario'}</Button></form><div className="client-detail__comments">{details.activity.filter(item => item.kind === 'COMMENT').slice().reverse().map(item => <article key={item.id}><small>{dateLabel(item.createdAt)}</small><p>{item.text}</p></article>)}{!details.activity.some(item => item.kind === 'COMMENT') && <p>Sin comentarios.</p>}</div></section>}
         {tab === 'nextpyme' && <AdminDocumentPackages key={company.id} company={company} />}
       </div>}
-
+      <AdminPurchasesPlan key={`purchases-${company.id}`} companyId={company.id} onSaved={() => { void fetchAdminCompanyDetails(company.id).then(setDetails).catch(failure => setError(getApiErrorMessage(failure, 'Actualiza la página para consultar los cambios.'))) }} />
     </>}
   </main></div>
 }

@@ -11,6 +11,7 @@ const sections = [
   { id: 'advisors', label: 'Asesores', Icon: AdminIcon },
   { id: 'bank-payments', label: 'Transferencias', Icon: AdminIcon },
   { id: 'dian-notices', label: 'Avisos DIAN', Icon: AdminIcon },
+  { id: 'invoice-assistant', label: 'Asistente WhatsApp', Icon: AdminIcon },
   { id: 'commissions', label: 'Pagos y comisiones', Icon: AdminIcon },
   { id: 'plans', label: 'Planes', Icon: PackageIcon },
   { id: 'bold', label: 'Bold', Icon: HomeIcon },

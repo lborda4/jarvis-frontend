@@ -14,6 +14,7 @@ import { readIntegrationSetupSnapshot, saveIntegrationSetupSnapshot, removeInteg
 import { fetchJarvisCredentialsStatus, fetchJarvisSubscriptionStatus } from '../services/jarvisService'
 import { companyJarvisModules } from '../types/companyModules'
 import { fetchSiigoCredentialsStatus } from '../services/siigoService'
+import { purchasesStatus } from '../services/purchasesService'
 import {
   resolveIntegrationMode,
   type IntegrationMode,
@@ -202,6 +203,19 @@ export function IntegrationSetupProvider({ children }: { children: ReactNode }) 
       if (!mounted.current || getActiveCompanyId() !== companyId) return
       const mode = resolveIntegrationMode(providers)
 
+      if (mode === 'purchases') {
+        const status = await purchasesStatus()
+        if (!mounted.current || getActiveCompanyId() !== companyId) return
+        confirmedSetupRef.current = true
+        setIntegrationProviders(providers); setIntegrationMode(mode)
+        setIsSiigoConfigured(false); setHasSiigoAccounts(false); setHasSiigoDocumentTypesConfigured(false)
+        resetJarvisFlags(); setIncludedDocumentTypes([]); setDocumentQuotas({})
+        setIsSubscriptionActive(!status.expired); setDocumentLimit(status.documentLimit)
+        setDocumentsUsed(status.documentsUsed); setDocumentsRemaining(status.remaining)
+        persistIntegrationConfigured()
+        return
+      }
+
       if (mode === 'siigo') {
         const status = await fetchSiigoCredentialsStatus()
         if (!mounted.current || getActiveCompanyId() !== companyId) return
@@ -348,10 +362,10 @@ export function IntegrationSetupProvider({ children }: { children: ReactNode }) 
     supportResolutionConfigured: isSupportDocumentResolutionConfigured,
     invoiceResolutionConfigured: isElectronicInvoiceResolutionConfigured,
   })
-  const isConfigured = isJarvisCompany
+  const isConfigured = integrationMode === 'purchases' ? true : isJarvisCompany
     ? (hasJarvisBilling ? isJarvisFullyConfigured : isJarvisCompanyConfigured)
     : isSiigoFullyConfigured
-  const setupPath = isJarvisCompany ? JARVIS_SETUP_PATH : SIIGO_SETUP_PATH
+  const setupPath = integrationMode === 'purchases' ? '/mis-compras' : isJarvisCompany ? JARVIS_SETUP_PATH : SIIGO_SETUP_PATH
   const isSetupStatusPending = isAuthLoading || isCheckingSetup || (Boolean(companyId) && resolvedCompanyId !== companyId)
   const requiresSetup =
     !isSetupStatusPending &&

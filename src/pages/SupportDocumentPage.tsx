@@ -111,7 +111,6 @@ import {
 import { detectDocumentSourceType } from '../utils/fileType'
 import {
   buildElectronicDocumentListFilters,
-  hasUiElectronicDocumentFilters,
 } from '../utils/buildElectronicDocumentListFilters'
 import {
   buildPurchaseInvoicePeriodExportFilename,
@@ -2418,20 +2417,18 @@ export function DocumentWorkspacePage({ config }: { config: DocumentWorkspaceCon
           provider: config.provider,
           columnFilters,
           selectedSupplierNits,
-          defaultToCurrentMonthWhenUnfiltered: true,
         }), ...(selectedSearchDocumentId ? { documentIds: [selectedSearchDocumentId], search: undefined } : {}) }
 
-        const usedDefaultMonth = !hasUiElectronicDocumentFilters(
-          columnFilters,
-          selectedSupplierNits,
-        )
-
         const exportedDocuments = await fetchAllElectronicDocuments(exportFilters)
+        if (exportedDocuments.length === 0) {
+          setErrorMessage('No hay documentos para exportar con los filtros seleccionados.')
+          return
+        }
 
         const displayPeriod = resolveExportDisplayPeriod({
           issueDateFrom: exportFilters.issueDateFrom,
           issueDateTo: exportFilters.issueDateTo,
-          usedDefaultMonth,
+          usedDefaultMonth: false,
           documents: exportedDocuments,
         })
 
@@ -2471,6 +2468,7 @@ export function DocumentWorkspacePage({ config }: { config: DocumentWorkspaceCon
     columnFilters.siigoNumbers,
     columnFilters.statuses,
     config.electronicDocumentType,
+    config.provider,
     config.showPeriodSummaryExport,
     selectedSearchDocumentId,
     selectedSupplierNits,

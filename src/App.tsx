@@ -8,6 +8,7 @@ import DefaultAppRedirect from './components/DefaultAppRedirect'
 import ProtectedRoute from './components/ProtectedRoute'
 import SupportDocumentRoute from './components/SupportDocumentRoute'
 import PurchaseInvoiceRoute from './components/PurchaseInvoiceRoute'
+import MyPurchasesPage from './pages/MyPurchasesPage'
 import BankStatementClosingPage from './pages/BankStatementClosingPage'
 import BankStatementHistoryPage from './pages/BankStatementHistoryPage'
 import ProductListPage from './pages/ProductListPage'
@@ -105,6 +106,7 @@ function App() {
                 />
 
                 <Route path="/factura-compra" element={<PurchaseInvoiceRoute />} />
+                <Route path="/mis-compras" element={<MyPurchasesPage />} />
                 <Route path="/factura-venta" element={<SalesInvoiceListPage />} />
                 <Route path="/factura-venta/importar" element={<SalesInvoicesImportRoute />} />
                 <Route path="/factura-venta/:id/visualizar" element={<SalesInvoicePreviewPage />} />

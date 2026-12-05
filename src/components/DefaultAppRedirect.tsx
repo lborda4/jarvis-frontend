@@ -25,6 +25,7 @@ function DefaultAppRedirect() {
     )
   }
 
+  if (integrationMode === 'purchases') return <Navigate to="/mis-compras" replace />
   if (isJarvisCompany) return companyJarvisModules(user?.company?.jarvisModules).includes('BILLING')
     ? <JarvisDashboardPage /> : <Navigate to="/nomina" replace />
 

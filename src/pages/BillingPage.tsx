@@ -1,4 +1,5 @@
 import { billingOrderLabel } from '../utils/billingOrder'
+import PurchasesPlanPanel from '../components/PurchasesPlanPanel'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -24,6 +25,10 @@ import './BillingPage.css'
 
 const dateLabel = (value: string | null) => value ? new Date(value).toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: 'numeric' }) : 'Sin fecha registrada'
 export default function BillingPage() {
+  const { integrationMode } = useIntegrationSetup()
+  return integrationMode === 'purchases' ? <PurchasesPlanPanel /> : <BillingContent />
+}
+function BillingContent() {
   const { user } = useAuth()
   if (!user?.company?.id) return <main className="integration-page"><PageHeader title="Mi plan y pagos" /><p>Selecciona una empresa para consultar su plan.</p></main>
   return <CompanyBilling key={user.company.id} />

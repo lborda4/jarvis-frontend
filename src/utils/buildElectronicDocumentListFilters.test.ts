@@ -46,14 +46,12 @@ describe('buildElectronicDocumentListFilters', () => {
       electronicDocumentType: 'PURCHASE_INVOICE',
       columnFilters: { ...EMPTY_SUPPORT_DOCUMENT_COLUMN_FILTERS, referenceSearch },
       selectedSupplierNits: ['901234567'],
-      defaultToCurrentMonthWhenUnfiltered: true,
     })
     expect(filters.search).toBe(referenceSearch.trim())
     expect(filters.supplierNits).toEqual(['901234567'])
     expect(filters.issueDateFrom).toBeUndefined()
     expect(hasUiElectronicDocumentFilters({ ...EMPTY_SUPPORT_DOCUMENT_COLUMN_FILTERS, referenceSearch }, [])).toBe(true)
   })
-  const reference = new Date(2026, 8, 15)
 
   it('listado: sin filtros no impone mes', () => {
     expect(
@@ -72,18 +70,16 @@ describe('buildElectronicDocumentListFilters', () => {
     })
   })
 
-  it('export: sin filtros usa mes calendario actual', () => {
+  it('export: sin filtros incluye documentos de cualquier mes como el listado', () => {
     expect(
       buildElectronicDocumentListFilters({
         electronicDocumentType: 'PURCHASE_INVOICE',
         columnFilters: EMPTY_SUPPORT_DOCUMENT_COLUMN_FILTERS,
         selectedSupplierNits: [],
-        defaultToCurrentMonthWhenUnfiltered: true,
-        referenceDate: reference,
       }),
     ).toMatchObject({
-      issueDateFrom: '2026-09-01',
-      issueDateTo: '2026-09-30',
+      issueDateFrom: undefined,
+      issueDateTo: undefined,
     })
   })
 
@@ -93,8 +89,6 @@ describe('buildElectronicDocumentListFilters', () => {
         electronicDocumentType: 'PURCHASE_INVOICE',
         columnFilters: EMPTY_SUPPORT_DOCUMENT_COLUMN_FILTERS,
         selectedSupplierNits: ['900111'],
-        defaultToCurrentMonthWhenUnfiltered: true,
-        referenceDate: reference,
       }),
     ).toMatchObject({
       supplierNits: ['900111'],
@@ -110,8 +104,6 @@ describe('buildElectronicDocumentListFilters', () => {
           statuses: [IMPORT_ROW_STATUS.LISTA],
         },
         selectedSupplierNits: [],
-        defaultToCurrentMonthWhenUnfiltered: true,
-        referenceDate: reference,
       }),
     ).toMatchObject({
       importStatuses: [IMPORT_ROW_STATUS.LISTA],
@@ -130,8 +122,6 @@ describe('buildElectronicDocumentListFilters', () => {
           dateTo: '2026-08-15',
         },
         selectedSupplierNits: [],
-        defaultToCurrentMonthWhenUnfiltered: true,
-        referenceDate: reference,
       }),
     ).toMatchObject({
       issueDateFrom: '2026-08-01',

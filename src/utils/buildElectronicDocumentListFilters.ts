@@ -1,6 +1,5 @@
 import type { ElectronicDocumentType } from '../types/electronicDocument'
 import type { SupportDocumentColumnFilters } from '../types/supportDocumentTableFilters'
-import { getCurrentCalendarMonthRange } from './purchaseInvoicePeriodExport'
 
 export function hasUiElectronicDocumentFilters(
   columnFilters: SupportDocumentColumnFilters,
@@ -24,12 +23,6 @@ export interface BuildElectronicDocumentListFiltersParams {
   selectedSupplierNits: string[]
   page?: number
   limit?: number
-  /**
-   * Solo para exportar resumen: sin ningún filtro en UI, limita al mes
-   * calendario actual. El listado paginado no usa este flag.
-   */
-  defaultToCurrentMonthWhenUnfiltered?: boolean
-  referenceDate?: Date
 }
 
 export interface BuiltElectronicDocumentListFilters {
@@ -46,7 +39,7 @@ export interface BuiltElectronicDocumentListFilters {
   importStatuses?: string[]
 }
 
-/** Mismos criterios que el listado; opcionalmente mes actual si no hay filtros. */
+/** Mismos criterios para el listado y el resumen, sin filtros de fecha ocultos. */
 export function buildElectronicDocumentListFilters(
   params: BuildElectronicDocumentListFiltersParams,
 ): BuiltElectronicDocumentListFilters {
@@ -56,23 +49,10 @@ export function buildElectronicDocumentListFilters(
     selectedSupplierNits,
     page,
     limit,
-    defaultToCurrentMonthWhenUnfiltered = false,
-    referenceDate = new Date(),
   } = params
 
-  const unfiltered = !hasUiElectronicDocumentFilters(
-    columnFilters,
-    selectedSupplierNits,
-  )
-
-  let issueDateFrom = columnFilters.dateFrom?.trim() || undefined
-  let issueDateTo = columnFilters.dateTo?.trim() || undefined
-
-  if (unfiltered && defaultToCurrentMonthWhenUnfiltered) {
-    const month = getCurrentCalendarMonthRange(referenceDate)
-    issueDateFrom = month.from
-    issueDateTo = month.to
-  }
+  const issueDateFrom = columnFilters.dateFrom?.trim() || undefined
+  const issueDateTo = columnFilters.dateTo?.trim() || undefined
 
   return {
     electronicDocumentType,
