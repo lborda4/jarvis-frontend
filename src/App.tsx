@@ -106,7 +106,8 @@ function App() {
                 />
 
                 <Route path="/factura-compra" element={<PurchaseInvoiceRoute />} />
-                <Route path="/mis-compras" element={<MyPurchasesPage />} />
+                <Route path="/tu-token" element={<MyPurchasesPage />} />
+                <Route path="/mis-compras" element={<Navigate to="/tu-token" replace />} />
                 <Route path="/factura-venta" element={<SalesInvoiceListPage />} />
                 <Route path="/factura-venta/importar" element={<SalesInvoicesImportRoute />} />
                 <Route path="/factura-venta/:id/visualizar" element={<SalesInvoicePreviewPage />} />

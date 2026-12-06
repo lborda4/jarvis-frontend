@@ -83,7 +83,6 @@ function Sidebar({ isOpen, onClose, onOpen }: SidebarProps) {
     isElectronicInvoiceResolutionConfigured,
     isSupportDocumentResolutionConfigured,
     integrationMode,
-    integrationProviders,
     isConfigured,
     isSubscriptionActive,
     documentQuotas,
@@ -123,7 +122,7 @@ function Sidebar({ isOpen, onClose, onOpen }: SidebarProps) {
         : 'normal'
 
   const navItems: NavItem[] = [
-    ...(integrationProviders?.includes('PURCHASES') ? [{ label: 'Mis compras', to: '/mis-compras', icon: DocumentIcon }] : []),
+    ...(integrationMode === 'purchases' ? [{ label: 'Tu token', to: '/tu-token', icon: DocumentIcon }] : []),
     ...(isJarvisCompany ? [{ label: 'Inicio', to: '/inicio', icon: HomeIcon }] : []),
     ...(isJarvisCompany && hasBilling ? [{ label: 'Reportes', to: '/reportes', icon: DocumentIcon }] : []),
     ...(isJarvisCompany

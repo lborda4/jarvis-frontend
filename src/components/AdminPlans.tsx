@@ -8,7 +8,7 @@ import ErrorMessage from './ErrorMessage'
 import SuccessMessage from './SuccessMessage'
 import LoadingIndicator from './LoadingIndicator'
 import './AdminPlans.css'
-import { formatAdminPlanCapacity, formatAdminPlanPrice, formatCop } from '../utils/adminPlan'
+import { isSiigoTokenPlan, formatAdminPlanCapacity, formatAdminPlanPrice, formatCop } from '../utils/adminPlan'
 
 function PlanEditor({ plan, editing, onEdit, onUpdated }: { plan: AdminPlan; editing: boolean; onEdit: (editing: boolean) => void; onUpdated: (plan: AdminPlan) => void }) {
   const [name, setName] = useState(plan.name)
@@ -19,7 +19,7 @@ function PlanEditor({ plan, editing, onEdit, onUpdated }: { plan: AdminPlan; edi
   const [success, setSuccess] = useState(false)
   const [commissionClass, setCommissionClass] = useState(plan.commissionClass ?? '')
   const [price, setPrice] = useState(plan.salePriceCop == null ? '' : String(plan.salePriceCop))
-  const provider = plan.provider === 'PURCHASES' ? 'Mis compras' : plan.provider === INTEGRATION_PROVIDER.SIIGO ? 'Siigo' : 'Jarvis'
+  const provider = plan.provider === INTEGRATION_PROVIDER.SIIGO ? 'Siigo' : 'Jarvis'
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -90,7 +90,7 @@ function PlanEditor({ plan, editing, onEdit, onUpdated }: { plan: AdminPlan; edi
 
 const commissionLabel = (tier: AdminPlan['commissionClass']) => tier === 'BASIC' ? 'Básica · 10 %' : tier === 'PLUS' ? 'Plus · 15 %' : tier === 'PRO' ? 'Pro · 20 %' : 'Sin configurar'
 const planProduct = (plan: AdminPlan) => {
-  if (plan.provider === 'PURCHASES') return 'Descarga de compras'
+  if (isSiigoTokenPlan(plan)) return 'Descarga de compras · Tu token'
   if (plan.provider === INTEGRATION_PROVIDER.SIIGO) return 'Contabilidad'
   const modules = plan.commercialTerms?.modules ?? []
   return modules.includes('BILLING') && modules.includes('PAYROLL') ? 'Facturación + Nómina' : modules.includes('PAYROLL') ? 'Nómina' : 'Facturación'
@@ -117,7 +117,7 @@ export default function AdminPlans({ plans, topUps = [], loading, onUpdated }: {
       </div></div>
       <div className="admin-plans__filters">
         <label className="admin-form__field">Buscar<input type="search" placeholder={view === 'plans' ? 'Nombre o código del plan' : 'Nombre o código de la recarga'} value={search} onChange={event => { setSearch(event.target.value); setEditingId(null) }} /></label>
-        {view === 'plans' && <label className="admin-form__field">Integración<select value={provider} onChange={event => { setProvider(event.target.value); setEditingId(null) }}><option value="">Todas</option><option value="JARVIS">Jarvis</option><option value="SIIGO">Siigo</option><option value="PURCHASES">Mis compras</option></select></label>}
+        {view === 'plans' && <label className="admin-form__field">Integración<select value={provider} onChange={event => { setProvider(event.target.value); setEditingId(null) }}><option value="">Todas</option><option value="JARVIS">Jarvis</option><option value="SIIGO">Siigo</option></select></label>}
         <label className="admin-form__field">Producto<select value={product} onChange={event => { setProduct(event.target.value); setEditingId(null) }}><option value="">Todos</option><option value="Facturación">Facturación</option><option value="Nómina">Nómina</option>{view === 'plans' && <><option value="Facturación + Nómina">Facturación + Nómina</option><option value="Contabilidad">Contabilidad</option><option value="Descarga de compras">Descarga de compras</option></>}</select></label>
       </div>
     </section>

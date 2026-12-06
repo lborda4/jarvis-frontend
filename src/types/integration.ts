@@ -1,7 +1,6 @@
 export const INTEGRATION_PROVIDER = {
   SIIGO: 'SIIGO',
   JARVIS: 'JARVIS',
-  PURCHASES: 'PURCHASES',
 } as const
 
 export type IntegrationProvider =
@@ -11,15 +10,15 @@ export type IntegrationMode = 'siigo' | 'jarvis' | 'purchases' | 'unknown'
 
 export function resolveIntegrationMode(
   providers: IntegrationProvider[],
+  siigoPlanCode?: string | null,
 ): IntegrationMode {
   if (providers.includes(INTEGRATION_PROVIDER.SIIGO)) {
-    return 'siigo'
+    return siigoPlanCode === 'PURCHASE_DOWNLOADS' ? 'purchases' : 'siigo'
   }
 
   if (providers.includes(INTEGRATION_PROVIDER.JARVIS)) {
     return 'jarvis'
   }
 
-  if (providers.includes(INTEGRATION_PROVIDER.PURCHASES)) return 'purchases'
   return 'unknown'
 }

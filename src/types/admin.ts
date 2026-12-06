@@ -2,7 +2,6 @@ export const INTEGRATION_PROVIDER = {
   SIIGO: 'SIIGO',
   JARVIS: 'JARVIS',
   BOLD: 'BOLD',
-  PURCHASES: 'PURCHASES',
 } as const
 
 export type IntegrationProvider =
@@ -189,7 +188,6 @@ export interface ListAdminPlansResponse {
 }
 
 export interface CreateAdminCompanyRequest {
-  purchasesPlanId?: string
   registrationEmail?: string
   jarvisModules?: import('./companyModules').JarvisModule[]
   commercial?: string

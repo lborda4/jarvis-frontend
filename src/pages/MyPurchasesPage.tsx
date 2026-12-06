@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useIntegrationSetup } from '../context/IntegrationSetupContext'
 import { useAuth } from '../context/AuthContext'
 import { purchasesStatus, listPurchases, purchaseJobs, purchaseDocument, previewPurchases, importPurchases, type PurchaseAccount, type PurchaseRow, type PurchaseJob, type PurchasePreviewRow, type PurchaseFilters } from '../services/purchasesService'
@@ -6,22 +7,43 @@ import { getApiErrorMessage } from '../services/apiClient'
 import { shouldShowTablePagination } from '../utils/tablePagination'
 import { buildDetailedPurchasesWorkbook, buildPurchasesZip, purchaseArchiveName } from '../utils/purchaseDownloads'
 import { triggerBrowserDownload } from '../utils/downloadFile'
-import { formatCop } from '../utils/adminPlan'
+import { purchaseJobProgress } from '../utils/purchaseJobProgress'
 import Button from '../components/Button'
 import Modal from '../components/Modal'
 import PageHeader from '../components/PageHeader'
 import ErrorMessage from '../components/ErrorMessage'
 import LoadingIndicator from '../components/LoadingIndicator'
-import { buildWhatsappHref } from '../constants/contact'
+import Banner from '../components/Banner'
+import ImportLoadingOverlay from '../components/supportDocument/ImportLoadingOverlay'
 import './MyPurchasesPage.css'
+
+// Deja pintar el loader antes de generar archivos en el hilo del navegador.
+function allowLoadingPaint() {
+  return new Promise<void>(resolve => {
+    const timeout = window.setTimeout(finish, 100)
+    let frame = window.requestAnimationFrame(() => { frame = window.requestAnimationFrame(finish) })
+    function finish() {
+      window.clearTimeout(timeout)
+      window.cancelAnimationFrame(frame)
+      resolve()
+    }
+  })
+}
+
+const downloadLabels = {
+  excel: 'Preparando Excel…',
+  pdf: 'Preparando PDF…',
+  xml: 'Preparando XML…',
+  both: 'Preparando PDF y XML…',
+}
 
 export default function MyPurchasesPage() {
   const { user } = useAuth()
   return <PurchasesContent key={user?.company?.id} />
 }
 function PurchasesContent() {
-  const { integrationProviders } = useIntegrationSetup()
-  const enabled = integrationProviders.includes('PURCHASES')
+  const { integrationMode } = useIntegrationSetup()
+  const enabled = integrationMode === 'purchases'
   const [account, setAccount] = useState<PurchaseAccount | null>(null)
   const [rows, setRows] = useState<PurchaseRow[]>([]), [total, setTotal] = useState(0), [page, setPage] = useState(1)
   const [filters, setFilters] = useState<PurchaseFilters>({ search: '', from: '', to: '' })
@@ -29,10 +51,17 @@ function PurchasesContent() {
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [jobs, setJobs] = useState<PurchaseJob[]>([])
   const [error, setError] = useState(''), [loading, setLoading] = useState(true), [busy, setBusy] = useState('')
+  const [operationProgress, setOperationProgress] = useState<{ processed: number; total: number; label: string } | null>(null)
+  const [progressUnavailable, setProgressUnavailable] = useState(false)
   const [preview, setPreview] = useState<{ file: File; rows: PurchasePreviewRow[] } | null>(null)
   const [previewSelected, setPreviewSelected] = useState<Set<number>>(new Set())
   const fileInput = useRef<HTMLInputElement>(null), busyRef = useRef(false), header = useRef<HTMLInputElement>(null)
   const mounted = useRef(true)
+  const activeJob = jobs.find(job => job.status !== 'DONE')
+  const activeJobId = activeJob?.id
+  const importProgress = activeJob ? purchaseJobProgress(activeJob) : null
+  const completedJob = !activeJob && jobs[0]?.status === 'DONE' ? jobs[0] : null
+  const completedProgress = completedJob ? purchaseJobProgress(completedJob) : null
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   useEffect(() => { const timer = setTimeout(() => setFilters(value => ({ ...value, search })), 300); return () => clearTimeout(timer) }, [search])
   useEffect(() => {
@@ -49,17 +78,32 @@ function PurchasesContent() {
     return () => { active = false }
   }, [enabled, filters, page, revision])
   useEffect(() => {
-    if (!jobs.some(job => job.status !== 'DONE')) return
-    const timer = setInterval(() => refresh(value => value + 1), 4000)
-    return () => clearInterval(timer)
-  }, [jobs])
+    if (!activeJobId) return
+    let active = true
+    let timer: ReturnType<typeof setTimeout>
+    const poll = async () => {
+      try {
+        const currentJobs = await purchaseJobs()
+        if (!active) return
+        setJobs(currentJobs); setProgressUnavailable(false)
+        if (!currentJobs.some(job => job.id === activeJobId && job.status !== 'DONE')) refresh(value => value + 1)
+      } catch {
+        if (active) setProgressUnavailable(true)
+      } finally {
+        if (active) timer = setTimeout(poll, 2000)
+      }
+    }
+    timer = setTimeout(poll, 1000)
+    return () => { active = false; clearTimeout(timer) }
+  }, [activeJobId])
   const pageSelected = rows.filter(row => selected.has(row.id)).length
   useEffect(() => { if (header.current) header.current.indeterminate = pageSelected > 0 && pageSelected < rows.length }, [pageSelected, rows.length])
-  const run = async (label: string, work: () => Promise<void>) => {
+  const run = async (label: string, work: () => Promise<void>, progress?: { total: number; label: string }) => {
     if (busyRef.current) return
     busyRef.current = true; setBusy(label); setError('')
-    try { await work() } catch (failure) { if (mounted.current) setError(getApiErrorMessage(failure, 'No se pudo completar la operación.')) }
-    finally { busyRef.current = false; if (mounted.current) setBusy('') }
+    setOperationProgress(progress ? { processed: 0, ...progress } : null)
+    try { await allowLoadingPaint(); if (mounted.current) await work() } catch (failure) { if (mounted.current) setError(getApiErrorMessage(failure, 'No se pudo completar la operación.')) }
+    finally { busyRef.current = false; if (mounted.current) { setBusy(''); setOperationProgress(null) } }
   }
   const changeFilters = (next: PurchaseFilters) => { setFilters(next); setPage(1); setSelected(new Set()) }
   const chooseFile = (file?: File) => { if (!file) return; void run('Validando Excel…', async () => {
@@ -67,7 +111,7 @@ function PurchasesContent() {
     if (!mounted.current) return
     setPreview({ file, rows: result }); setPreviewSelected(new Set(result.filter(row => !row.errors.length).map(row => row.rowIndex)))
   }) }
-  const download = (format: 'excel' | 'xml' | 'pdf' | 'both') => void run('Preparando descarga…', async () => {
+  const download = (format: 'excel' | 'xml' | 'pdf' | 'both') => void run(downloadLabels[format], async () => {
     if (!selected.size) throw new Error('Selecciona al menos una compra.')
     if (selected.size > 200) throw new Error('Puedes descargar hasta 200 compras por lote. Ajusta los filtros o la selección.')
     if (format === 'excel') {
@@ -77,8 +121,14 @@ function PurchasesContent() {
         const document = await purchaseDocument(id, false)
         if (!mounted.current) return
         documents.push(document.detail)
+        setOperationProgress({ processed: documents.length, total: selected.size, label: 'facturas preparadas' })
+        await allowLoadingPaint()
       }
       const XLSX = (await import('xlsx-js-style')).default
+      if (!mounted.current) return
+      setBusy('Generando tu archivo Excel…')
+      await allowLoadingPaint()
+      if (!mounted.current) return
       const data = XLSX.write(buildDetailedPurchasesWorkbook(documents), { type: 'array', bookType: 'xlsx' })
       triggerBrowserDownload(new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'detalle-compras.xlsx')
       return
@@ -91,6 +141,7 @@ function PurchasesContent() {
       files.push({ name, data })
     }
     const renderer = format !== 'xml' ? await import('../utils/purchaseInvoicePdf') : null
+    let processed = 0
     for (const id of selected) {
       if (!mounted.current) return
       const document = await purchaseDocument(id, format !== 'pdf')
@@ -101,15 +152,21 @@ function PurchasesContent() {
         addFile(`${name}.xml`, new TextEncoder().encode(document.xml))
       }
       if (renderer) addFile(`${name}.pdf`, new Uint8Array(await (await renderer.generatePurchaseInvoicePdfBlob(document.detail)).arrayBuffer()))
+      if (mounted.current) setOperationProgress({ processed: ++processed, total: selected.size, label: 'facturas preparadas' })
+      await allowLoadingPaint()
     }
+    if (!mounted.current) return
+    setBusy('Generando tu archivo ZIP…')
+    await allowLoadingPaint()
     if (mounted.current) triggerBrowserDownload(buildPurchasesZip(files), 'compras.zip')
-  })
-  if (!enabled) return <main className="my-purchases"><PageHeader title="Mis compras" /><ErrorMessage message="Esta empresa no tiene habilitado Mis compras. Solicita a administración que asigne el plan." /></main>
-  return <main className="my-purchases">
-    <PageHeader title="Mis compras" description="Consulta tus facturas y descarga su detalle en Excel o sus archivos en un ZIP." actions={<Button disabled={Boolean(busy) || loading || !account?.configured || account.expired || jobs.some(job => job.status !== 'DONE')} onClick={() => fileInput.current?.click()}>Cargar Excel DIAN</Button>} />
+  }, { total: selected.size, label: 'facturas preparadas' })
+  if (!enabled) return <main className="my-purchases"><PageHeader title="Tu token" /><ErrorMessage message="Esta empresa no tiene habilitado Tu token. Solicita a administración que asigne el plan." /></main>
+  return <main className="my-purchases" inert={Boolean(activeJob || busy)}>
+    <PageHeader title="Tu token" description="Consulta tus facturas y descarga su detalle en Excel o sus archivos en un ZIP." actions={<Button disabled={Boolean(busy) || loading || !account?.configured || account.expired || jobs.some(job => job.status !== 'DONE')} onClick={() => fileInput.current?.click()}>Cargar Excel DIAN</Button>} />
     <input ref={fileInput} type="file" accept=".xls,.xlsx" hidden onChange={event => { chooseFile(event.target.files?.[0]); event.target.value = '' }} />
     {error && <ErrorMessage message={error} />}
-    {account && <section className="my-purchases__account"><div><strong>{account.name}</strong><span>{account.remaining == null ? 'Sin límite de facturas' : `${account.remaining} de ${account.documentLimit} facturas disponibles`}</span></div><div><span>{account.expiresAt ? `Vencimiento: ${new Date(account.expiresAt).toLocaleDateString('es-CO')}` : 'Vencimiento sin configurar'}</span><span>{account.priceCop == null ? 'Precio por definir' : formatCop(account.priceCop)}</span></div></section>}
+    {completedProgress && <Banner variant={completedProgress.errors ? 'warning' : 'success'} message={`Carga finalizada: ${completedProgress.processed} de ${completedProgress.total} facturas procesadas · ${completedProgress.imported} nuevas · ${completedProgress.reused} ya guardadas${completedProgress.errors ? ` · ${completedProgress.errors} por revisar` : ''}`} />}
+    {completedJob && completedProgress && completedProgress.errors > 0 && <details className="my-purchases__notice"><summary>Ver facturas por revisar ({completedProgress.errors})</summary>{completedJob.rows.filter(row => row.status === 'ERROR').map(row => <p key={row.rowIndex}>Registro {row.rowIndex}: {row.issuerName} — {getApiErrorMessage(new Error(row.error ?? ''), 'No se pudo consultar esta factura. Inténtalo de nuevo.')}</p>)}</details>}
     {account?.expired && <p className="my-purchases__notice" role="status">Tu plan está vencido. Puedes consultar y descargar tus compras; renueva para cargar nuevas facturas.</p>}
     {account && !account.configured && <p className="my-purchases__notice">Administración debe configurar el token de NextPyme de la empresa para consultar las facturas.</p>}
     <section className="my-purchases__card">
@@ -129,7 +186,6 @@ function PurchasesContent() {
         <Button variant="outline" disabled={!selected.size || Boolean(busy)} onClick={() => download('xml')}>XML</Button>
         <Button variant="outline" disabled={!selected.size || Boolean(busy)} onClick={() => download('both')}>PDF + XML</Button>
       </div>
-      {busy && <p role="status">{busy}</p>}
       {loading && !rows.length ? <LoadingIndicator message="Cargando compras…" /> : <div className="my-purchases__table"><table><thead><tr><th><input ref={header} type="checkbox" aria-label="Seleccionar todas las facturas de esta página" disabled={!rows.length || Boolean(busy)} checked={rows.length > 0 && pageSelected === rows.length} onChange={event => { const next = new Set(selected); rows.forEach(row => event.target.checked ? next.add(row.id) : next.delete(row.id)); setSelected(next) }} /></th><th>Factura</th><th>Proveedor</th><th>Fecha</th><th>Total factura</th></tr></thead><tbody>
         {rows.map(row => <tr key={row.id}><td><input type="checkbox" aria-label={`Seleccionar factura ${row.invoice_number ?? row.cufe}`} checked={selected.has(row.id)} disabled={Boolean(busy)} onChange={event => { const next = new Set(selected); if (event.target.checked) next.add(row.id); else next.delete(row.id); setSelected(next) }} /></td><td>{row.invoice_number || 'Sin número'}</td><td>{row.supplier_name}<small>NIT {row.supplier_nit}</small></td><td>{row.issue_date?.slice(0, 10) || '—'}</td><td>${Number(row.total).toLocaleString('es-CO')} {row.currency || 'COP'}</td></tr>)}
         {!rows.length && <tr><td colSpan={5}>No hay compras con estos filtros. Carga el Excel de facturas recibidas de la DIAN para empezar.</td></tr>}
@@ -137,14 +193,21 @@ function PurchasesContent() {
       {shouldShowTablePagination(total, 20) && <div className="my-purchases__pagination"><Button variant="outline" disabled={page === 1 || loading || Boolean(busy)} onClick={() => setPage(value => value - 1)}>Anterior</Button><span>{page} / {Math.ceil(total / 20)}</span><Button variant="outline" disabled={page * 20 >= total || loading || Boolean(busy)} onClick={() => setPage(value => value + 1)}>Siguiente</Button></div>}
       <p className="my-purchases__help">El Excel contiene una fila por ítem del XML. Los PDF son representaciones generadas desde el XML original. Volver a descargar una compra no consume cupo.</p>
     </section>
-    {jobs[0] && <section className="my-purchases__card"><h2>Última carga</h2><p role="status">{jobs[0].status === 'DONE' ? 'Carga finalizada' : 'Consultando facturas…'} · {jobs[0].rows.filter(row => row.status === 'IMPORTED').length} nuevas · {jobs[0].rows.filter(row => row.status === 'REUSED').length} ya guardadas · {jobs[0].rows.filter(row => row.status === 'ERROR').length} con error</p>{jobs[0].rows.filter(row => row.status === 'ERROR').map(row => <p key={row.rowIndex}>Registro {row.rowIndex}: {row.issuerName} — {row.error}</p>)}</section>}
-    <a href={buildWhatsappHref('Quiero información sobre el plan Mis compras.')} target="_blank" rel="noopener noreferrer">Consultar mi plan con un asesor</a>
     <Modal isOpen={Boolean(preview)} onClose={() => setPreview(null)} busy={Boolean(busy)} labelledBy="purchases-preview-title" size="lg">
       <h2 id="purchases-preview-title">Revisar compras para cargar</h2>
       {preview && error && <ErrorMessage message={error} />}
       {preview && <><p>Selecciona los registros válidos que quieres consultar. Máximo 200 facturas por archivo.</p><div className="my-purchases__table"><table><thead><tr><th><input type="checkbox" aria-label="Seleccionar todos los registros válidos" checked={preview.rows.some(row => !row.errors.length) && preview.rows.filter(row => !row.errors.length).every(row => previewSelected.has(row.rowIndex))} onChange={event => setPreviewSelected(new Set(event.target.checked ? preview.rows.filter(row => !row.errors.length).map(row => row.rowIndex) : []))} /></th><th>Registro</th><th>Proveedor</th><th>Resultado</th></tr></thead><tbody>{preview.rows.map(row => <tr key={row.rowIndex}><td><input type="checkbox" aria-label={`Seleccionar registro ${row.rowIndex}`} disabled={Boolean(busy) || Boolean(row.errors.length)} checked={previewSelected.has(row.rowIndex)} onChange={event => { const next = new Set(previewSelected); if (event.target.checked) next.add(row.rowIndex); else next.delete(row.rowIndex); setPreviewSelected(next) }} /></td><td>{row.rowIndex}</td><td>{row.issuerName}</td><td>{row.errors.join(' ') || 'Listo para cargar'}</td></tr>)}</tbody></table></div><Button disabled={Boolean(busy) || !previewSelected.size} onClick={() => void run('Iniciando carga…', async () => {
-        await importPurchases(preview.file, [...previewSelected]); if (!mounted.current) return; setPreview(null); refresh(value => value + 1)
-      })}>Cargar seleccionados ({previewSelected.size})</Button></>}
+        const job = await importPurchases(preview.file, [...previewSelected])
+        if (!mounted.current) return
+        setJobs(current => [{ id: job.id, status: 'PENDING', rows: preview.rows.filter(row => previewSelected.has(row.rowIndex)) }, ...current.filter(item => item.id !== job.id)])
+        setPreview(null); setProgressUnavailable(false)
+      }, { total: previewSelected.size, label: 'facturas procesadas' })}>Cargar seleccionados ({previewSelected.size})</Button></>}
     </Modal>
+    {(activeJob || busy) && typeof document !== 'undefined' && createPortal(<ImportLoadingOverlay
+      title={activeJob ? 'Consultando tus facturas' : busy}
+      tips={activeJob ? ['Estamos preparando tus compras para que puedas descargarlas.'] : ['Estamos preparando todo para ti.']}
+      progress={importProgress ? { processed: importProgress.processed, total: importProgress.total, label: 'facturas procesadas' } : operationProgress ?? undefined}
+      hint={progressUnavailable ? 'Estamos intentando actualizar el avance. La carga continúa en el servidor.' : activeJob ? 'El avance se actualiza automáticamente.' : 'Espera un momento mientras terminamos.'}
+    />, document.body)}
   </main>
 }

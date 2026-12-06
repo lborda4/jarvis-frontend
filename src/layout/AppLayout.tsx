@@ -26,6 +26,7 @@ function AppLayout() {
   const modules = companyJarvisModules(user?.company?.jarvisModules)
   const requiredModule = jarvisModuleForPath(location.pathname)
   const moduleUnavailable = isJarvisCompany && requiredModule && !modules.includes(requiredModule)
+  const tokenRouteUnavailable = integrationMode === 'purchases' && !['/', '/tu-token', '/mis-compras', '/configuracion/mi-plan-y-pagos'].includes(location.pathname)
 
   useEffect(() => {
     void hydrateFromStorage()
@@ -47,7 +48,7 @@ function AppLayout() {
         {integrationMode !== 'purchases' && <SubscriptionExpiryNotice key={`${user?.id}:${user?.company?.id}`} provider={isJarvisCompany ? 'JARVIS' : 'SIIGO'} />}
         <JarvisDocumentQuotaNotice />
         <JarvisBackNavigation key={user?.company?.id} enabled={isJarvisCompany}>
-          {moduleUnavailable ? <Navigate to="/inicio" replace /> : <Outlet />}
+          {tokenRouteUnavailable ? <Navigate to="/tu-token" replace /> : moduleUnavailable ? <Navigate to="/inicio" replace /> : <Outlet />}
         </JarvisBackNavigation>
       </div>
 

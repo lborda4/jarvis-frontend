@@ -294,6 +294,8 @@ export async function updateIntegrationSubscription(
       request,
     )
 
+  invalidateQueryCache(['company', companyId, 'integrations'].join(':'))
+  invalidateQueryCache(['company', companyId, 'subscription-access'].join(':'))
   return response.data
 }
 

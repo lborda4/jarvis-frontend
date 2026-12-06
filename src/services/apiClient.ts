@@ -95,10 +95,13 @@ apiClient.interceptors.request.use((config) => {
   }
   // No sale ninguna petición SIIGO sin integración confirmada para la empresa activa.
   if (/\/integrations\/siigo(?:[/?#]|$)/.test(requestUrl)) {
-    const providers = peekCachedQuery<{ providers: string[] }>(
+    const integration = peekCachedQuery<{ providers: string[]; siigoPlanCode?: string | null }>(
       companyQueryKey(['integrations', 'providers']),
-    )?.providers
-    if (!getActiveCompanyId() || !providers?.includes('SIIGO')) {
+    )
+    if (integration?.siigoPlanCode === 'PURCHASE_DOWNLOADS') {
+      throw new axios.CanceledError('Tu token no incluye causación ni conexión contable con Siigo.')
+    }
+    if (!getActiveCompanyId() || !integration?.providers.includes('SIIGO')) {
       throw new axios.CanceledError('La empresa activa no tiene integración SIIGO confirmada.')
     }
   }

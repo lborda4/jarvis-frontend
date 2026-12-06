@@ -199,9 +199,9 @@ export function IntegrationSetupProvider({ children }: { children: ReactNode }) 
     setIsCheckingSetup(!hasFreshSetupCache && !isBackgroundRefresh)
 
     try {
-      const { providers } = await fetchIntegrationProviders(companyId)
+      const { providers, siigoPlanCode } = await fetchIntegrationProviders(companyId)
       if (!mounted.current || getActiveCompanyId() !== companyId) return
-      const mode = resolveIntegrationMode(providers)
+      const mode = resolveIntegrationMode(providers, siigoPlanCode)
 
       if (mode === 'purchases') {
         const status = await purchasesStatus()
@@ -365,7 +365,7 @@ export function IntegrationSetupProvider({ children }: { children: ReactNode }) 
   const isConfigured = integrationMode === 'purchases' ? true : isJarvisCompany
     ? (hasJarvisBilling ? isJarvisFullyConfigured : isJarvisCompanyConfigured)
     : isSiigoFullyConfigured
-  const setupPath = integrationMode === 'purchases' ? '/mis-compras' : isJarvisCompany ? JARVIS_SETUP_PATH : SIIGO_SETUP_PATH
+  const setupPath = integrationMode === 'purchases' ? '/tu-token' : isJarvisCompany ? JARVIS_SETUP_PATH : SIIGO_SETUP_PATH
   const isSetupStatusPending = isAuthLoading || isCheckingSetup || (Boolean(companyId) && resolvedCompanyId !== companyId)
   const requiresSetup =
     !isSetupStatusPending &&

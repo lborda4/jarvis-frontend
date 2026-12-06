@@ -5,6 +5,7 @@ interface ImportLoadingOverlayProps {
   title: string
   tips: string[]
   hint?: string | null
+  progress?: { processed: number; total: number; label?: string }
 }
 
 const TIP_ROTATE_MS = 2600
@@ -17,6 +18,7 @@ function ImportLoadingOverlay({
   title,
   tips,
   hint = 'No cierres ni recargues esta pestaña mientras termina.',
+  progress,
 }: ImportLoadingOverlayProps) {
   const [tipIndex, setTipIndex] = useState(0)
 
@@ -35,6 +37,9 @@ function ImportLoadingOverlay({
   }, [tips])
 
   const currentTip = tips[tipIndex] ?? tips[0] ?? ''
+  const total = Math.max(0, progress?.total ?? 0)
+  const processed = Math.min(total, Math.max(0, progress?.processed ?? 0))
+  const percent = total > 0 ? Math.round(processed / total * 100) : 0
 
   return (
     <div
@@ -49,11 +54,15 @@ function ImportLoadingOverlay({
         <span key={currentTip} className="import-loading-overlay__tip">
           {currentTip}
         </span>
-        <span className="import-loading-overlay__pulse" aria-hidden="true">
+        {progress && total > 0 ? <div className="import-loading-overlay__progress">
+          <p className="import-loading-overlay__counter"><strong>{processed}</strong> de <strong>{total}</strong> {progress.label ?? 'documentos procesados'}</p>
+          <progress className="import-loading-overlay__bar" value={processed} max={total} aria-label={progress.label ?? 'Documentos procesados'} />
+          <span className="import-loading-overlay__percentage">{percent}% completado</span>
+        </div> : <span className="import-loading-overlay__pulse" aria-hidden="true">
           <span />
           <span />
           <span />
-        </span>
+        </span>}
         {hint && <p className="import-loading-overlay__hint">{hint}</p>}
       </div>
     </div>

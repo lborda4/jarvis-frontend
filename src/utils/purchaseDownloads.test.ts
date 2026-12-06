@@ -11,7 +11,7 @@ const invoice = {
     { code: 'B', description: 'Producto B', quantity: 1, unitValue: 50, discount: 0, ivaPercentage: 0, ivaAmount: 0, total: 50 },
   ], subtotal: 250, iva: 38, total: 288, withholdings: [],
 } as unknown as PurchaseInvoiceDownload
-describe('descargas de Mis compras', () => {
+describe('descargas de Tu token', () => {
   it('genera un Excel real con todos los ítems, importes numéricos y campos globales diferenciados', () => {
     const original = buildDetailedPurchasesWorkbook([invoice])
     const book = XLSX.read(XLSX.write(original, { type: 'array', bookType: 'xlsx' }), { type: 'array' })

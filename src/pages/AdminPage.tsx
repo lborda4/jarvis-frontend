@@ -17,7 +17,7 @@ import CompanyAiContextFields from '../components/CompanyAiContextFields'
 import CompanyModuleSelect from '../components/CompanyModuleSelect'
 import AdminCompanyWelcome from '../components/AdminCompanyWelcome'
 import CreateCompanyForm from '../components/CreateCompanyForm'
-import { formatAdminPlanOption } from '../utils/adminPlan'
+import { formatAdminPlanOption, isSiigoTokenPlan } from '../utils/adminPlan'
 import CompanyJarvisCommercialEditor from '../components/CompanyJarvisCommercialEditor'
 import { JARVIS_MODULE_LABELS, companyJarvisModules, type JarvisModule } from '../types/companyModules'
 import { Fragment, useEffect, useMemo, useState } from 'react'
@@ -29,6 +29,7 @@ import LoadingIndicator from '../components/LoadingIndicator'
 import PageHeader from '../components/PageHeader'
 import SuccessMessage from '../components/SuccessMessage'
 import { useAuth } from '../context/AuthContext'
+import { useIntegrationSetup } from '../context/IntegrationSetupContext'
 import {
   createAdminCompany,
   addAdminCompanyIntegration,
@@ -115,7 +116,8 @@ function AdminPage() {
   const [companySearch, setCompanySearch] = useState('')
   const [companyPages, setCompanyPages] = useState<Record<string, number>>({})
   const [expandedCompany, setExpandedCompany] = useState<string | null>(null)
-  const { logout, refreshUser } = useAuth()
+  const { user, logout, refreshUser } = useAuth()
+  const { refreshSetupStatus } = useIntegrationSetup()
   const [editingModules, setEditingModules] = useState<{ companyId: string; modules: JarvisModule[] } | null>(null)
   const [savingModules, setSavingModules] = useState(false)
   const navigate = useNavigate()
@@ -229,6 +231,7 @@ function AdminPage() {
       )
 
       applyIntegrationUpdate(company.id, integration.id, response.integration)
+      if (user?.company?.id === company.id) await refreshSetupStatus({ force: true })
       setSuccessMessage(
         `Suscripción ${formatProviderLabel(integration.provider)} actualizada a ${subscriptionStatus}.`,
       )
@@ -751,7 +754,7 @@ function AdminPage() {
                                 <span className="admin-integration-stack__label">
                                   {formatProviderLabel(integration.provider)}
                                 </span>
-                                <div className="admin-document-types">
+                                {isSiigoTokenPlan(integration.plan) ? <p>Excel detallado y PDF/XML</p> : <div className="admin-document-types">
                                   {AVAILABLE_DOCUMENT_TYPES.map(
                                     (documentType) => {
                                       const checked = (
@@ -784,7 +787,7 @@ function AdminPage() {
                                       )
                                     },
                                   )}
-                                </div>
+                                </div>}
                               </div>
                             ))}
                           </div>

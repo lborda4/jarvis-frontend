@@ -11,7 +11,7 @@ vi.mock('../context/AuthContext', () => ({ useAuth: () => ({
 }) }))
 vi.mock('../context/IntegrationSetupContext', () => ({ useIntegrationSetup: () => ({
   isJarvisCompany: !state.purchases, integrationMode: state.purchases ? 'purchases' : 'jarvis', documentQuotas: {},
-  integrationProviders: state.purchases ? ['PURCHASES'] : ['JARVIS'],
+  integrationProviders: state.purchases ? ['SIIGO'] : ['JARVIS'],
   hasSupportDocumentAccess: !state.purchases,
   setupPath: '/configuracion/integracion-jarvis',
 }) }))
@@ -21,10 +21,10 @@ function render(modules?: JarvisModule[], pathname = '/') {
   state.modules = modules
   return renderToStaticMarkup(<MemoryRouter initialEntries={[pathname]}><Sidebar isOpen onClose={() => {}} onOpen={() => {}} /></MemoryRouter>)
 }
-it('muestra Mis compras independiente de Siigo y deja Configuración al final', () => {
+it('muestra Tu token sin funciones de causación y deja Configuración al final', () => {
   state.purchases = true; state.role = 'admin'
   const html = render()
-  expect(html).toContain('href="/mis-compras"')
+  expect(html).toContain('href="/tu-token"')
   expect(html).not.toContain('href="/factura-compra"')
   expect(html).not.toContain('href="/documento-soporte"')
   expect(html).not.toContain('Documentos electrónicos')

@@ -10,6 +10,7 @@ const INTEGRATIONS_PROVIDERS_ENDPOINT = '/integrations/providers'
 
 export interface IntegrationProvidersResponse {
   providers: IntegrationProvider[]
+  siigoPlanCode?: string | null
 }
 
 export async function fetchIntegrationProviders(companyId?: string): Promise<IntegrationProvidersResponse> {
