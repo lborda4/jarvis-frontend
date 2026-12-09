@@ -19,7 +19,9 @@ const base = {
   isNaturalPerson: false, hasValidIdentity: true,
   economicActivity: '4923', country: 'Colombia', department: 'Cundinamarca', municipality: 'Soacha',
   city: 'Soacha', email: 'persona@example.com', address: 'Calle 1', phone: '3001234567',
-  taxRegime: 'common', vatRegime: 'non_vat_responsible', taxResponsibility: 'R-99-PN',
+  taxRegime: '49', vatRegime: 'non_vat_responsible', taxResponsibility: 'R-99-PN',
+  taxRegimeOptions: [{ id: 11, code: '48', name: 'Responsable de IVA' }, { id: 12, code: '49', name: 'No responsable de IVA' }],
+  taxResponsibilityOptions: [{ id: 117, code: 'R-99-PN', name: 'No responsable' }],
   isBusy: false, isSaving: false, rutWarnings: [], steps: [{ id: 'company' }], activeStepId: 'company',
   isStepComplete: () => false, isStepUnlocked: () => true,
 }
@@ -41,6 +43,22 @@ function render(overrides: Record<string, unknown> = {}) {
 
 describe('identidad en la configuración de Jarvis', () => {
   beforeEach(() => vi.clearAllMocks())
+  it('usa solo los dos regímenes de la tabla maestra y selecciona por código, no por ID', () => {
+    const html = render()
+    expect(html).toContain('<option value="48">Responsable de IVA</option>')
+    expect(html).toContain('<option value="49" selected="">No responsable de IVA</option>')
+    expect(html).not.toContain('Régimen común')
+    expect(html).not.toContain('Régimen especial')
+    expect(html).not.toContain('Régimen simplificado')
+    expect(html).not.toContain('id="jarvis-vat-regime"')
+    expect(html).toContain('value="R-99-PN" selected=""')
+  })
+  it('impide guardar sin las tablas maestras y muestra el error de consulta', () => {
+    const html = render({ taxRegimeOptions: [], taxResponsibilityOptions: [], taxCatalogError: 'NextPyme no disponible' })
+    expect(html).toContain('role="alert"')
+    expect(html).toContain('Reintentar consulta')
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Guardar y continuar/)
+  })
   it('no muestra pasos ni avisos de facturación para una empresa solo de nómina', () => {
     const html = render({ showSetupRequiredNotice: true })
     expect(html).toContain('usar Jarvis con nómina')

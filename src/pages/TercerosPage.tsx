@@ -43,6 +43,9 @@ function formatTaxRegime(item: JarvisTercero): string {
     return item.type_regime_name
   }
 
+  if (item.tax_regime === '48') return 'Responsable de IVA'
+  if (item.tax_regime === '49') return 'No responsable de IVA'
+
   if (item.type_regime_id === 2) {
     return 'No Responsable de IVA'
   }

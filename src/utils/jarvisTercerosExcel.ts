@@ -172,7 +172,7 @@ export function readTercerosWorkbook(
       ?? (liability.toUpperCase() || JARVIS_TAX_RESPONSIBILITY.NOT_APPLICABLE)
     if (liability && !catalogs.liabilities.some(item => item.code.toUpperCase() === taxResponsibility.toUpperCase())) errors.push('Tipo de responsabilidad desconocido. Selecciona una opción de la lista.')
     const typeRegime = catalogs.regimes.find(item => normalize(item.name) === normalize(regime))
-    if (regime && !typeRegime) errors.push('Tipo de régimen desconocido. Selecciona una opción de la lista.')
+    if (regime && (!typeRegime || !['48', '49'].includes(typeRegime.code ?? ''))) errors.push('Tipo de régimen desconocido. Selecciona una opción de la lista.')
     const cityCode = /^\d{1,5}$/.test(city) ? city.padStart(5, '0') : city
     const municipality = catalogs.municipalities.find(item => item.code && (item.code.padStart(5, '0') === cityCode || normalize(cityLabel(item)) === normalize(city)))
     if (modern && !city) errors.push('La ciudad es obligatoria. Selecciona una opción de la lista.')
@@ -193,7 +193,8 @@ export function readTercerosWorkbook(
         document_type: type, document_number: documentNumber, name,
         entity_type: entityType ?? entityTypeFromDocumentType(type),
         tax_responsibility: taxResponsibility,
-        type_regime_id: typeRegime?.id ?? 2,
+        tax_regime: (typeRegime?.code === '48' ? '48' : '49'),
+        type_regime_id: typeRegime?.id ?? catalogs.regimes.find(item => item.code === '49')?.id,
         copy_emails: copyEmails,
         ...(digit ? { check_digit: digit } : {}),
         ...(municipality ? { municipality_id: municipality.id } : {}),

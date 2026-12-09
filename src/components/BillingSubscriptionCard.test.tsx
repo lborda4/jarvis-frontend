@@ -25,6 +25,13 @@ it('calcula el saldo si falta y mantiene el progreso entre cero y cien', () => {
   expect(render({ documentLimit: 0, documentsRemaining: 0 })).not.toContain('NaN')
   expect(render({ documentsRemaining: 150 })).toContain('aria-valuenow="100"')
 })
+it('muestra el cupo con la recarga de 250 aunque el plan inicial incluya 50 documentos', () => {
+  const html = render({ plan: { ...subscription.plan!, name: 'Plan inicial de 50 documentos', documentLimit: 50 }, documentLimit: 300, documentsUsed: 12, documentsRemaining: 288 })
+  expect(html).toContain('Plan inicial de 50 documentos')
+  expect(html).toContain('aria-valuetext="288 de 300 documentos disponibles"')
+  expect(html).toContain('Cupo total: 300')
+  expect(html).toContain('12 usados')
+})
 it('no presenta un cupo sin asignar como ilimitado ni inventa una barra para planes ilimitados', () => {
   const unlimited = render({ documentLimit: null, documentsRemaining: null })
   expect(unlimited).toContain('Sin límite')

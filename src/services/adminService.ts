@@ -150,6 +150,7 @@ export async function createAdminCompany(
     request,
   )
 
+  for (const prefix of ['auth:companies', 'admin:companies', 'admin:advisors', 'advisor:dashboard']) invalidateQueryCache(prefix)
   return response.data
 }
 

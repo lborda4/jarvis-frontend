@@ -9,7 +9,7 @@ export interface AdvisorClientDetails extends AdminCompanyDetails { payments: Pi
 export const fetchAdvisorClientDetails = async (companyId: string, advisorId?: string): Promise<AdvisorClientDetails> =>
   (await apiClient.get(`${advisorEndpoint(advisorId)}/companies/${encodeURIComponent(companyId)}`)).data
 
-export interface AdvisorClientCredentials { hasNextPymeToken: boolean; idSoftware: string | null }
+export interface AdvisorClientCredentials { hasNextPymeToken: boolean; nextPymeTokenHint?: string | null; idSoftware: string | null }
 export const fetchAdvisorClientCredentials = async (companyId: string, advisorId?: string): Promise<AdvisorClientCredentials> =>
   (await apiClient.get(`${advisorEndpoint(advisorId)}/companies/${encodeURIComponent(companyId)}/credentials`)).data
 export const saveAdvisorClientCredentials = async (companyId: string, input: { nextPymeToken?: string; idSoftware: string | null }, advisorId?: string): Promise<{ message: string }> => {
@@ -30,6 +30,8 @@ export const createAdvisorCompany = async (input: CreateAdminCompanyRequest, adv
   const response = await apiClient.post(`${advisorEndpoint(advisorId)}/companies`, input)
   invalidateQueryCache('advisor:dashboard')
   invalidateQueryCache('admin:advisors')
+  invalidateQueryCache('auth:companies')
+  invalidateQueryCache('admin:companies')
   return response.data
 }
 export const fetchCommissionReport = async (month: string, admin: boolean, filters?: { advisorId?: string; companyId?: string }): Promise<CommissionReportData> =>

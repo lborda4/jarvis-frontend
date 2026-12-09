@@ -7,6 +7,8 @@ export type JarvisEntityType =
   (typeof JARVIS_ENTITY_TYPE)[keyof typeof JARVIS_ENTITY_TYPE]
 
 export const JARVIS_TAX_REGIME = {
+  VAT_RESPONSIBLE: '48',
+  VAT_NON_RESPONSIBLE: '49',
   SIMPLIFIED: 'simplified',
   COMMON: 'common',
   SPECIAL: 'special',
@@ -53,7 +55,7 @@ export interface SaveJarvisCredentialsRequest {
   trade_name?: string
   tax_regime: JarvisTaxRegime
   vat_regime: JarvisVatRegime
-  tax_responsibility: JarvisTaxResponsibility
+  tax_responsibility: string
   economic_activity: string
   country: string
   department: string
@@ -221,7 +223,7 @@ export interface JarvisCredentialsStatusResponse {
   economic_activity?: string
   tax_regime?: JarvisTaxRegime
   vat_regime?: JarvisVatRegime
-  tax_responsibility?: JarvisTaxResponsibility
+  tax_responsibility?: string
   country?: string
   department?: string
   municipality?: string
@@ -379,9 +381,8 @@ export const JARVIS_TAX_REGIME_OPTIONS: Array<{
   value: JarvisTaxRegime
   label: string
 }> = [
-  { value: JARVIS_TAX_REGIME.COMMON, label: 'Régimen común' },
-  { value: JARVIS_TAX_REGIME.SIMPLIFIED, label: 'Régimen simplificado' },
-  { value: JARVIS_TAX_REGIME.SPECIAL, label: 'Régimen especial' },
+    { value: JARVIS_TAX_REGIME.VAT_RESPONSIBLE, label: 'Responsable de IVA' },
+    { value: JARVIS_TAX_REGIME.VAT_NON_RESPONSIBLE, label: 'No responsable de IVA' },
 ]
 
 export const JARVIS_VAT_REGIME_OPTIONS: Array<{

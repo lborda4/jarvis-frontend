@@ -47,7 +47,7 @@ export const QUERY_STALE_MS = {
   documents: 10 * 60_000,
   jarvisHistory: 60_000,
   jarvisConfiguration: 24 * 60 * 60_000,
-  jarvisQuota: 24 * 60 * 60_000,
+  jarvisQuota: 60_000,
   siigoCatalogBundle: 30 * 60_000,
 } as const
 

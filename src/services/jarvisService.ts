@@ -401,10 +401,10 @@ export async function fetchJarvisTerceros(
   )
 }
 
-export async function fetchJarvisTypeLiabilities(): Promise<ListJarvisTypeLiabilitiesResponse> {
+export async function fetchJarvisTypeLiabilities(options?: { force?: boolean }): Promise<ListJarvisTypeLiabilitiesResponse> {
   return cachedQuery(
     companyQueryKey(['jarvis', 'type-liabilities']),
-    QUERY_STALE_MS.jarvisConfiguration,
+      options?.force ? 0 : QUERY_STALE_MS.jarvisConfiguration,
     async () => {
       const response = await apiClient.get<ListJarvisTypeLiabilitiesResponse>(
         `${JARVIS_TERCEROS_ENDPOINT}/type-liabilities`,
@@ -436,10 +436,10 @@ export function fetchJarvisTerceroPaymentMethods(options?: { force?: boolean }) 
   )
 }
 
-export async function fetchJarvisTypeRegimes(): Promise<ListJarvisTypeRegimesResponse> {
+export async function fetchJarvisTypeRegimes(options?: { force?: boolean }): Promise<ListJarvisTypeRegimesResponse> {
   return cachedQuery(
-    companyQueryKey(['jarvis', 'type-regimes']),
-    QUERY_STALE_MS.jarvisConfiguration,
+      companyQueryKey(['jarvis', 'type-regimes', 'master-codes-v2']),
+      options?.force ? 0 : QUERY_STALE_MS.jarvisConfiguration,
     async () => {
       const response = await apiClient.get<ListJarvisTypeRegimesResponse>(
         `${JARVIS_TERCEROS_ENDPOINT}/type-regimes`,

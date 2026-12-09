@@ -10,10 +10,15 @@ export interface BillingOrder { id: string; kind: 'RENEWAL' | 'TOP_UP'; status: 
 export interface AdminBillingOrder extends BillingOrder { company: { id: string; name: string; nit: string } }
 export interface BillingPaymentInstructions { order: BillingOrder; bankTransfer: BillingBankTransfer }
 export interface BillingOrders { items: BillingOrder[]; total: number; page: number; pageSize: number }
+export interface BillingInitialPurchase {
+  id: string; provider: string; createdAt: string; paymentStatus: 'PAID' | 'PARTIALLY_PAID' | 'UNPAID'; amountCents: number;
+  items: { id: string; kind: 'PLAN' | 'TOP_UP'; code: string; name: string; amountCents: number }[];
+}
 export interface BillingOverview {
   company: { id: string; name: string; isDemo: boolean }; snapshot: BillingSnapshot; checkoutAvailable: boolean; bankTransfer: BillingBankTransfer;
   subscriptions: { provider: string; plan: AdminPlan | null; access: { canWrite: boolean; expired: boolean; expiresAt: string | null; startsAt: string | null; daysRemaining: number | null; status: string | null; notStarted: boolean }; documentLimit: number | null; documentsUsed: number; documentsRemaining: number | null; employeeLimit: number | null }[];
   plans: AdminPlan[]; topUps: AdminJarvisTopUp[];
+  initialPurchases?: BillingInitialPurchase[];
   previousPayments: { id: string; createdAt: string; name: string; amountCop: number | null; provider: string | null }[];
 }
 export interface CreateBillingOrder { clientRequestId: string; kind: 'RENEWAL' | 'TOP_UP'; planIds?: string[]; topUpCodes?: string[]; snapshot: BillingSnapshot }

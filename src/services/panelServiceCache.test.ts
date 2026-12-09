@@ -2,6 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { apiClient } from './apiClient'
 import { fetchAvailableCompanies, fetchCurrentUser, refreshSession } from './authService'
 import { fetchCommissionReport, registerAdvisorSalePayment } from './advisorService'
+import { createAdminCompany } from './adminService'
+import { createAdvisorCompany } from './advisorService'
 import { invalidateQueryCache } from './queryCache'
 
 vi.mock('./apiClient', () => ({ apiClient: { get: vi.fn(), post: vi.fn() } }))
@@ -45,6 +47,27 @@ it('comparte las lecturas del selector, vence la caché y la separa por usuario'
   vi.mocked(apiClient.get).mockResolvedValue({ data: { companies: [{ id: 'company-b' }] } })
   expect(await fetchAvailableCompanies()).toEqual([{ id: 'company-b' }])
   expect(apiClient.get).toHaveBeenCalledTimes(3)
+})
+
+it('al abrir el selector consulta las empresas nuevas y comparte los eventos simultáneos', async () => {
+  vi.mocked(apiClient.get).mockResolvedValueOnce({ data: { companies: [{ id: 'old' }] } })
+  await fetchAvailableCompanies()
+  vi.mocked(apiClient.get).mockResolvedValue({ data: { companies: [{ id: 'old' }, { id: 'new' }] } })
+  const [first, second] = await Promise.all([fetchAvailableCompanies({ force: true }), fetchAvailableCompanies({ force: true })])
+  expect(first).toEqual([{ id: 'old' }, { id: 'new' }])
+  expect(second).toEqual(first)
+  expect(apiClient.get).toHaveBeenCalledTimes(2)
+})
+
+it.each(['admin', 'advisor'] as const)('descarta la lista anterior tras crear una empresa desde %s', async role => {
+  vi.mocked(apiClient.get).mockResolvedValueOnce({ data: { companies: [{ id: 'old' }] } })
+  await fetchAvailableCompanies()
+  vi.mocked(apiClient.post).mockResolvedValue({ data: { company: { id: 'new' } } })
+  if (role === 'admin') await createAdminCompany({ name: 'Nueva' } as never)
+  else await createAdvisorCompany({ name: 'Nueva' } as never)
+  vi.mocked(apiClient.get).mockResolvedValueOnce({ data: { companies: [{ id: 'old' }, { id: 'new' }] } })
+  expect(await fetchAvailableCompanies()).toHaveLength(2)
+  expect(apiClient.get).toHaveBeenCalledTimes(2)
 })
 
 it('separa comisiones por filtros y descarta el reporte al registrar un pago', async () => {

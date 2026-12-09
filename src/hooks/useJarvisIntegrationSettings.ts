@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { restoreJarvisResolutionSelection } from '../utils/jarvisResolutionSelection'
+import { jarvisRegimeCode } from '../utils/jarvisTaxCatalog'
 import { resolutionConsecutiveError, resolutionConsecutiveValue } from '../utils/resolutionConsecutive'
 import { useAuth } from '../context/AuthContext'
 import { useIntegrationSetup } from '../context/IntegrationSetupContext'
@@ -9,6 +10,8 @@ import { COMPANY_PERSON_TYPE, type CompanyPersonType } from '../types/admin'
 import {
   fetchJarvisAvailableResolutions,
   fetchJarvisCredentialsStatus,
+  fetchJarvisTypeRegimes,
+  fetchJarvisTypeLiabilities,
   parseJarvisResolution,
   saveJarvisCredentials,
   saveJarvisResolution,
@@ -24,6 +27,8 @@ import {
   type JarvisTaxRegime,
   type JarvisTaxResponsibility,
   type JarvisVatRegime,
+  type JarvisTypeRegime,
+  type JarvisTypeLiability,
 } from '../types/jarvis'
 
 /** Las dos resoluciones (factura y documento soporte) van en UN solo paso:
@@ -83,10 +88,6 @@ const EMPTY_RESOLUTION: ResolutionDraft = {
   dateFrom: '',
   dateTo: '',
   typeDocumentId: null,
-}
-
-function isJarvisTaxRegime(value: string | null | undefined): value is JarvisTaxRegime {
-  return Object.values(JARVIS_TAX_REGIME).includes(value as JarvisTaxRegime)
 }
 
 function isJarvisVatRegime(value: string | null | undefined): value is JarvisVatRegime {
@@ -210,13 +211,17 @@ export function useJarvisIntegrationSettings() {
   const [economicActivity, setEconomicActivity] = useState('')
   const [icaRate, setIcaRate] = useState('0')
   const [taxRegime, setTaxRegime] = useState<JarvisTaxRegime>(
-    JARVIS_TAX_REGIME.COMMON,
+    JARVIS_TAX_REGIME.VAT_RESPONSIBLE,
   )
   const [vatRegime, setVatRegime] = useState<JarvisVatRegime>(
     JARVIS_VAT_REGIME.RESPONSIBLE,
   )
   const [taxResponsibility, setTaxResponsibility] =
-    useState<JarvisTaxResponsibility>(JARVIS_TAX_RESPONSIBILITY.NOT_APPLICABLE)
+    useState<string>(JARVIS_TAX_RESPONSIBILITY.NOT_APPLICABLE)
+  const [taxRegimeOptions, setTaxRegimeOptions] = useState<JarvisTypeRegime[]>([])
+  const [taxResponsibilityOptions, setTaxResponsibilityOptions] = useState<JarvisTypeLiability[]>([])
+  const [taxCatalogError, setTaxCatalogError] = useState('')
+  const [taxCatalogRevision, setTaxCatalogRevision] = useState(0)
   const [country, setCountry] = useState('Colombia')
   const [department, setDepartment] = useState('')
   const [municipality, setMunicipality] = useState('')
@@ -329,7 +334,7 @@ export function useJarvisIntegrationSettings() {
         if (status.trade_name) setTradeName(status.trade_name)
         if (status.economic_activity) setEconomicActivity(status.economic_activity)
         setIcaRate(String(status.ica_rate ?? 0))
-        if (status.tax_regime) setTaxRegime(status.tax_regime)
+        if (status.tax_regime || status.vat_regime) setTaxRegime(jarvisRegimeCode(status.tax_regime, status.vat_regime))
         if (status.vat_regime) setVatRegime(status.vat_regime)
         if (status.tax_responsibility) {
           setTaxResponsibility(status.tax_responsibility)
@@ -369,6 +374,24 @@ export function useJarvisIntegrationSettings() {
       }
     })()
   }, [markConfigured, user?.company?.id, billingRevision])
+
+  useEffect(() => {
+    if (!user?.company?.id) return
+    let active = true
+    void Promise.all([fetchJarvisTypeRegimes({ force: taxCatalogRevision > 0 }), fetchJarvisTypeLiabilities({ force: taxCatalogRevision > 0 })]).then(([regimes, liabilities]) => {
+      if (!active) return
+      const allowedRegimes = regimes.items.filter(item => item.code === '48' || item.code === '49')
+      if (new Set(allowedRegimes.map(item => item.code)).size !== 2 || !liabilities.items.length) throw new Error('No se pudieron consultar los tipos de régimen y responsabilidad. Reintenta la consulta.')
+      setTaxRegimeOptions(allowedRegimes)
+      setTaxResponsibilityOptions(liabilities.items)
+      setTaxCatalogError('')
+    }).catch(failure => { if (active) {
+      setTaxRegimeOptions([])
+      setTaxResponsibilityOptions([])
+      setTaxCatalogError(getApiErrorMessage(failure, 'No se pudieron consultar los tipos de régimen y responsabilidad. Reintenta la consulta.'))
+    } })
+    return () => { active = false }
+  }, [user?.company?.id, billingRevision, taxCatalogRevision])
 
   useEffect(() => {
     if (!statusLoaded || steps.length === 0) {
@@ -422,8 +445,8 @@ export function useJarvisIntegrationSettings() {
       if (credentials.economic_activity) {
         setEconomicActivity(credentials.economic_activity)
       }
-      if (isJarvisTaxRegime(credentials.tax_regime)) {
-        setTaxRegime(credentials.tax_regime)
+      if (credentials.tax_regime || credentials.vat_regime) {
+        setTaxRegime(jarvisRegimeCode(credentials.tax_regime, credentials.vat_regime))
       }
       if (isJarvisVatRegime(credentials.vat_regime)) {
         setVatRegime(credentials.vat_regime)
@@ -553,7 +576,7 @@ export function useJarvisIntegrationSettings() {
           ...(isNaturalPerson ? { given_names: givenNames.trim(), surnames: surnames.trim() } : {}),
           ...(tradeName.trim() ? { trade_name: tradeName.trim() } : {}),
           tax_regime: taxRegime,
-          vat_regime: vatRegime,
+          vat_regime: taxRegime === '49' ? JARVIS_VAT_REGIME.NON_RESPONSIBLE : JARVIS_VAT_REGIME.RESPONSIBLE,
           tax_responsibility: taxResponsibility,
           economic_activity: economicActivity.trim(),
           ica_rate: Number(icaRate.trim() || 0),
@@ -608,7 +631,6 @@ export function useJarvisIntegrationSettings() {
       taxResponsibility,
       tradeName,
       user?.company,
-      vatRegime,
     ],
   )
 
@@ -934,6 +956,10 @@ export function useJarvisIntegrationSettings() {
     icaRate,
     setIcaRate,
     taxRegime,
+    taxRegimeOptions,
+    taxResponsibilityOptions,
+    taxCatalogError,
+    reloadTaxCatalogs: () => setTaxCatalogRevision(value => value + 1),
     vatRegime,
     taxResponsibility,
     country,

@@ -10,7 +10,8 @@ vi.mock('./apiClient', async () => {
 let stop: (() => void) | undefined
 beforeEach(() => {
   vi.useFakeTimers()
-  vi.stubGlobal('window', new EventTarget())
+  vi.stubGlobal('window', Object.assign(new EventTarget(), { setInterval, clearInterval }))
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }))
   apiClient.defaults.adapter = async config => ({ config, data: {}, status: 200, statusText: 'OK', headers: {} })
 })
 afterEach(() => { stop?.(); stop = undefined; vi.useRealTimers(); vi.unstubAllGlobals() })
@@ -30,12 +31,14 @@ describe('actualizaciones de cupo', () => {
     expect(refresh).toHaveBeenCalledExactlyOnceWith(true)
     window.dispatchEvent(new Event('focus'))
     await vi.advanceTimersByTimeAsync(1000)
-    expect(refresh).toHaveBeenLastCalledWith(false)
+    expect(refresh).toHaveBeenLastCalledWith(true)
   })
 
   it('no actualiza cupo por guardar empleados, terceros, configuración, borradores o consultar documentos', async () => {
     const refresh = vi.fn().mockResolvedValue(undefined)
     stop = observeJarvisQuota(refresh)
+    await vi.advanceTimersByTimeAsync(1000)
+    refresh.mockClear()
     await Promise.all([
       apiClient.post('/integrations/jarvis/credentials'),
       apiClient.post('/integrations/jarvis/resolutions'),
@@ -69,8 +72,30 @@ describe('actualizaciones de cupo', () => {
     stop(); stop = undefined
     window.dispatchEvent(new Event('focus'))
     await apiClient.post('/integrations/jarvis/invoices')
-    await vi.advanceTimersByTimeAsync(2000)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(120_000)
     expect(refresh).not.toHaveBeenCalled()
+  })
+
+  it('consulta al abrir, al volver a la pestaña y cada minuto visible para detectar recargas externas', async () => {
+    const refresh = vi.fn().mockResolvedValue(undefined)
+    stop = observeJarvisQuota(refresh)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(refresh).toHaveBeenCalledExactlyOnceWith(true)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(refresh).toHaveBeenLastCalledWith(false)
+    Object.assign(document, { visibilityState: 'hidden' })
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(refresh).toHaveBeenCalledTimes(2)
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(refresh).toHaveBeenCalledTimes(2)
+    Object.assign(document, { visibilityState: 'visible' })
+    document.dispatchEvent(new Event('visibilitychange'))
+    window.dispatchEvent(new Event('focus'))
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(refresh).toHaveBeenCalledTimes(3)
+    expect(refresh).toHaveBeenLastCalledWith(true)
   })
 
   it.each([

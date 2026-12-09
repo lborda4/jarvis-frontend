@@ -38,7 +38,6 @@ import '../pages/TercerosPage.css'
 import '../pages/InvoiceUpload.css'
 
 const DEFAULT_TAX_RESPONSIBILITY_CODE = JARVIS_TAX_RESPONSIBILITY.NOT_APPLICABLE
-const DEFAULT_TAX_RESPONSIBILITY_ID = 117
 const DEFAULT_TYPE_REGIME_ID = 2
 
 const EMPTY_FORM: CreateJarvisTerceroRequest = {
@@ -48,6 +47,7 @@ const EMPTY_FORM: CreateJarvisTerceroRequest = {
   check_digit: '',
   entity_type: JARVIS_ENTITY_TYPE.LEGAL_ENTITY,
   tax_responsibility: DEFAULT_TAX_RESPONSIBILITY_CODE,
+  tax_regime: '49',
   type_regime_id: DEFAULT_TYPE_REGIME_ID,
   email: '',
   phone: '',
@@ -57,11 +57,6 @@ const EMPTY_FORM: CreateJarvisTerceroRequest = {
 function resolveDefaultTaxResponsibilityCode(
   items: JarvisTypeLiability[],
 ): string {
-  const byId = items.find((item) => item.id === DEFAULT_TAX_RESPONSIBILITY_ID)
-  if (byId?.code) {
-    return byId.code
-  }
-
   const byCode = items.find(
     (item) =>
       item.code.trim().toUpperCase() === DEFAULT_TAX_RESPONSIBILITY_CODE,
@@ -94,6 +89,7 @@ function isVatResponsibleRegime(
   regime?: JarvisTypeRegime,
   typeRegimeId?: number,
 ): boolean {
+  if (regime?.code === '48' || regime?.code === '49') return regime.code === '48'
   const name = regime?.name?.trim() ?? ''
   if (name) {
     return !/no\s*responsable/i.test(name)
@@ -291,22 +287,23 @@ function CreateJarvisTerceroModal({
 
         const items = liabilitiesResponse.items ?? []
         const municipalityItems = municipalitiesResponse.items ?? []
-        const regimeItems = regimesResponse.items ?? []
+        const regimeItems = (regimesResponse.items ?? []).filter(item => item.code === '48' || item.code === '49')
         setTypeLiabilities(items)
         setMunicipalities(municipalityItems)
         setTypeRegimes(regimeItems)
         const defaultCode = resolveDefaultTaxResponsibilityCode(items)
-        setForm((current) => ({
-          ...current,
-          tax_responsibility: current.tax_responsibility || defaultCode,
-          type_regime_id: current.type_regime_id ?? DEFAULT_TYPE_REGIME_ID,
-          municipality_id:
-            matchMunicipalityId(
-              municipalityItems,
-              lookupCityRef.current.cityCode,
-              lookupCityRef.current.cityName,
-            ) ?? current.municipality_id,
-        }))
+        setForm((current) => {
+          const selected = regimeItems.find(item => item.code === current.tax_regime)
+            ?? regimeItems.find(item => item.id === current.type_regime_id)
+            ?? regimeItems.find(item => item.code === '49')
+          return {
+            ...current,
+            tax_responsibility: current.tax_responsibility || defaultCode,
+            type_regime_id: selected?.id,
+            tax_regime: selected?.code as CreateJarvisTerceroRequest['tax_regime'],
+            municipality_id: matchMunicipalityId(municipalityItems, lookupCityRef.current.cityCode, lookupCityRef.current.cityName) ?? current.municipality_id,
+          }
+        })
       } catch {
         if (!cancelled) {
           setTypeLiabilities([])
@@ -348,6 +345,10 @@ function CreateJarvisTerceroModal({
   const handleCreate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (isSaving || isLookingUpNit) return
+    if (!typeRegimes.some(item => item.id === form.type_regime_id) || !typeLiabilities.some(item => item.code === form.tax_responsibility)) {
+      setErrorMessage('Espera a que carguen las tablas maestras y selecciona un régimen y una responsabilidad válidos.')
+      return
+    }
     if (isMunicipalityRequired && !selectedMunicipality) {
       setErrorMessage('Selecciona una ciudad de la lista para crear el tercero.')
       return
@@ -685,13 +686,14 @@ function CreateJarvisTerceroModal({
                   setForm((current) => ({
                     ...current,
                     type_regime_id: Number(event.target.value),
+                    tax_regime: typeRegimes.find(item => item.id === Number(event.target.value))?.code as CreateJarvisTerceroRequest['tax_regime'],
                   }))
                 }
-                disabled={isSaving || isLookingUpNit}
+                disabled={isSaving || isLookingUpNit || !typeRegimes.length}
               >
                 {typeRegimes.length === 0 && (
-                  <option value={DEFAULT_TYPE_REGIME_ID}>
-                    No Responsable de IVA
+                  <option value="">
+                    Consultando regímenes…
                   </option>
                 )}
                 {typeRegimes.length > 0 &&
@@ -700,10 +702,8 @@ function CreateJarvisTerceroModal({
                       item.id ===
                       (form.type_regime_id ?? DEFAULT_TYPE_REGIME_ID),
                   ) && (
-                    <option
-                      value={form.type_regime_id ?? DEFAULT_TYPE_REGIME_ID}
-                    >
-                      {form.type_regime_id ?? DEFAULT_TYPE_REGIME_ID}
+                    <option value="">
+                      Selecciona un régimen
                     </option>
                   )}
                 {typeRegimes.map((item) => (

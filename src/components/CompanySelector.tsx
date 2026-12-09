@@ -19,7 +19,7 @@ export default function CompanySelector({ location, demoName }: {
   const options = available ?? companies
   const loadCompanies = () => {
     if (location !== 'panel') return
-    void fetchAvailableCompanies().then(setAvailable).catch(failure => setError(getApiErrorMessage(failure, 'No se pudieron cargar las empresas.')))
+    void fetchAvailableCompanies({ force: true }).then(next => { setAvailable(next); setError('') }).catch(failure => setError(getApiErrorMessage(failure, 'No se pudieron cargar las empresas.')))
   }
   const advisor = isAdvisorRole(user?.role)
   const demo = location === 'demo' || user?.company?.isDemo === true

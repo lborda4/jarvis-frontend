@@ -30,7 +30,8 @@ it('offers administrative payment verification in the editor without the removed
 it('keeps the commercial table free of administrative payment actions', () => {
   const html = renderToStaticMarkup(<MemoryRouter><AdminTracking advisor companies={[company('Pendiente', 'VERIFY_PAYMENT', '2030-01-01')]} loading={false} onUpdated={() => {}} onCreate={() => {}} /></MemoryRouter>)
   expect(html).not.toContain('Confirmar pago')
-  expect(html).toContain('>Editar</button>')
+  expect(html).toContain('href="/asesor/clientes/Pendiente?edit=credentials#editar-cliente"')
+  expect(html).toContain('>Editar</a>')
   expect(html).not.toContain('Siguiente')
 })
 

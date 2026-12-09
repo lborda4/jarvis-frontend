@@ -85,14 +85,14 @@ describe('plantilla e importación Excel de terceros Jarvis', () => {
   it('importa solo los obligatorios con los mismos valores por defecto que el formulario', () => {
     const rows = read([['NIT', '900123456', 'Empresa de prueba'], ['cc', '0012345', 'Persona de prueba']])
     expect(rows.map(row => row.status)).toEqual(['ready', 'ready'])
-    expect(rows[0].payload).toEqual({ document_type: 'NIT', document_number: '900123456', name: 'Empresa de prueba', entity_type: 'legal_entity', tax_responsibility: 'R-99-PN', type_regime_id: 2, copy_emails: [] })
+    expect(rows[0].payload).toEqual({ document_type: 'NIT', document_number: '900123456', name: 'Empresa de prueba', entity_type: 'legal_entity', tax_responsibility: 'R-99-PN', tax_regime: '49', type_regime_id: 2, copy_emails: [] })
     expect(rows[1].payload).toMatchObject({ document_type: 'CC', document_number: '0012345', entity_type: 'natural_person' })
   })
 
   it('conserva todos los datos opcionales y resuelve DANE y régimen a los identificadores de Jarvis', () => {
     const [row] = read([['NIT', '900123456', ' Empresa ', '7', 'Persona natural', 'O-13', 'Responsable de IVA', '05001', 'CLIENTE@example.com', '03123456', 'Calle 1 # 2-3', 'copia@example.com;CLIENTE@example.com;copia@example.com']])
     expect(row.errors).toEqual([])
-    expect(row.payload).toEqual({ document_type: 'NIT', document_number: '900123456', name: 'Empresa', check_digit: '7', entity_type: 'natural_person', tax_responsibility: 'O-13', type_regime_id: 1, municipality_id: 149, email: 'cliente@example.com', phone: '03123456', address: 'Calle 1 # 2-3', copy_emails: ['copia@example.com'] })
+    expect(row.payload).toEqual({ document_type: 'NIT', document_number: '900123456', name: 'Empresa', check_digit: '7', entity_type: 'natural_person', tax_responsibility: 'O-13', tax_regime: '48', type_regime_id: 1, municipality_id: 149, email: 'cliente@example.com', phone: '03123456', address: 'Calle 1 # 2-3', copy_emails: ['copia@example.com'] })
   })
 
   it('acepta el código DANE numérico de Excel sin confundirlo con el ID interno', () => {

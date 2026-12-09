@@ -2,8 +2,18 @@
 import { createAdvisorCompany, fetchAdvisorCatalog, fetchAdvisorDashboard, lookupAdvisorCompanyName, fetchCommissionReport, registerAdvisorSalePayment, reportAdvisorRenewal } from './advisorService'
 import { apiClient } from './apiClient'
 import { invalidateQueryCache, setCachedQuery } from './queryCache'
+import { fetchAdvisorClientCredentials, fetchAdvisorClientDetails, saveAdvisorClientCredentials } from './advisorService'
 vi.mock('./apiClient', () => ({ apiClient: { get: vi.fn(), post: vi.fn() } }))
 beforeEach(() => { invalidateQueryCache(); vi.clearAllMocks(); vi.mocked(apiClient.get).mockResolvedValue({ data: {} }); vi.mocked(apiClient.post).mockResolvedValue({ data: {} }) })
+it.each([undefined, 'advisor/1'])('consulta y guarda las credenciales de la ficha en el ámbito de %s', async advisorId => {
+  const base = advisorId ? '/admin/advisors/advisor%2F1' : '/advisor'
+  await fetchAdvisorClientDetails('client/1', advisorId)
+  expect(apiClient.get).toHaveBeenLastCalledWith(`${base}/companies/client%2F1`)
+  await fetchAdvisorClientCredentials('client/1', advisorId)
+  expect(apiClient.get).toHaveBeenLastCalledWith(`${base}/companies/client%2F1/credentials`)
+  await saveAdvisorClientCredentials('client/1', { idSoftware: 'software', nextPymeToken: 'new-token' }, advisorId)
+  expect(apiClient.post).toHaveBeenLastCalledWith(`${base}/companies/client%2F1/credentials`, { idSoftware: 'software', nextPymeToken: 'new-token' })
+})
 it('uses the advisor company endpoint and lets the server assign ownership', async () => {
   const input = { name: 'Cliente', nit: '900', personType: 'LEGAL_ENTITY' as const, integrations: ['SIIGO' as const], siigoPlanId: 'plan' }
   await createAdvisorCompany(input)

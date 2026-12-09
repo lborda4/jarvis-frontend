@@ -27,7 +27,7 @@ export async function createSupportImportSuppliers(selected: ImportSupplier[], c
     if (supplier.email?.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supplier.email.trim())) throw new Error('Revisa los correos de los terceros seleccionados.')
     return { document_type: documentType, document_number: supplier.document_number, name: supplier.name.trim(),
       ...(supplier.email?.trim() ? { email: supplier.email.trim() } : {}), municipality_id: supplier.municipality_id,
-      entity_type: entityTypeFromDocumentType(documentType), tax_responsibility: JARVIS_TAX_RESPONSIBILITY.NOT_APPLICABLE, type_regime_id: 2 }
+      entity_type: entityTypeFromDocumentType(documentType), tax_responsibility: JARVIS_TAX_RESPONSIBILITY.NOT_APPLICABLE, tax_regime: '49' as const }
   })
   const existing = await fetchJarvisTerceros(undefined, { force: true })
   checkCompany()

@@ -9,22 +9,20 @@ import Button from './Button'
 import Banner from './Banner'
 import ErrorMessage from './ErrorMessage'
 import LoadingIndicator from './LoadingIndicator'
-import AdvisorClientEditor from './AdvisorClientEditor'
 import { canRenewAdvisorClient } from '../utils/advisorClientRenewal'
 import './CreateCompanyForm.css'
 import './CommissionReport.css'
 
-export default function AdvisorClientActions({ company, advisorId, pending, onClose, onSaved, initialRenew = false }: {
-  company: AdminCompanyListItem; advisorId?: string; pending: boolean; initialRenew?: boolean;
+export default function AdvisorClientActions({ company, advisorId, pending, onClose, onSaved }: {
+  company: AdminCompanyListItem; advisorId?: string; pending: boolean;
   onClose: () => void; onSaved: (message: string) => void
 }) {
   const editing = company
-  const [renewing, setRenewing] = useState(initialRenew)
   const [reportedPaid, setReportedPaid] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [catalog, setCatalog] = useState<AdvisorCatalog | null>(null)
-  const [catalogLoading, setCatalogLoading] = useState(initialRenew)
+  const [catalogLoading, setCatalogLoading] = useState(true)
   const [catalogError, setCatalogError] = useState('')
   const [revision, setRevision] = useState(0)
   const [selection, setSelection] = useState<Record<string, string>>(() => Object.fromEntries(company.integrations.filter(item => item.active && item.plan).map(item => [item.provider, item.plan!.id])))
@@ -35,13 +33,13 @@ export default function AdvisorClientActions({ company, advisorId, pending, onCl
     return plan ? [plan] : []
   })
   useEffect(() => {
-    if (!editing || !renewing || pending) return
+    if (pending) return
     let active = true
     void fetchAdvisorCatalog(advisorId).then(value => { if (active) setCatalog(value) })
       .catch(failure => { if (active) setCatalogError(getApiErrorMessage(failure, 'No se pudieron cargar los planes.')) })
       .finally(() => { if (active) setCatalogLoading(false) })
     return () => { active = false }
-  }, [editing, renewing, pending, advisorId, revision])
+  }, [editing, pending, advisorId, revision])
   const submit = async () => {
     if (!editing || !canRenewAdvisorClient(editing) || !reportedPaid || busy || pending || !integrations.length || selectedPlans.length !== integrations.length) return
     setBusy(true); setError('')
@@ -51,11 +49,7 @@ export default function AdvisorClientActions({ company, advisorId, pending, onCl
     } catch (failure) { setError(getApiErrorMessage(failure, 'No se pudo reportar la renovación.')) }
     finally { setBusy(false) }
   }
-  return <>
-    {editing && <AdvisorClientEditor key={editing.id} company={editing} advisorId={advisorId} hidden={renewing} pending={pending}
-      onClose={onClose} onSaved={onSaved}
-      onRenew={() => { setRenewing(true); setCatalogLoading(true); setCatalogError(''); setCatalog(null) }} />}
-    {editing && <Modal isOpen={renewing} onClose={() => setRenewing(false)} busy={busy} labelledBy="advisor-renewal-title">
+  return <Modal isOpen onClose={onClose} busy={busy} labelledBy="advisor-renewal-title">
       <h2 id="advisor-renewal-title">Reportar renovación</h2><p>{editing.name}</p>
       {error && <ErrorMessage inline message={error} />}
       {pending ? <>
@@ -78,9 +72,8 @@ export default function AdvisorClientActions({ company, advisorId, pending, onCl
         </label>
         <p>El plan y la comisión de renovación se activan cuando administración confirma «Ya pagó».</p>
       </>}
-      <div className="modal-dialog__actions"><Button variant="outline" disabled={busy} onClick={() => setRenewing(false)}>Volver</Button>
+      <div className="modal-dialog__actions"><Button variant="outline" disabled={busy} onClick={onClose}>Volver</Button>
         {!pending && <Button disabled={busy || !reportedPaid || catalogLoading || !integrations.length || selectedPlans.length !== integrations.length} onClick={() => void submit()}>{busy ? 'Reportando…' : 'Reportar renovación'}</Button>}
       </div>
-    </Modal>}
-  </>
+    </Modal>
 }

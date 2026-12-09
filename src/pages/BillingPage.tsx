@@ -20,6 +20,7 @@ import CompanyPlanCards from '../components/CompanyPlanCards'
 import ConfigurationTabs from '../components/ConfigurationTabs'
 import BillingReceiptButton from '../components/BillingReceiptButton'
 import BillingSubscriptionCard from '../components/BillingSubscriptionCard'
+import BillingInitialPurchases from '../components/BillingInitialPurchases'
 import '../components/CreateCompanyForm.css'
 import './BillingPage.css'
 
@@ -121,7 +122,9 @@ function CompanyBilling() {
             onChange={plan => { requestId.current = null; setPlanIds(current => ({ ...current, [item.provider]: plan.id })) }} />)}</div>}
         {items.length > 0 && <div className="billing-purchase__footer"><p>Total de la compra <strong>{formatCop(total/100)}</strong></p><Button disabled={!canPrepare} onClick={() => { setError(''); setReviewing(true) }}>Revisar compra</Button></div>}
       </section>}
-      {tab === 'history' && <section className="integration-card billing-history"><h2>Compras en la plataforma</h2>
+      {tab === 'history' && <section className="integration-card billing-history">
+        <BillingInitialPurchases purchases={overview.initialPurchases ?? []} />
+        <h2>Compras desde el portal</h2>
         <div className="billing-table-wrap"><table className="integration-table"><thead><tr><th>Fecha</th><th>Compra</th><th>Valor</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
           {orders?.items.map(order => <tr key={order.id}><td>{dateLabel(order.createdAt)}<small>Ref. {order.id.slice(0,8)}</small></td><td>{order.items.map((item: BillingItem) => <span className="billing-history__item" key={item.provider+item.code}>{item.name}</span>)}</td><td className="billing-amount">{formatCop(order.amountCents/100)}</td><td><span className={'billing-status billing-status--' + (order.status === 'COMPLETED' ? 'success' : order.status === 'CANCELLED' ? 'muted' : 'warning')}>{billingOrderLabel(order, now)}</span>{order.reviewMessage && <small>{order.reviewMessage}</small>}{order.paymentReport?.reference && <small>Movimiento reportado: {order.paymentReport.reference}</small>}<BillingReceiptButton orderId={order.id} receipt={order.paymentReport?.receipt} /></td>
             <td>{order.status === 'AWAITING_PAYMENT' && <div className="billing-history__actions"><Button size="sm" disabled={busy || overview.company.isDemo} onClick={() => void orderAction(order,true)}>{Date.parse(order.expiresAt) <= now ? 'Reportar pago realizado' : 'Ver QR y reportar pago'}</Button><Button size="sm" variant="ghost" disabled={busy} onClick={() => void orderAction(order,false)}>Cancelar</Button></div>}</td></tr>)}

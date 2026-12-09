@@ -20,13 +20,15 @@ it('consulta solo el cupo y comparte solicitudes concurrentes incluso después d
   expect(apiClient.get).toHaveBeenCalledTimes(2)
 })
 
-it('reutiliza el cupo por 24 horas al volver a la pestaña y lo refresca al vencer', async () => {
+it('actualiza el cupo con las recargas de administración después de un minuto', async () => {
+  vi.mocked(apiClient.get).mockResolvedValueOnce({ data: { ...subscription, documentLimit: 50, remaining: 45 } })
   await fetchJarvisSubscriptionStatus()
-  await vi.advanceTimersByTimeAsync(24 * 60 * 60_000 - 1000)
+  await vi.advanceTimersByTimeAsync(59_000)
   await fetchJarvisSubscriptionStatus()
   expect(apiClient.get).toHaveBeenCalledTimes(1)
+  vi.mocked(apiClient.get).mockResolvedValueOnce({ data: { ...subscription, documentLimit: 300, remaining: 295 } })
   await vi.advanceTimersByTimeAsync(1000)
-  await fetchJarvisSubscriptionStatus()
+  expect(await fetchJarvisSubscriptionStatus()).toMatchObject({ documentLimit: 300, remaining: 295 })
   expect(apiClient.get).toHaveBeenCalledTimes(2)
 })
 

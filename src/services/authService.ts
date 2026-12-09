@@ -153,7 +153,7 @@ export function logout(): void {
 }
 
 /** Se consulta al abrir el selector, nunca al iniciar la sesión del panel. */
-export function fetchAvailableCompanies(): Promise<AuthSession['companies']> {
-  return cachedQuery('auth:companies', 60_000, async () =>
+export function fetchAvailableCompanies(options?: { force?: boolean }): Promise<AuthSession['companies']> {
+  return cachedQuery('auth:companies', options?.force ? 0 : 60_000, async () =>
     (await apiClient.get<{ companies: AuthSession['companies'] }>('/auth/companies')).data.companies)
 }

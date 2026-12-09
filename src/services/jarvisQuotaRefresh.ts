@@ -7,7 +7,7 @@ export function affectsJarvisQuota(config?: { method?: string; url?: string }): 
   return /^\/integrations\/jarvis\/(?:invoices|support-documents(?:\/(?:manual|issue))?|radian\/events|documents\/(?:prepare|resume)|payroll\/(?:documents\/[^/]+|months\/[^/]+\/employees\/[^/]+)\/send)$/.test(path)
 }
 
-/** Coalesce close completions; focus refreshes reuse fresh quota data. */
+/** Also pick up purchases applied by administration in another session. */
 export function observeJarvisQuota(refresh: (force: boolean) => Promise<void>): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined
   let forceRefresh = false
@@ -21,7 +21,8 @@ export function observeJarvisQuota(refresh: (force: boolean) => Promise<void>): 
       void refresh(force).catch(() => { /* Retain the last confirmed quota. */ })
     }, 1000)
   }
-  const focus = () => schedule(false)
+  const focus = () => schedule(true)
+  const visible = () => { if (document.visibilityState === 'visible') focus() }
   const interceptor = apiClient.interceptors.response.use(
     response => {
       if (affectsJarvisQuota(response.config)) schedule(true)
@@ -34,9 +35,16 @@ export function observeJarvisQuota(refresh: (force: boolean) => Promise<void>): 
     },
   )
   window.addEventListener('focus', focus)
+  document.addEventListener('visibilitychange', visible)
+  const polling = window.setInterval(() => {
+    if (document.visibilityState === 'visible') schedule(false)
+  }, 60_000)
+  schedule(true)
   return () => {
     clearTimeout(timer)
+    window.clearInterval(polling)
     apiClient.interceptors.response.eject(interceptor)
     window.removeEventListener('focus', focus)
+    document.removeEventListener('visibilitychange', visible)
   }
 }

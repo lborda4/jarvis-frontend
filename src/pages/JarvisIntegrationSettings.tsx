@@ -19,9 +19,6 @@ import {
   type JarvisSetupStepId,
 } from '../hooks/useJarvisIntegrationSettings'
 import {
-  JARVIS_TAX_REGIME_OPTIONS,
-  JARVIS_TAX_RESPONSIBILITY_OPTIONS,
-  JARVIS_VAT_REGIME_OPTIONS,
   type JarvisAvailableResolution,
 } from '../types/jarvis'
 import '../pages/InvoiceUpload.css'
@@ -56,7 +53,10 @@ function JarvisIntegrationSettings() {
     icaRate,
     setIcaRate,
     taxRegime,
-    vatRegime,
+    taxRegimeOptions,
+    taxResponsibilityOptions,
+    taxCatalogError,
+    reloadTaxCatalogs,
     taxResponsibility,
     country,
     department,
@@ -99,7 +99,6 @@ function JarvisIntegrationSettings() {
     setTradeName,
     setEconomicActivity,
     setTaxRegime,
-    setVatRegime,
     setTaxResponsibility,
     setCountry,
     setDepartment,
@@ -126,7 +125,8 @@ function JarvisIntegrationSettings() {
     address.trim().length > 0 &&
     phone.trim().length > 0 &&
     Boolean(taxRegime) &&
-    Boolean(vatRegime) &&
+    taxRegimeOptions.some(item => item.code === taxRegime) &&
+    taxResponsibilityOptions.some(item => item.code === taxResponsibility) &&
     Boolean(taxResponsibility) &&
     !isBusy
 
@@ -487,28 +487,10 @@ function JarvisIntegrationSettings() {
                       disabled={isBusy}
                       required
                     >
-                      {JARVIS_TAX_REGIME_OPTIONS.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="settings-form__field">
-                    <label htmlFor="jarvis-vat-regime">Régimen IVA *</label>
-                    <select
-                      id="jarvis-vat-regime"
-                      value={vatRegime}
-                      onChange={(event) =>
-                        setVatRegime(event.target.value as typeof vatRegime)
-                      }
-                      disabled={isBusy}
-                      required
-                    >
-                      {JARVIS_VAT_REGIME_OPTIONS.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
+                      {!taxRegimeOptions.length && <option value="">Consultando regímenes…</option>}
+                      {taxRegimeOptions.map((option) => (
+                        <option key={option.code} value={option.code!}>
+                          {option.name}
                         </option>
                       ))}
                     </select>
@@ -529,14 +511,16 @@ function JarvisIntegrationSettings() {
                       disabled={isBusy}
                       required
                     >
-                      {JARVIS_TAX_RESPONSIBILITY_OPTIONS.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
+                      {!taxResponsibilityOptions.length && <option value="">Consultando responsabilidades…</option>}
+                      {taxResponsibilityOptions.map((option) => (
+                        <option key={option.code} value={option.code}>
+                          {option.code} — {option.name}
                         </option>
                       ))}
                     </select>
                   </div>
 
+                  {taxCatalogError && <div className="settings-form__field"><ErrorMessage inline message={taxCatalogError} /><Button variant="outline" disabled={isBusy} onClick={reloadTaxCatalogs}>Reintentar consulta</Button></div>}
                   <div className="settings-form__field">
                     <label htmlFor="jarvis-economic-activity">
                       Actividad económica *
