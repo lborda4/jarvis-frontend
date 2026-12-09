@@ -29,7 +29,6 @@ import LoadingIndicator from '../components/LoadingIndicator'
 import PageHeader from '../components/PageHeader'
 import SuccessMessage from '../components/SuccessMessage'
 import { useAuth } from '../context/AuthContext'
-import { useIntegrationSetup } from '../context/IntegrationSetupContext'
 import {
   createAdminCompany,
   addAdminCompanyIntegration,
@@ -116,8 +115,7 @@ function AdminPage() {
   const [companySearch, setCompanySearch] = useState('')
   const [companyPages, setCompanyPages] = useState<Record<string, number>>({})
   const [expandedCompany, setExpandedCompany] = useState<string | null>(null)
-  const { user, logout, refreshUser } = useAuth()
-  const { refreshSetupStatus } = useIntegrationSetup()
+  const { logout, refreshUser } = useAuth()
   const [editingModules, setEditingModules] = useState<{ companyId: string; modules: JarvisModule[] } | null>(null)
   const [savingModules, setSavingModules] = useState(false)
   const navigate = useNavigate()
@@ -231,7 +229,6 @@ function AdminPage() {
       )
 
       applyIntegrationUpdate(company.id, integration.id, response.integration)
-      if (user?.company?.id === company.id) await refreshSetupStatus({ force: true })
       setSuccessMessage(
         `Suscripción ${formatProviderLabel(integration.provider)} actualizada a ${subscriptionStatus}.`,
       )

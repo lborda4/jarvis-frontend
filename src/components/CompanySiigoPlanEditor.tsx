@@ -6,12 +6,8 @@ import { formatAdminPlanOption, isSiigoTokenPlan } from '../utils/adminPlan'
 import Button from './Button'
 import ErrorMessage from './ErrorMessage'
 import SuccessMessage from './SuccessMessage'
-import { useAuth } from '../context/AuthContext'
-import { useIntegrationSetup } from '../context/IntegrationSetupContext'
 
 export default function CompanySiigoPlanEditor({ company, onSaved }: { company: AdminCompanyListItem; onSaved: () => void }) {
-  const { user } = useAuth()
-  const { refreshSetupStatus } = useIntegrationSetup()
   const integration = company.integrations.find(item => item.provider === 'SIIGO')
   const integrationId = integration?.id
   const [plans, setPlans] = useState<AdminPlan[]>([])
@@ -39,9 +35,8 @@ export default function CompanySiigoPlanEditor({ company, onSaved }: { company: 
       if (busy || loading || !planId) return
       setBusy(true); setError(''); setSaved(false)
       void updateIntegrationSubscription(company.id, 'SIIGO', { planId })
-        .then(async () => {
+        .then(() => {
           setSaved(true); setDraftPlanId(null); onSaved()
-          if (user?.company?.id === company.id) await refreshSetupStatus({ force: true })
         })
         .catch(failure => setError(getApiErrorMessage(failure, 'No se pudo guardar el plan Siigo.')))
         .finally(() => setBusy(false))
