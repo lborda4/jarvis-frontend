@@ -6,11 +6,8 @@ import CompanySelector from './CompanySelector'
 import './AdminSidebar.css'
 
 const sections = [
-  { id: 'overview', label: 'Resumen', Icon: HomeIcon },
   { id: 'tracking', label: 'Clientes', Icon: AdminIcon },
-  { id: 'jarvis', label: 'Empresas e integraciones', Icon: PackageIcon },
   { id: 'advisors', label: 'Asesores', Icon: AdminIcon },
-  { id: 'bank-payments', label: 'Transferencias', Icon: AdminIcon },
   { id: 'dian-notices', label: 'Avisos DIAN', Icon: AdminIcon },
   { id: 'invoice-assistant', label: 'Asistente WhatsApp', Icon: AdminIcon },
   { id: 'commissions', label: 'Pagos y comisiones', Icon: AdminIcon },
@@ -20,9 +17,10 @@ const sections = [
 type Section = typeof sections[number]['id']
 
 export default function AdminSidebar({ active, onChange, onLogout }: {
-  active: Section; onChange: (section: Section) => void; onLogout: () => void
+  active: Section | 'jarvis' | 'bank-payments'; onChange: (section: Section) => void; onLogout: () => void
 }) {
   const [open, setOpen] = useState(false)
+  const selectedSection = sections.some(section => section.id === active) ? active : 'tracking'
   return <aside className="admin-sidebar" aria-label="Panel de administración">
     <SidebarBrand>
       <span className="app-sidebar__brand-title">Panel de administración</span>
@@ -32,7 +30,7 @@ export default function AdminSidebar({ active, onChange, onLogout }: {
     <div id="admin-sidebar-menu" className={`admin-sidebar__menu${open ? ' admin-sidebar__menu--open' : ''}`}>
       <span className="admin-sidebar__caption">ADMINISTRACIÓN</span>
       <div className="admin-sidebar__sections" role="tablist" aria-label="Secciones de administración" aria-orientation="vertical">
-        {sections.map(({ id, label, Icon }, index) => <button key={id} id={`admin-tab-${id}`} type="button" role="tab" aria-selected={active === id} aria-controls={`admin-panel-${id}`} tabIndex={active === id ? 0 : -1}
+        {sections.map(({ id, label, Icon }, index) => <button key={id} id={`admin-tab-${id}`} type="button" role="tab" aria-selected={selectedSection === id} aria-controls={`admin-panel-${id}`} tabIndex={selectedSection === id ? 0 : -1}
           onClick={() => { onChange(id); setOpen(false) }} onKeyDown={event => {
             if (!['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return
             event.preventDefault()

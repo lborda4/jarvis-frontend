@@ -1,5 +1,4 @@
 import AdminInvoiceAssistant from '../components/AdminInvoiceAssistant'
-import PanelWelcome from '../components/PanelWelcome'
 import { adminNeedsCompanies } from '../utils/panelDataNeeds'
 import { cachedQuery, invalidateQueryCache } from '../services/queryCache'
 import AdminSidebar from '../components/AdminSidebar'
@@ -7,7 +6,6 @@ import AdminPlans from '../components/AdminPlans'
 import AdminBoldSettings from '../components/AdminBoldSettings'
 import AdminTracking from '../components/AdminTracking'
 import AdminAdvisors from '../components/AdminAdvisors'
-import { AdminBusinessOverview } from '../components/BusinessDashboard'
 import CommissionReport from '../components/CommissionReport'
 import AdminBankPayments from '../components/AdminBankPayments'
 import AdminDianAnnouncements from '../components/AdminDianAnnouncements'
@@ -108,10 +106,9 @@ function AdminPage() {
   const [params, setParams] = useSearchParams()
   const [switchingIntegrationCompanyId, setSwitchingIntegrationCompanyId] = useState<string | null>(null)
   const requestedTab = params.get('tab')
-  const activeAdminTab = requestedTab === 'tracking' || requestedTab === 'plans' || requestedTab === 'bold' || requestedTab === 'advisors' || requestedTab === 'jarvis' || requestedTab === 'commissions' || requestedTab === 'bank-payments' || requestedTab === 'dian-notices' || requestedTab === 'invoice-assistant' ? requestedTab : 'overview'
+  const activeAdminTab = requestedTab === 'tracking' || requestedTab === 'plans' || requestedTab === 'bold' || requestedTab === 'advisors' || requestedTab === 'jarvis' || requestedTab === 'commissions' || requestedTab === 'bank-payments' || requestedTab === 'dian-notices' || requestedTab === 'invoice-assistant' ? requestedTab : 'tracking'
   const setActiveAdminTab = (tab: string) => setParams({ tab })
   const [creating, setCreating] = useState(false)
-  const [overviewRequested, setOverviewRequested] = useState(false)
   const [companySearch, setCompanySearch] = useState('')
   const [companyPages, setCompanyPages] = useState<Record<string, number>>({})
   const [expandedCompany, setExpandedCompany] = useState<string | null>(null)
@@ -178,7 +175,7 @@ function AdminPage() {
     const load = <T,>(key: string, fetcher: () => Promise<T>, apply: (value: T) => void) => {
       tasks.push(cachedQuery('admin:' + key, key === 'cities' ? 24 * 60 * 60_000 : key === 'companies' ? 60_000 : 5 * 60_000, fetcher).then(value => { if (!cancelled) apply(value) }))
     }
-    if (adminNeedsCompanies(activeAdminTab, overviewRequested, creating)) load('companies', fetchAdminCompanies, value => setCompanies(value.items))
+    if (adminNeedsCompanies(activeAdminTab, false, creating)) load('companies', fetchAdminCompanies, value => setCompanies(value.items))
     if (activeAdminTab === 'plans' || (activeAdminTab === 'jarvis' && (creating || expandedCompany))) {
       load('plans', fetchAdminPlans, value => setPlans(value.items))
       load('top-ups', fetchAdminJarvisTopUps, value => setTopUpCatalog(value.items))
@@ -187,7 +184,7 @@ function AdminPage() {
     void Promise.all(tasks).catch(error => { if (!cancelled) setErrorMessage(getApiErrorMessage(error, 'No se pudieron cargar los datos de esta sección.')) })
       .finally(() => { if (!cancelled) setIsLoading(false) })
     return () => { cancelled = true }
-  }, [activeAdminTab, creating, expandedCompany, editingCityCompanyId, dataRevision, overviewRequested])
+  }, [activeAdminTab, creating, expandedCompany, editingCityCompanyId, dataRevision])
 
   const applyIntegrationUpdate = (
     companyId: string,
@@ -507,7 +504,7 @@ function AdminPage() {
   }
 
   const openCreate = () => { setCreating(true); setActiveAdminTab('jarvis') }
-  const titles: Record<string, string> = { 'invoice-assistant': 'Asistente WhatsApp', 'dian-notices': 'Avisos DIAN', 'bank-payments': 'Transferencias de clientes', overview: 'Resumen del negocio', tracking: 'Clientes', jarvis: creating ? 'Crear empresa' : 'Empresas e integraciones', advisors: 'Asesores', commissions: 'Pagos y comisiones', plans: 'Planes y recargas', bold: 'Integración Bold' }
+  const titles: Record<string, string> = { 'invoice-assistant': 'Asistente WhatsApp', 'dian-notices': 'Avisos DIAN', 'bank-payments': 'Transferencias de clientes', tracking: 'Clientes', jarvis: creating ? 'Crear empresa' : 'Empresas e integraciones', advisors: 'Asesores', commissions: 'Pagos y comisiones', plans: 'Planes y recargas', bold: 'Integración Bold' }
 
   return (
     <div className="admin-shell">
@@ -516,15 +513,12 @@ function AdminPage() {
       <PageHeader
         eyebrow="Panel interno"
         title={titles[activeAdminTab]}
-        actions={<Button variant="outline" disabled={isLoading} onClick={() => { if (activeAdminTab === 'overview') setOverviewRequested(true); invalidateQueryCache('admin'); invalidateQueryCache('advisor:commissions'); setIsLoading(true); setErrorMessage(null); setDataRevision(value => value + 1) }}>Actualizar</Button>}
+        actions={<Button variant="outline" disabled={isLoading} onClick={() => { invalidateQueryCache('admin'); invalidateQueryCache('advisor:commissions'); setIsLoading(true); setErrorMessage(null); setDataRevision(value => value + 1) }}>Actualizar</Button>}
       />
       {successMessage && <SuccessMessage message={successMessage} />}
       {errorMessage && <ErrorMessage message={errorMessage} />}
       <div id="admin-panel-invoice-assistant" role="tabpanel" aria-labelledby="admin-tab-invoice-assistant" hidden={activeAdminTab !== 'invoice-assistant'}>{activeAdminTab === 'invoice-assistant' && <AdminInvoiceAssistant />}</div>
       <div id="admin-panel-dian-notices" role="tabpanel" aria-labelledby="admin-tab-dian-notices" hidden={activeAdminTab !== 'dian-notices'}>{activeAdminTab === 'dian-notices' && <AdminDianAnnouncements key={dataRevision} />}</div>
-      <div id="admin-panel-overview" role="tabpanel" aria-labelledby="admin-tab-overview" hidden={activeAdminTab !== 'overview'}>
-        {activeAdminTab === 'overview' && !overviewRequested && !companies.length ? <PanelWelcome onSummary={() => setOverviewRequested(true)} onClients={() => setActiveAdminTab('tracking')} onCreate={openCreate} /> : activeAdminTab === 'overview' && (isLoading ? <LoadingIndicator message="Cargando resumen…" /> : <AdminBusinessOverview companies={companies} onClients={status => setParams(status ? { tab: 'tracking', status } : { tab: 'tracking' })} onCreate={openCreate} onAdvisors={() => setActiveAdminTab('advisors')} onCommissions={() => setActiveAdminTab('commissions')} />)}
-      </div>
       <div id="admin-panel-bank-payments" role="tabpanel" aria-labelledby="admin-tab-bank-payments" hidden={activeAdminTab !== 'bank-payments'}>{activeAdminTab === 'bank-payments' && <AdminBankPayments key={params.get('companyId') ?? 'all'} />}</div>
       <div id="admin-panel-commissions" role="tabpanel" aria-labelledby="admin-tab-commissions" hidden={activeAdminTab !== 'commissions'}>
         {activeAdminTab === 'commissions' && <CommissionReport admin />}

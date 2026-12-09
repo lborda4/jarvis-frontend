@@ -8,6 +8,7 @@ import { shouldShowTablePagination } from '../utils/tablePagination'
 import { buildDetailedPurchasesWorkbook, buildPurchasesZip, purchaseArchiveName } from '../utils/purchaseDownloads'
 import { triggerBrowserDownload } from '../utils/downloadFile'
 import { purchaseJobProgress } from '../utils/purchaseJobProgress'
+import { fetchUnitMeasures } from '../services/productService'
 import Button from '../components/Button'
 import Modal from '../components/Modal'
 import PageHeader from '../components/PageHeader'
@@ -39,9 +40,9 @@ const downloadLabels = {
 
 export default function MyPurchasesPage() {
   const { user } = useAuth()
-  return <PurchasesContent key={user?.company?.id} />
+  return <PurchasesContent key={user?.company?.id} companyNit={user?.company?.nit ?? ''} />
 }
-function PurchasesContent() {
+function PurchasesContent({ companyNit }: { companyNit: string }) {
   const { integrationMode } = useIntegrationSetup()
   const enabled = integrationMode === 'purchases'
   const [account, setAccount] = useState<PurchaseAccount | null>(null)
@@ -50,6 +51,7 @@ function PurchasesContent() {
   const [search, setSearch] = useState(''), [revision, refresh] = useState(0)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [jobs, setJobs] = useState<PurchaseJob[]>([])
+  const [dismissedCompletionId, setDismissedCompletionId] = useState<string | null>(null)
   const [error, setError] = useState(''), [loading, setLoading] = useState(true), [busy, setBusy] = useState('')
   const [operationProgress, setOperationProgress] = useState<{ processed: number; total: number; label: string } | null>(null)
   const [progressUnavailable, setProgressUnavailable] = useState(false)
@@ -61,7 +63,13 @@ function PurchasesContent() {
   const activeJobId = activeJob?.id
   const importProgress = activeJob ? purchaseJobProgress(activeJob) : null
   const completedJob = !activeJob && jobs[0]?.status === 'DONE' ? jobs[0] : null
+  const completedJobId = completedJob?.id
   const completedProgress = completedJob ? purchaseJobProgress(completedJob) : null
+  useEffect(() => {
+    if (!completedJobId) return
+    const timer = window.setTimeout(() => setDismissedCompletionId(completedJobId), 10_000)
+    return () => window.clearTimeout(timer)
+  }, [completedJobId])
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   useEffect(() => { const timer = setTimeout(() => setFilters(value => ({ ...value, search })), 300); return () => clearTimeout(timer) }, [search])
   useEffect(() => {
@@ -115,6 +123,7 @@ function PurchasesContent() {
     if (!selected.size) throw new Error('Selecciona al menos una compra.')
     if (selected.size > 200) throw new Error('Puedes descargar hasta 200 compras por lote. Ajusta los filtros o la selección.')
     if (format === 'excel') {
+      const units = await fetchUnitMeasures()
       const documents = []
       for (const id of selected) {
         if (!mounted.current) return
@@ -129,11 +138,12 @@ function PurchasesContent() {
       setBusy('Generando tu archivo Excel…')
       await allowLoadingPaint()
       if (!mounted.current) return
-      const data = XLSX.write(buildDetailedPurchasesWorkbook(documents), { type: 'array', bookType: 'xlsx' })
+      const data = XLSX.write(buildDetailedPurchasesWorkbook(documents, units), { type: 'array', bookType: 'xlsx' })
       triggerBrowserDownload(new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'detalle-compras.xlsx')
       return
     }
     const files: { name: string; data: Uint8Array }[] = []
+    const archiveNames = new Set<string>()
     let byteSize = 0
     const addFile = (name: string, data: Uint8Array) => {
       byteSize += data.byteLength
@@ -146,7 +156,7 @@ function PurchasesContent() {
       if (!mounted.current) return
       const document = await purchaseDocument(id, format !== 'pdf')
       if (!mounted.current) return
-      const name = purchaseArchiveName(document.detail.invoiceNumber, document.detail.cufe)
+      const name = purchaseArchiveName(document.detail, companyNit, archiveNames)
       if (format !== 'pdf') {
         if (!document.xml) throw new Error('No se encontró el XML original de una compra seleccionada.')
         addFile(`${name}.xml`, new TextEncoder().encode(document.xml))
@@ -165,7 +175,7 @@ function PurchasesContent() {
     <PageHeader title="Tu token" description="Consulta tus facturas y descarga su detalle en Excel o sus archivos en un ZIP." actions={<Button disabled={Boolean(busy) || loading || !account?.configured || account.expired || jobs.some(job => job.status !== 'DONE')} onClick={() => fileInput.current?.click()}>Cargar Excel DIAN</Button>} />
     <input ref={fileInput} type="file" accept=".xls,.xlsx" hidden onChange={event => { chooseFile(event.target.files?.[0]); event.target.value = '' }} />
     {error && <ErrorMessage message={error} />}
-    {completedProgress && <Banner variant={completedProgress.errors ? 'warning' : 'success'} message={`Carga finalizada: ${completedProgress.processed} de ${completedProgress.total} facturas procesadas · ${completedProgress.imported} nuevas · ${completedProgress.reused} ya guardadas${completedProgress.errors ? ` · ${completedProgress.errors} por revisar` : ''}`} />}
+    {completedProgress && completedJobId !== dismissedCompletionId && <Banner variant={completedProgress.errors ? 'warning' : 'success'} message={`Carga finalizada: ${completedProgress.processed} de ${completedProgress.total} facturas procesadas · ${completedProgress.imported} nuevas · ${completedProgress.reused} ya guardadas${completedProgress.errors ? ` · ${completedProgress.errors} por revisar` : ''}`} />}
     {completedJob && completedProgress && completedProgress.errors > 0 && <details className="my-purchases__notice"><summary>Ver facturas por revisar ({completedProgress.errors})</summary>{completedJob.rows.filter(row => row.status === 'ERROR').map(row => <p key={row.rowIndex}>Registro {row.rowIndex}: {row.issuerName} — {getApiErrorMessage(new Error(row.error ?? ''), 'No se pudo consultar esta factura. Inténtalo de nuevo.')}</p>)}</details>}
     {account?.expired && <p className="my-purchases__notice" role="status">Tu plan está vencido. Puedes consultar y descargar tus compras; renueva para cargar nuevas facturas.</p>}
     {account && !account.configured && <p className="my-purchases__notice">Administración debe configurar el token de NextPyme de la empresa para consultar las facturas.</p>}

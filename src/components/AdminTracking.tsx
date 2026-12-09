@@ -75,6 +75,15 @@ export default function AdminTracking({ companies, loading, onUpdated, onCreate,
   const [cycle, setCycle] = useState('')
   const [page, setPage] = useState(1)
   const [editing, setEditing] = useState<AdminCompanyListItem | null>(null)
+  const [paymentCompany, setPaymentCompany] = useState<AdminCompanyListItem | null>(null)
+  const [paymentBusy, setPaymentBusy] = useState(false)
+  const [paymentMessage, setPaymentMessage] = useState('')
+  const [paymentError, setPaymentError] = useState('')
+  const refreshPaidCompany = async (company: AdminCompanyListItem, message: string) => {
+    setPaymentMessage(message); setPaymentError('')
+    try { onUpdated((await fetchAdminCompanyDetails(company.id)).company) }
+    catch (failure) { setPaymentError(getApiErrorMessage(failure, 'El pago quedó confirmado, pero no se pudo actualizar el cliente. Actualiza la lista.')) }
+  }
   const [today, setToday] = useState(colombiaToday)
   useEffect(() => { const timer = window.setInterval(() => setToday(colombiaToday()), 60000); return () => window.clearInterval(timer) }, [])
   const plans = [...new Map(companies.flatMap(company => company.integrations.flatMap(item => item.plan ? [[item.plan.id, item.plan] as const] : []))).values()]
@@ -115,7 +124,10 @@ export default function AdminTracking({ companies, loading, onUpdated, onCreate,
             <td data-label="Documentos disponibles" className="tracking__documents"><div className="tracking__balances">{company.integrations.length ? company.integrations.map(item => <span className="tracking__balance-row" key={item.id}>{company.integrations.length > 1 && <small className="tracking__balance-provider">{item.provider}</small>}<strong aria-label={item.provider + ': ' + (item.provider === 'BOLD' ? 'No aplica' : trackingDocumentBalance(item))}>{item.provider === 'BOLD' ? '—' : trackingDocumentBalance(item)}</strong></span>) : <span className="tracking__muted">—</span>}</div></td>
             <td data-label="Periodicidad">{trackingPeriodLabel(company)}</td><td data-label="Creación" className="tracking__date">{dateLabel(colombiaToday(new Date(company.createdAt)))}</td><td data-label="Vencimiento" className="tracking__date">{dateLabel(trackingDueDate(company))}</td>
             <td data-label="Estado"><span className={`tracking__badge tracking__badge--${company.clientStatus && company.clientStatus !== 'ACTIVE' ? 'due_soon' : state.toLowerCase()}`}>{company.clientStatus ? CLIENT_STATUS_LABELS[company.clientStatus] : TRACKING_STATUS_LABELS[state]}</span></td>
-            <td data-label="Acciones"><button type="button" className="tracking__edit" aria-label={!advisor && company.clientStatus === 'VERIFY_PAYMENT' ? `Verificar pago de ${company.name}` : `Configurar seguimiento de ${company.name}`} onClick={() => onEdit ? onEdit(company) : setEditing(company)}>{!advisor && company.clientStatus === 'VERIFY_PAYMENT' ? 'Verificar pago' : 'Editar'}</button></td>
+            <td data-label="Acciones">{advisor ? <button type="button" className="tracking__edit" aria-label={`Configurar seguimiento de ${company.name}`} onClick={() => onEdit ? onEdit(company) : setEditing(company)}>Editar</button> : <div className="tracking__heading-actions">
+              <Link className="btn btn--outline btn--sm" aria-label={`Editar cliente ${company.name}`} to={`/admin/clientes/${encodeURIComponent(company.id)}?edit=profile#editar-cliente`}>Editar</Link>
+              {company.clientStatus === 'VERIFY_PAYMENT' && <Button variant="outline" aria-label={`Confirmar pago de ${company.name}`} onClick={() => { setPaymentCompany(company); setPaymentMessage(''); setPaymentError('') }}>Confirmar pago</Button>}
+            </div>}</td>
           </tr> })}
         </tbody></table></div>
         {shouldShowTablePagination(filtered.length) && <footer className="tracking__pagination"><span>{(currentPage - 1) * 10 + 1}–{Math.min(currentPage * 10, filtered.length)} de {filtered.length} clientes</span><div><Button variant="outline" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Anterior</Button><span>{currentPage} / {pages}</span><Button variant="outline" disabled={currentPage === pages} onClick={() => setPage(currentPage + 1)}>Siguiente</Button></div></footer>}
@@ -123,5 +135,11 @@ export default function AdminTracking({ companies, loading, onUpdated, onCreate,
     </div>
     <p className="tracking__muted">{advisor ? 'Las renovaciones reportadas quedan pendientes de autorización por administración. La comisión se cuenta en el mes del pago autorizado.' : 'Confirma los pagos recibidos para habilitar la comisión. El vencimiento corresponde al certificado digital.'}</p>
     {editing && <TrackingEditor key={editing.id} company={editing} onClose={() => setEditing(null)} onSaved={company => { onUpdated(company); setEditing(null) }} />}
+    {paymentCompany && (paymentCompany.advisorId ? <Modal isOpen size="lg" onClose={() => setPaymentCompany(null)} busy={paymentBusy} labelledBy="client-payment-title">
+      <h2 id="client-payment-title">Confirmar pago</h2><p>{paymentCompany.name}</p>
+      {paymentMessage && <p role="status">{paymentMessage}</p>}
+      {paymentError && <><ErrorMessage message={paymentError} /><Button variant="outline" disabled={paymentBusy} onClick={() => void refreshPaidCompany(paymentCompany, paymentMessage)}>Actualizar cliente</Button></>}
+      <ClientPaymentCard key={paymentCompany.id} company={paymentCompany} activity={[]} compact onBusyChange={setPaymentBusy} onPaid={message => void refreshPaidCompany(paymentCompany, message)} />
+    </Modal> : <TrackingEditor company={paymentCompany} onClose={() => setPaymentCompany(null)} onSaved={company => { onUpdated(company); setPaymentCompany(null) }} />)}
   </section>
 }

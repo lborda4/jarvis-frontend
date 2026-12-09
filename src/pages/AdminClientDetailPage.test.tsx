@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { expect, it } from 'vitest'
-import { ClientSummary, PaymentHistory } from './AdminClientDetailPage'
+import { ClientSummary, PaymentHistory, RechargeHistory } from './AdminClientDetailPage'
 import { ClientPaymentSummary } from '../components/ClientPaymentCard'
 import AdminTracking from '../components/AdminTracking'
 import type { AdminCommercialActivity, AdminCompanyListItem } from '../types/admin'
@@ -15,6 +15,23 @@ const company = {
     plan: { id: 'plan-a', name: 'Facturación electrónica', commercialTerms: { priceCop: 139900 } },
   }],
 } as AdminCompanyListItem
+
+it('conserva la recarga de 250 del pedido inicial sin cambiar el estado pendiente de pago del cliente', () => {
+  const withTopUp = { ...company, clientStatus: 'VERIFY_PAYMENT' as const, integrations: company.integrations.map(item => ({ ...item,
+    pendingInitialDocuments: 51, commercialTopUps: [{ code: 'documents_250', name: 'Recarga 250 documentos', kind: 'DOCUMENTS' as const, units: 250, priceCop: 300000 }],
+    topUpOperations: [],
+  })) }
+  const summary = renderToStaticMarkup(<ClientSummary company={withTopUp} />)
+  expect(summary).toContain('Recarga 250 documentos')
+  expect(summary).toContain('300.000')
+  expect(summary).toContain('Verificar pago')
+  expect(summary).not.toContain('Pendiente de activación')
+  const history = renderToStaticMarkup(<RechargeHistory company={withTopUp} />)
+  expect(history).toContain('Recarga 250 documentos')
+  expect(history).toContain('Incluida en el pedido inicial')
+  expect(history).toContain('>250</td>')
+  expect(history).not.toContain('Siguiente')
+})
 
 it('abre la ficha del cliente desde seguimiento y conserva el saldo real', () => {
   const html = renderToStaticMarkup(<MemoryRouter><AdminTracking companies={[company]} loading={false} onUpdated={() => {}} onCreate={() => {}} /></MemoryRouter>)

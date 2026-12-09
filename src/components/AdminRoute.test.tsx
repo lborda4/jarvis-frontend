@@ -18,7 +18,11 @@ describe('administración sin proveedor de integración de empresa', () => {
     auth.user = { ...auth.user, company }
     const html = renderToStaticMarkup(<MemoryRouter initialEntries={['/admin']}><AdminRoute /></MemoryRouter>)
     expect(html).toContain('Panel de administración')
-    expect(html).toContain('Resumen del negocio')
+    expect(html).toContain('Clientes')
+    expect(html).toContain('id="admin-tab-tracking" type="button" role="tab" aria-selected="true"')
+    for (const section of ['overview', 'jarvis', 'bank-payments']) {
+      expect(html).not.toContain(`id="admin-tab-${section}"`)
+    }
     expect(html).toContain('Cerrar sesión')
   })
 

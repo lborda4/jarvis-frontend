@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { restoreJarvisResolutionSelection } from '../utils/jarvisResolutionSelection'
+import { resolutionConsecutiveError, resolutionConsecutiveValue } from '../utils/resolutionConsecutive'
 import { useAuth } from '../context/AuthContext'
 import { useIntegrationSetup } from '../context/IntegrationSetupContext'
 import { getApiErrorMessage } from '../services/apiClient'
@@ -45,6 +46,9 @@ type ResolutionDraft = {
   modalityCode: string
   prefix: string
   fromNumber: string
+  nextConsecutive: string
+  consecutiveMode: 'automatic' | 'manual'
+  manualConsecutive: string
   toNumber: string
   requestType: string
   year: string
@@ -68,6 +72,9 @@ const EMPTY_RESOLUTION: ResolutionDraft = {
   modalityCode: '',
   prefix: '',
   fromNumber: '',
+  nextConsecutive: '',
+  consecutiveMode: 'automatic',
+  manualConsecutive: '',
   toNumber: '',
   requestType: '',
   year: '',
@@ -113,7 +120,10 @@ function resolutionToDraft(
     documentTypeLabel: resolution.documentTypeLabel || fallbackLabel,
     modalityCode: resolution.modalityCode ?? '',
     prefix: resolution.prefix ?? '',
-    fromNumber:
+    fromNumber: resolution.fromNumber != null ? String(resolution.fromNumber) : '',
+    consecutiveMode: 'automatic',
+    manualConsecutive: '',
+    nextConsecutive:
       resolution.nextConsecutive != null
         ? String(resolution.nextConsecutive)
         : resolution.fromNumber != null
@@ -150,6 +160,9 @@ function patchResolutionDraft(
       resolution.fromNumber != null
         ? String(resolution.fromNumber)
         : current.fromNumber,
+    nextConsecutive: String(resolution.nextConsecutive ?? resolution.fromNumber),
+    consecutiveMode: 'automatic',
+    manualConsecutive: '',
     toNumber:
       resolution.toNumber != null
         ? String(resolution.toNumber)
@@ -689,9 +702,10 @@ export function useJarvisIntegrationSettings() {
             ? 'DOCUMENTO SOPORTE'
             : 'FACTURA ELECTRÓNICA DE VENTA'),
         prefix: resolution.prefix,
-        // El borrador guarda en fromNumber el PRÓXIMO consecutivo a emitir,
-        // no el inicio del rango autorizado (ver resolutionToDraft).
-        fromNumber: String(resolution.nextConsecutive ?? resolution.fromNumber),
+        fromNumber: String(resolution.fromNumber),
+        nextConsecutive: String(resolution.nextConsecutive ?? resolution.fromNumber),
+        consecutiveMode: 'automatic',
+        manualConsecutive: '',
         toNumber: String(resolution.toNumber),
         authorizedAt: resolution.authorizedAt ?? '',
         year: (resolution.authorizedAt ?? resolution.dateFrom)?.slice(0, 4) ?? '',
@@ -718,6 +732,8 @@ export function useJarvisIntegrationSettings() {
           : 'factura electrónica'
       const fromNumber = Number(draft.fromNumber)
       const toNumber = Number(draft.toNumber)
+      const consecutiveError = resolutionConsecutiveError(resolutionConsecutiveValue(draft), fromNumber, toNumber)
+      if (consecutiveError) return consecutiveError
 
       if (!draft.prefix.trim() || !draft.formNumber.trim()) {
         return `Elige la resolución de ${label}.`
@@ -757,6 +773,7 @@ export function useJarvisIntegrationSettings() {
         prefix: draft.prefix.trim().toUpperCase(),
         fromNumber,
         toNumber,
+        nextConsecutive: Number(resolutionConsecutiveValue(draft)),
         requestType: draft.requestType.trim() || undefined,
         year: draft.year.trim() || undefined,
         authorizedAt:
@@ -816,6 +833,12 @@ export function useJarvisIntegrationSettings() {
       if (pending.length === 0) {
         setErrorMessage('Elige al menos una resolución para guardar.')
         return
+      }
+
+      // Validar ambas antes de enviar la primera evita guardar una con la otra inválida.
+      for (const [, draft] of pending) {
+        const validationError = resolutionConsecutiveError(resolutionConsecutiveValue(draft), Number(draft.fromNumber), Number(draft.toNumber))
+        if (validationError) { setErrorMessage(validationError); return }
       }
 
       setIsSavingResolution(true)

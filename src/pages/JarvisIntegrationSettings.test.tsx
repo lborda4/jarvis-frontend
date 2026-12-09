@@ -24,6 +24,16 @@ const base = {
   isStepComplete: () => false, isStepUnlocked: () => true,
 }
 
+const resolutionSetup = {
+  steps: [{ id: 'company' }, { id: 'resolutions' }], activeStepId: 'resolutions',
+  hasPurchaseInvoiceAccess: true, hasSupportDocumentAccess: true,
+  selectedInvoiceResolutionId: 'invoice', selectedSupportResolutionId: 'support',
+  invoiceResolutionOptions: [{ id: 'invoice', prefix: 'FE', formNumber: '123', fromNumber: 100, toNumber: 500 }],
+  supportResolutionOptions: [{ id: 'support', prefix: 'DS', formNumber: '456', fromNumber: 1, toNumber: 100 }],
+  invoiceResolution: { fromNumber: '100', toNumber: '500', nextConsecutive: '248', consecutiveMode: 'automatic', manualConsecutive: '' },
+  supportResolution: { fromNumber: '1', toNumber: '100', nextConsecutive: '12', consecutiveMode: 'automatic', manualConsecutive: '' },
+}
+
 function render(overrides: Record<string, unknown> = {}) {
   vi.mocked(useJarvisIntegrationSettings).mockReturnValue({ ...base, ...overrides } as unknown as ReturnType<typeof useJarvisIntegrationSettings>)
   return renderToStaticMarkup(<MemoryRouter><JarvisIntegrationSettings /></MemoryRouter>)
@@ -65,5 +75,60 @@ describe('identidad en la configuración de Jarvis', () => {
 
   it('espera a que termine la lectura del RUT para permitir guardar', () => {
     expect(render({ isBusy: true, isParsingRut: true })).toMatch(/<button[^>]*disabled=""[^>]*>Guardar y continuar/)
+  })
+})
+
+describe('consecutivo al asignar resoluciones', () => {
+  it('ofrece los botones Automático y Manual y usa automático por defecto sin pedir un número', () => {
+    const html = render(resolutionSetup)
+    expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*>Automático<\/button>/)
+    expect(html).toMatch(/<button[^>]*aria-pressed="false"[^>]*>Manual<\/button>/)
+    expect(html).toContain('Próximo consecutivo automático: 248')
+    expect(html).not.toContain('id="jarvis-resolution-electronic_invoice-consecutive"')
+    expect(html).not.toContain('id="jarvis-resolution-support_document-consecutive"')
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Guardar resoluciones/)
+  })
+  it('muestra un consecutivo independiente por tipo con límites autorizados y permite guardar', () => {
+    const html = render({ ...resolutionSetup,
+      invoiceResolution: { ...resolutionSetup.invoiceResolution, consecutiveMode: 'manual', manualConsecutive: '248' },
+      supportResolution: { ...resolutionSetup.supportResolution, consecutiveMode: 'manual', manualConsecutive: '12' },
+    })
+    expect(html).toContain('id="jarvis-resolution-electronic_invoice-consecutive"')
+    expect(html).toContain('id="jarvis-resolution-support_document-consecutive"')
+    expect(html).toMatch(/<input[^>]*min="100"[^>]*max="500"[^>]*value="248"/)
+    expect(html).toContain('Rango autorizado: 100–500')
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Guardar resoluciones/)
+    expect(html).not.toContain('role="alert"')
+  })
+  it.each(['99', '501'])('muestra inmediatamente el error de %s y bloquea guardar', manualConsecutive => {
+    const html = render({ ...resolutionSetup, invoiceResolution: { ...resolutionSetup.invoiceResolution, consecutiveMode: 'manual', manualConsecutive } })
+    expect(html).toContain('aria-invalid="true"')
+    expect(html).toContain('id="jarvis-resolution-electronic_invoice-consecutive-error"')
+    expect(html).toContain('El consecutivo debe estar entre 100 y 500.')
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Guardar resoluciones/)
+  })
+  it('valida documento soporte aunque el consecutivo de factura sea válido', () => {
+    const html = render({ ...resolutionSetup, supportResolution: { ...resolutionSetup.supportResolution, consecutiveMode: 'manual', manualConsecutive: '101' } })
+    expect(html).toContain('id="jarvis-resolution-support_document-consecutive-error"')
+    expect(html).toContain('El consecutivo debe estar entre 1 y 100.')
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Guardar resoluciones/)
+  })
+  it('permite guardar manual vacío usando el próximo consecutivo automático', () => {
+    const html = render({ ...resolutionSetup, invoiceResolution: { ...resolutionSetup.invoiceResolution, consecutiveMode: 'manual', manualConsecutive: '' } })
+    expect(html).toContain('Si lo dejas vacío, se usará el próximo consecutivo: 248.')
+    expect(html).toContain('placeholder="248"')
+    expect(html).not.toContain('aria-invalid="true"')
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Guardar resoluciones/)
+  })
+  it('ignora un manual anterior fuera del rango al elegir automático', () => {
+    const html = render({ ...resolutionSetup, invoiceResolution: { ...resolutionSetup.invoiceResolution, manualConsecutive: '999' } })
+    expect(html).not.toContain('aria-invalid="true"')
+    expect(html).not.toContain('consecutivo debe estar entre')
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Guardar resoluciones/)
+  })
+  it('oculta el campo del tipo sin resolución seleccionada y permite guardar el otro', () => {
+    const html = render({ ...resolutionSetup, selectedSupportResolutionId: '', supportResolution: { fromNumber: '', toNumber: '', nextConsecutive: '' } })
+    expect(html).not.toContain('id="jarvis-resolution-support_document-consecutive"')
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Guardar resoluciones/)
   })
 })

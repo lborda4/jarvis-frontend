@@ -409,6 +409,31 @@
   color: var(--jarvis-gray-700);
 }
 
+.settings-resolution-consecutive {
+  margin-top: 0.75rem;
+}
+
+.settings-resolution-consecutive__modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.settings-resolution-consecutive small {
+  color: var(--jarvis-text-muted);
+  font-size: var(--text-sm);
+}
+
+.settings-resolution-consecutive input[aria-invalid='true'] {
+  border-color: var(--jarvis-danger);
+}
+
+.settings-resolution-consecutive__error {
+  margin: 0;
+  color: var(--jarvis-danger);
+  font-size: var(--text-sm);
+}
+
 .settings-document-type-card select {
   width: 100%;
   padding: 0.65rem 0.75rem;

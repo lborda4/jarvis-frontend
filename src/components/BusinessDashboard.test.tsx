@@ -4,7 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { AdminBusinessOverview } from './BusinessDashboard'
 import { AdvisorOverview } from '../pages/AdvisorAccountPage'
 import type { AdminCompanyListItem } from '../types/admin'
-import type { AdvisorDashboard } from '../types/advisor'
+import type { AdvisorDashboard, AdvisorSale } from '../types/advisor'
 
 afterEach(() => vi.useRealTimers())
 it('prioriza vencimientos y enlaza a cada cliente sin mutar ni exponer credenciales', () => {
@@ -23,4 +23,16 @@ it('muestra solo ventas pagadas en la comisión del asesor y separa los cobros p
   expect(html).toContain('10.000'); expect(html).toContain('noviembre de 2026')
   expect(html).toContain('No tienes ventas pendientes de pago.')
   expect(html).not.toContain('Registrar pago'); expect(html).not.toContain('/admin')
+})
+it('muestra las comisiones por cobrar sobre ventas pendientes sin sumar el valor de las ventas ni las comisiones disponibles', () => {
+  const data: AdvisorDashboard = { advisor: { id: 'a', name: 'Laura' }, clients: [], commissions: {
+    month: '2026-12', totalSalesCop: 100000, totalCommissionCop: 10000, summary: [],
+    paid: [{ id: 'paid', priceCop: 100000, commissionCop: 10000 } as AdvisorSale],
+    pending: [{ id: 'pending-1', priceCop: 139900, commissionCop: 13990 }, { id: 'pending-2', priceCop: 50000, commissionCop: 5000 }] as AdvisorSale[],
+  } }
+  const html = renderToStaticMarkup(<AdvisorOverview data={data} onClients={() => {}} onCreate={() => {}} onCommissions={() => {}} />)
+  expect(html).toMatch(/Comisiones por cobrar<\/span><strong>\$18\.990 COP<\/strong>/)
+  expect(html).toMatch(/Comisión del mes<\/span><strong>\$10\.000 COP<\/strong>/)
+  expect(html).toContain('2 ventas pendientes de pago')
+  expect(html).not.toContain('Ventas por cobrar')
 })

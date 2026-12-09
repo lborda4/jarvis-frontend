@@ -8,6 +8,7 @@ import ErrorMessage from './ErrorMessage'
 import JarvisPlanSelect from './JarvisPlanSelect'
 import JarvisTopUpSelect from './JarvisTopUpSelect'
 import JarvisCommercialSummary from './JarvisCommercialSummary'
+import { pendingInitialTopUps } from '../utils/pendingInitialTopUps'
 
 const termDate = (value: string) => new Date(value).toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: 'numeric' })
 
@@ -20,9 +21,12 @@ export default function CompanyJarvisCommercialEditor({ company, integration, pl
   initialMode?: 'plan' | 'topUps'
 }) {
   const pending = integration.topUpOperations?.find(item => (!integration.jarvisDocumentCycle || item.cycleId === integration.jarvisDocumentCycle.id) && (item.status === 'PROCESSING' || item.status === 'UNCERTAIN'))
+  const initialTopUpCodes = pendingInitialTopUps({ ...company, integrations: [integration] }).flatMap(operation => operation.topUps.map(item => item.code))
   const [editing, setEditing] = useState<'plan' | 'topUps' | null>(initialMode ?? null)
   const [planId, setPlanId] = useState(integration.plan?.id ?? '')
-  const [codes, setCodes] = useState<string[]>(initialMode === 'topUps' && pending ? pending.topUps.map(item => item.code) : [])
+  const [codes, setCodes] = useState<string[]>(initialMode === 'topUps'
+    ? pending ? pending.topUps.map(item => item.code) : initialTopUpCodes
+    : [])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const busyRef = useRef(false)
@@ -34,7 +38,7 @@ export default function CompanyJarvisCommercialEditor({ company, integration, pl
     if (mode === 'topUps') {
       const savedAttempt = pending ? { operationId: pending.id, topUpCodes: pending.topUps.map(item => item.code) } : attempt
       setAttempt(savedAttempt)
-      setCodes(savedAttempt?.topUpCodes ?? (integration.pendingInitialDocuments ? (integration.commercialTopUps ?? []).filter(item => item.kind === 'DOCUMENTS').map(item => item.code) : []))
+      setCodes(savedAttempt?.topUpCodes ?? initialTopUpCodes)
     } else setCodes([])
     setError(''); setEditing(mode)
   }

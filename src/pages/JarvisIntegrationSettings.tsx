@@ -1,4 +1,6 @@
 import ConfigurationTabs from '../components/ConfigurationTabs'
+import { resolutionConsecutiveError, resolutionConsecutiveValue } from '../utils/resolutionConsecutive'
+import Button from '../components/Button'
 import { useEffect } from 'react'
 import AdminBillingEnvironmentSettings from '../components/AdminBillingEnvironmentSettings'
 import AdminPayrollNumberingSettings from '../components/AdminPayrollNumberingSettings'
@@ -86,6 +88,10 @@ function JarvisIntegrationSettings() {
     resolutionsError,
     selectedInvoiceResolutionId,
     selectedSupportResolutionId,
+    invoiceResolution,
+    supportResolution,
+    setInvoiceResolution,
+    setSupportResolution,
     handleSelectResolution,
     reloadAvailableResolutions,
     allRequiredStepsComplete,
@@ -155,8 +161,12 @@ function JarvisIntegrationSettings() {
   // otro después. Cada sección del menú se habilita por su cuenta cuando su
   // resolución queda guardada, así que no hay nada que esperar.
   const canSaveResolutions =
-    (hasPurchaseInvoiceAccess && Boolean(selectedInvoiceResolutionId)) ||
-    (hasSupportDocumentAccess && Boolean(selectedSupportResolutionId))
+    ((hasPurchaseInvoiceAccess && Boolean(selectedInvoiceResolutionId)) ||
+      (hasSupportDocumentAccess && Boolean(selectedSupportResolutionId))) &&
+    (!hasPurchaseInvoiceAccess || !selectedInvoiceResolutionId ||
+      !resolutionConsecutiveError(resolutionConsecutiveValue(invoiceResolution), Number(invoiceResolution.fromNumber), Number(invoiceResolution.toNumber))) &&
+    (!hasSupportDocumentAccess || !selectedSupportResolutionId ||
+      !resolutionConsecutiveError(resolutionConsecutiveValue(supportResolution), Number(supportResolution.fromNumber), Number(supportResolution.toNumber)))
 
   const renderAccordionTrigger = (
     stepId: JarvisSetupStepId,
@@ -214,6 +224,12 @@ function JarvisIntegrationSettings() {
       kind === 'SUPPORT_DOCUMENT'
         ? supportResolutionOptions
         : invoiceResolutionOptions
+    const draft = kind === 'SUPPORT_DOCUMENT' ? supportResolution : invoiceResolution
+    const setDraft = kind === 'SUPPORT_DOCUMENT' ? setSupportResolution : setInvoiceResolution
+    const consecutiveId = `${selectId}-consecutive`
+    const consecutiveError = selectedId
+      ? resolutionConsecutiveError(resolutionConsecutiveValue(draft), Number(draft.fromNumber), Number(draft.toNumber))
+      : null
 
     return (
           <div className="settings-document-type-card">
@@ -254,6 +270,30 @@ function JarvisIntegrationSettings() {
                   </option>
                 ))}
               </select>
+              {selectedId && <div className="settings-form__field settings-resolution-consecutive">
+                <span className="settings-document-type-card__label" id={`${consecutiveId}-mode`}>Consecutivo para empezar</span>
+                <div className="settings-resolution-consecutive__modes" role="group" aria-labelledby={`${consecutiveId}-mode`}>
+                  <Button size="sm" variant={draft.consecutiveMode === 'automatic' ? 'primary' : 'outline'}
+                    aria-pressed={draft.consecutiveMode === 'automatic'} disabled={isBusy || isLoadingResolutions}
+                    onClick={() => setDraft(current => ({ ...current, consecutiveMode: 'automatic' }))}>Automático</Button>
+                  <Button size="sm" variant={draft.consecutiveMode === 'manual' ? 'primary' : 'outline'}
+                    aria-pressed={draft.consecutiveMode === 'manual'} disabled={isBusy || isLoadingResolutions}
+                    onClick={() => setDraft(current => ({ ...current, consecutiveMode: 'manual' }))}>Manual</Button>
+                </div>
+                {draft.consecutiveMode === 'manual' ? <>
+                <label htmlFor={consecutiveId}>Consecutivo manual (opcional)</label>
+                <input id={consecutiveId} type="number" step="1"
+                  form="jarvis-resolutions-form"
+                  min={draft.fromNumber} max={draft.toNumber}
+                  value={draft.manualConsecutive} placeholder={draft.nextConsecutive}
+                  onChange={event => setDraft(current => ({ ...current, manualConsecutive: event.target.value }))}
+                  disabled={isBusy || isLoadingResolutions}
+                  aria-invalid={Boolean(consecutiveError)}
+                  aria-describedby={`${consecutiveId}-hint${consecutiveError ? ` ${consecutiveId}-error` : ''}`} />
+                <small id={`${consecutiveId}-hint`}>Rango autorizado: {draft.fromNumber}–{draft.toNumber}. Si lo dejas vacío, se usará el próximo consecutivo: {draft.nextConsecutive}.</small>
+                </> : <small>Próximo consecutivo automático: {draft.nextConsecutive}. Rango autorizado: {draft.fromNumber}–{draft.toNumber}.</small>}
+                {consecutiveError && <p id={`${consecutiveId}-error`} className="settings-resolution-consecutive__error" role="alert">{consecutiveError}</p>}
+              </div>}
             </div>
           </div>
     )
@@ -706,6 +746,7 @@ function JarvisIntegrationSettings() {
                       </div>
 
                       <form
+                        id="jarvis-resolutions-form"
                         className="settings-form"
                         onSubmit={(event) =>
                           void handleResolutionsSubmit(event)

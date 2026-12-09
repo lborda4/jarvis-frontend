@@ -14,7 +14,8 @@ it('puts every client awaiting payment before earlier certificate expirations an
   const html = renderToStaticMarkup(<MemoryRouter><AdminTracking companies={companies} loading={false} onUpdated={() => {}} onCreate={() => {}} /></MemoryRouter>)
   expect(html).toContain('Pendiente-0</strong>')
   expect(html).not.toContain('Activo</strong>')
-  expect(html).toContain('Verificar pago de Pendiente-0')
+  expect(html).toContain('Confirmar pago de Pendiente-0')
+  expect(html).toContain('href="/admin/clientes/Pendiente-0?edit=profile#editar-cliente"')
   expect(html).toContain('Siguiente')
 })
 
@@ -28,7 +29,13 @@ it('offers administrative payment verification in the editor without the removed
 
 it('keeps the commercial table free of administrative payment actions', () => {
   const html = renderToStaticMarkup(<MemoryRouter><AdminTracking advisor companies={[company('Pendiente', 'VERIFY_PAYMENT', '2030-01-01')]} loading={false} onUpdated={() => {}} onCreate={() => {}} /></MemoryRouter>)
-  expect(html).not.toContain('Verificar pago de Pendiente')
+  expect(html).not.toContain('Confirmar pago')
   expect(html).toContain('>Editar</button>')
   expect(html).not.toContain('Siguiente')
+})
+
+it('abre directamente la edición del cliente activo sin ofrecer confirmar un pago inexistente', () => {
+  const html = renderToStaticMarkup(<MemoryRouter><AdminTracking companies={[company('Activo', 'ACTIVE', '2030-01-01')]} loading={false} onUpdated={() => {}} onCreate={() => {}} /></MemoryRouter>)
+  expect(html).toContain('href="/admin/clientes/Activo?edit=profile#editar-cliente"')
+  expect(html).not.toContain('Confirmar pago')
 })

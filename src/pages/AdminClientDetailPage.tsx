@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import AdminSidebar from '../components/AdminSidebar'
 import AdminDocumentPackages from '../components/AdminDocumentPackages'
 import CompanySiigoPlanEditor from '../components/CompanySiigoPlanEditor'
@@ -20,13 +20,14 @@ import type { AdminCommercialActivity, AdminCompanyDetails, AdminCompanyListItem
 import { formatCop } from '../utils/adminPlan'
 import { colombiaToday, trackingDocumentBalance, trackingDueDate } from '../utils/companyTracking'
 import { shouldShowTablePagination } from '../utils/tablePagination'
+import { pendingInitialTopUps } from '../utils/pendingInitialTopUps'
 import { CLIENT_STATUS_LABELS } from '../utils/clientLifecycle'
 import './AdminPage.css'
 import './AdminClientDetailPage.css'
 
 const dateLabel = (value?: string | null) => value ? new Date(value).toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: 'short', year: 'numeric' }) : 'Sin registrar'
 const yearOf = (value: string) => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Bogota', year: 'numeric' }).format(new Date(value)))
-const operationLabels = { APPLIED: 'Aplicada', PROCESSING: 'Procesando', UNCERTAIN: 'Por confirmar', FAILED: 'No aplicada' }
+const operationLabels = { APPLIED: 'Aplicada', PROCESSING: 'Procesando', UNCERTAIN: 'Por confirmar', FAILED: 'No aplicada', ORDERED: 'Incluida en el pedido inicial' }
 
 export function ClientSummary({ company, paymentCard, onRecharge, onPlan, onRenew }: { company: AdminCompanyListItem; paymentCard?: ReactNode; onRecharge?: () => void; onPlan?: () => void; onRenew?: () => void }) {
   const [now, setNow] = useState(() => Date.now())
@@ -53,6 +54,7 @@ export function ClientSummary({ company, paymentCard, onRecharge, onPlan, onRene
     </section>
     <div className="client-detail__aside"><section className="admin-card"><div className="client-detail__section-heading"><h2>Recargas y documentos</h2>{jarvis?.plan && onRecharge && <Button variant="ghost" onClick={onRecharge}>Agregar recarga</Button>}</div>
       {company.integrations.filter(item => item.provider !== 'BOLD').map(item => { const quota = item.documentQuota; return <div className="client-detail__quota" key={item.id}><span>{item.provider} · Documentos disponibles</span><strong>{trackingDocumentBalance(item)}</strong>{quota && quota.documentLimit !== null && quota.documentLimit > 0 && <progress aria-label={`Documentos disponibles en ${item.provider}`} value={quota.remaining ?? 0} max={quota.documentLimit} />}<small>Consumidos: {quota?.documentsUsed ?? 'Sin consultar'}</small></div> })}
+      {pendingInitialTopUps(company).map(operation => <div className="client-detail__group" key={operation.id}><h3>Recargas del pedido inicial</h3>{operation.topUps.map((item, index) => <p key={`${item.code}-${index}`}>{item.name} · {item.units} documentos · {formatCop(item.priceCop)}</p>)}<small>Incluidas en el pedido registrado por el comercial.</small></div>)}
     </section>{paymentCard}</div>
   </div>
 }
@@ -61,7 +63,7 @@ export function RechargeHistory({ company, onRecharge }: { company: AdminCompany
   const [selectedYear, setSelectedYear] = useState(new Date().getFullYear())
   const [page, setPage] = useState(1)
   const jarvis = company.integrations.find(item => item.provider === 'JARVIS')
-  const rows = company.integrations.flatMap(integration => (integration.topUpOperations ?? []).filter(operation => operation.topUps.length > 0).map(operation => ({ ...operation, provider: integration.provider }))).sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  const rows = [...company.integrations.flatMap(integration => (integration.topUpOperations ?? []).filter(operation => operation.topUps.length > 0).map(operation => ({ ...operation, provider: integration.provider }))), ...pendingInitialTopUps(company)].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   const baseDate = jarvis?.jarvisDocumentCycle?.startedAt ?? jarvis?.subscriptionStartedAt ?? company.createdAt
   const years = [...new Set([yearOf(baseDate), ...rows.map(item => yearOf(item.createdAt))])].sort((a, b) => b - a)
   const year = years.includes(selectedYear) ? selectedYear : years[0]
@@ -72,7 +74,7 @@ export function RechargeHistory({ company, onRecharge }: { company: AdminCompany
   const currentPage = Math.min(page, pages)
   const allRows = [
     ...(showBase ? [{ id: 'base', createdAt: baseDate, label: `Plan: ${jarvis!.plan!.name}`, documents: jarvis!.plan!.documentLimit, value: jarvis!.plan!.commercialTerms?.priceCop ?? null, status: 'Plan asignado', payment: 'Ver pagos registrados' }] : []),
-    ...filtered.map(item => ({ id: item.id, createdAt: item.createdAt, label: item.topUps.map(topUp => topUp.name).join(' · '), documents: item.topUps.filter(topUp => topUp.kind === 'DOCUMENTS').reduce((sum, topUp) => sum + topUp.units, 0), value: item.topUps.reduce((sum, topUp) => sum + topUp.priceCop, 0), status: operationLabels[item.status], payment: 'No registrado' })),
+    ...filtered.map(item => ({ id: item.id, createdAt: item.createdAt, label: item.topUps.map(topUp => topUp.name).join(' · '), documents: item.topUps.filter(topUp => topUp.kind === 'DOCUMENTS').reduce((sum, topUp) => sum + topUp.units, 0), value: item.topUps.reduce((sum, topUp) => sum + topUp.priceCop, 0), status: operationLabels[item.status], payment: item.status === 'ORDERED' ? 'Consultar pagos registrados' : 'No registrado' })),
   ]
   return <section className="admin-card client-detail__card">
     <div className="client-detail__section-heading"><h2>Recargas del cliente</h2><div><label className="client-detail__year">Año <select value={year} onChange={event => { setSelectedYear(Number(event.target.value)); setPage(1) }}>{years.map(value => <option key={value}>{value}</option>)}</select></label>{onRecharge && <Button disabled={!jarvis?.plan} onClick={onRecharge}>+ Agregar recarga</Button>}</div></div>
@@ -135,17 +137,25 @@ export function ProfileEditor({ company, onSaved, onCancel }: { company: AdminCo
 
 function ClientDetailContent({ companyId }: { companyId?: string }) {
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const profileRef = useRef<HTMLDivElement>(null)
   const { logout } = useAuth()
   const [details, setDetails] = useState<AdminCompanyDetails | null>(null)
   const [plans, setPlans] = useState<AdminPlan[]>([])
   const [catalog, setCatalog] = useState<AdminJarvisTopUp[]>([])
   const [catalogLoading, setCatalogLoading] = useState(false)
   const [tab, setTab] = useState<'topUps' | 'payments' | 'comments' | 'nextpyme' | null>(null)
-  const [editor, setEditor] = useState<'plan' | 'topUps' | 'profile' | 'renew' | null>(null)
+  const [editor, setEditor] = useState<'plan' | 'topUps' | 'profile' | 'renew' | null>(() => params.get('edit') === 'profile' ? 'profile' : null)
   const [comment, setComment] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const profileReady = editor === 'profile' && Boolean(details)
+  useEffect(() => {
+    if (!profileReady) return
+    profileRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    profileRef.current?.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true })
+  }, [profileReady])
   useEffect(() => {
     if (!companyId) return
     let cancelled = false
@@ -192,7 +202,7 @@ function ClientDetailContent({ companyId }: { companyId?: string }) {
       <PageHeader title={company.name} description={`NIT ${company.nit}${company.responsible?.name ? ` · Contacto: ${company.responsible.name}` : ''}`} actions={<><Button variant="outline" onClick={() => setEditor('profile')}>Editar cliente</Button><Button onClick={() => { setTab('payments'); setEditor(null) }}>Registrar pago / recarga</Button></>} />
       <ClientSummary company={company} onRecharge={() => openCatalogEditor('topUps')} onPlan={() => openCatalogEditor('plan')} onRenew={() => setEditor('renew')}
         paymentCard={<ClientPaymentCard company={company} activity={details.activity} onPaid={message => saved(company, message)} />} />
-      {editor === 'profile' && <ProfileEditor key={company.id} company={company} onCancel={() => setEditor(null)} onSaved={data => { setDetails(data); setEditor(null); setSuccess('Cliente actualizado.') }} />}
+      {editor === 'profile' && <div id="editar-cliente" ref={profileRef}><ProfileEditor key={company.id} company={company} onCancel={() => setEditor(null)} onSaved={data => { setDetails(data); setEditor(null); setSuccess('Cliente actualizado.') }} /></div>}
       {editor === 'renew' && <TrackingEditor inline company={company} onClose={() => setEditor(null)} onSaved={saved} />}
       {(editor === 'plan' || editor === 'topUps') && jarvis && <section className="admin-card"><div className="client-detail__section-heading"><h2>{editor === 'plan' ? 'Asignar plan' : 'Agregar recarga'}</h2><Button variant="outline" onClick={() => setEditor(null)}>Cerrar</Button></div>{catalogLoading ? <LoadingIndicator message="Cargando planes y recargas…" /> : <CompanyJarvisCommercialEditor key={`${editor}:${jarvis.jarvisDocumentCycle?.id ?? jarvis.id}`} initialMode={editor} company={company} integration={jarvis} plans={plans.filter(item => item.provider === 'JARVIS')} catalog={catalog} onSaved={saved} />}</section>}
       <div className="client-detail__tabs" role="tablist" aria-label="Detalle del cliente">{([{ id: 'topUps', label: 'Ver recargas' }, { id: 'payments', label: 'Pagos y recargas' }, { id: 'comments', label: 'Comentarios' }, { id: 'nextpyme', label: 'NextPyme' }] as const).map(item => <button id={`client-tab-${item.id}`} aria-controls={`client-panel-${item.id}`} role="tab" aria-selected={tab === item.id} key={item.id} onClick={() => setTab(current => current === item.id ? null : item.id)}>{item.label}</button>)}</div>
