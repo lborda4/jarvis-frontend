@@ -141,6 +141,7 @@ export interface CreateJarvisInvoiceItem {
 }
 
 export interface CreateJarvisInvoiceRequest {
+  customerBranchCode?: number
   includeAttachmentInEmail?: boolean
   attachmentDraftId?: string
   attachment?: import('./invoiceAttachmentService').InvoiceAttachment
@@ -290,14 +291,16 @@ export async function fetchJarvisCredentialsConfigured(): Promise<boolean> {
 export async function saveJarvisCredentials(
   request: SaveJarvisCredentialsRequest,
 ): Promise<SaveJarvisCredentialsResponse> {
-  const response = await apiClient.post<SaveJarvisCredentialsResponse>(
-    JARVIS_CREDENTIALS_ENDPOINT,
-    request,
-  )
-
-  invalidateQueryCache(companyQueryKey(['jarvis', 'credentials-status']))
-
-  return response.data
+  const credentialsKey = companyQueryKey(['jarvis', 'credentials-status'])
+  const subscriptionKey = companyQueryKey(['jarvis', 'subscription-status'])
+  try {
+    const response = await apiClient.post<SaveJarvisCredentialsResponse>(JARVIS_CREDENTIALS_ENDPOINT, request)
+    return response.data
+  } finally {
+    // Setup can persist locally even when external package confirmation fails.
+    invalidateQueryCache(credentialsKey)
+    invalidateQueryCache(subscriptionKey)
+  }
 }
 
 export interface ParseJarvisResolutionResponse {

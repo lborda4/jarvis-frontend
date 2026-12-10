@@ -3,7 +3,7 @@ import * as CFB from 'cfb'
 
 export interface ExcelTemplateValidation {
   column: number
-  type: 'list' | 'date' | 'decimal' | 'textLength' | 'custom'
+  type: 'list' | 'date' | 'decimal' | 'whole' | 'textLength' | 'custom'
   operator?: 'between' | 'greaterThan' | 'greaterThanOrEqual'
   formula1: string
   formula2?: string

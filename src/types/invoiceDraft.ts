@@ -19,7 +19,7 @@ export interface InvoiceDraftLine {
   taxRetentionId: string
   taxPercent: string
 }
-export type InvoiceDraftCustomer = Pick<JarvisTercero, 'id' | 'document_type' | 'document_number' | 'name'> & { check_digit?: string | null }
+export type InvoiceDraftCustomer = Pick<JarvisTercero, 'id' | 'document_type' | 'document_number' | 'name' | 'branch_code'> & { check_digit?: string | null }
 
 export interface InvoiceDraftState {
   importDelivery?: { status: 'sending' | 'sent'; invoiceId?: string }

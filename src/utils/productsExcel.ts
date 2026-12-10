@@ -62,9 +62,9 @@ function buildProductsTemplate(catalogs?: ProductsImportCatalogs): { book: XLSX.
     'Nombre *': 'Nombre del producto o servicio.',
     'Tipo *': 'Selecciona Producto o Servicio.',
     'Unidad DIAN *': 'Selecciona la unidad de medida DIAN.',
-    'Precio 1': 'Opcional. Precio mayor que cero, con hasta dos decimales, sin símbolos ni separadores de miles.',
-    'Precio 2': 'Opcional. Segundo precio de venta, independiente de los otros precios.',
-    'Precio 3': 'Opcional. Tercer precio de venta, independiente de los otros precios.',
+    'Precio 1': 'Opcional. Precio cero o positivo, con hasta dos decimales, sin símbolos ni separadores de miles. Si no ingresas ningún precio, se guarda el precio general en 0.',
+    'Precio 2': 'Opcional. Segundo precio de venta, cero o positivo, independiente de los otros precios.',
+    'Precio 3': 'Opcional. Tercer precio de venta, cero o positivo, independiente de los otros precios.',
     'Categoría': 'Opcional. Selecciona una categoría de tu empresa.',
     'Descripción': `Opcional. Hasta ${PRODUCT_DESCRIPTION_MAX_LENGTH} caracteres.`,
     'Impuesto 1': 'Opcional. Selecciona un impuesto o retención de tu empresa.',
@@ -111,7 +111,7 @@ function buildProductsTemplate(catalogs?: ProductsImportCatalogs): { book: XLSX.
     { column: 1, type: 'custom', formula1: 'LEN(TRIM(B2))>0', prompt: help['Nombre *'] },
     ...([4, 5, 6] as const).map(column => {
       const cell = `${XLSX.utils.encode_col(column)}2`
-      return { column, type: 'custom' as const, optional: true, formula1: `OR(${cell}="",AND(ISNUMBER(${cell}),${cell}>0,ROUND(${cell},2)=${cell}))`, prompt: help[column === 4 ? 'Precio 1' : column === 5 ? 'Precio 2' : 'Precio 3'] }
+      return { column, type: 'custom' as const, optional: true, formula1: `OR(${cell}="",AND(ISNUMBER(${cell}),${cell}>=0,ROUND(${cell},2)=${cell}))`, prompt: help[column === 4 ? 'Precio 1' : column === 5 ? 'Precio 2' : 'Precio 3'] }
     }),
     { column: columns.indexOf('Descripción'), type: 'textLength', operator: 'between', formula1: '0', formula2: String(PRODUCT_DESCRIPTION_MAX_LENGTH), optional: true, prompt: help['Descripción'] },
   )
@@ -199,16 +199,14 @@ export function readProductsWorkbook(buffer: ArrayBuffer, catalogs: ProductsImpo
       const enabledColumn = index === 0 ? 10 : priceColumn + 2
       const priceCell = current ? sourceCells[4 + index] : cells[priceColumn]
       const priceText = String(priceCell?.v ?? '').trim()
-      if (!priceText) {
-        if (values[nameColumn] || values[enabledColumn]) errors.push(`Completa el precio ${index + 1} o deja vacíos su nombre y estado.`)
-        continue
-      }
-      const price = parsePrice(priceCell)
-      if (!Number.isFinite(price) || price <= 0 || !Number.isSafeInteger(Math.round(price * 100)) || Math.abs(price * 100 - Math.round(price * 100)) > 0.0001) errors.push(`El precio ${index + 1} debe ser mayor a 0, con hasta dos decimales y sin separadores de miles.`)
+      if (!priceText && !values[nameColumn] && !values[enabledColumn]) continue
+      const price = priceText ? parsePrice(priceCell) : 0
+      if (!Number.isFinite(price) || price < 0 || !Number.isSafeInteger(Math.round(price * 100)) || Math.abs(price * 100 - Math.round(price * 100)) > 0.0001) errors.push(`El precio ${index + 1} debe ser cero o positivo, con hasta dos decimales y sin separadores de miles.`)
       const enabled = values[enabledColumn] ? parseBoolean(values[enabledColumn]) : true
       if (enabled === undefined) errors.push(`Precio ${index + 1} activo debe ser Sí o No.`)
       priceLists.push({ position: index + 1, name: values[nameColumn] || (index === 0 ? 'Precio general' : `Precio ${index + 1}`), price, enabled: enabled ?? true })
     }
+    if (!priceLists.length) priceLists.push({ position: 1, name: 'Precio general', price: 0, enabled: true })
     if (priceLists.length && !priceLists.some(item => item.enabled)) errors.push('Activa al menos un precio.')
     const key = productImportKey(sku)
     const duplicate = existingKeys.has(key) ? 'El código ya existe en Jarvis.' : fileKeys.has(key) ? 'Código repetido en el archivo.' : ''

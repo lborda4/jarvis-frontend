@@ -6,7 +6,7 @@ import { triggerBrowserDownload } from '../utils/downloadFile'
 import * as XLSX from 'xlsx'
 import * as CFB from 'cfb'
 import { DEFAULT_PRODUCT_IVA_ID } from '../utils/productTaxes'
-import type { ProductImportRow } from '../utils/productsExcel'
+import { createProductsTemplateFile, readProductsWorkbook, type ProductImportRow } from '../utils/productsExcel'
 
 vi.mock('./apiClient', () => ({ apiClient: { get: vi.fn(), post: vi.fn() }, getApiErrorMessage: (error: unknown, fallback: string) => error instanceof Error ? error.message : fallback }))
 vi.mock('../utils/downloadFile', () => ({ triggerBrowserDownload: vi.fn() }))
@@ -32,6 +32,17 @@ describe('guardado masivo de productos', () => {
     const { peekCachedQuery } = await import('./queryCache')
     expect(peekCachedQuery(companyQueryKey(['products', 'list']))).toBeUndefined()
   })
+  it('importa un Excel sin precios y envía al servidor un precio general cero', async () => {
+    const catalogs = { units: [{ code: '94', name: 'Unidad' }], categories: [], taxes: [] }
+    const book = XLSX.read(createProductsTemplateFile(catalogs), { type: 'array', cellStyles: true })
+    XLSX.utils.sheet_add_aoa(book.Sheets.Productos, [['SIN-PRECIO', 'Producto sin precio', 'Producto', '94']], { origin: 'A2' })
+    const rows = readProductsWorkbook(XLSX.write(book, { type: 'array', bookType: 'xlsx' }), catalogs, [])
+    const result = await saveImportedProducts(rows, vi.fn())
+    expect(result[0].status).toBe('saved')
+    expect(apiClient.post).toHaveBeenCalledExactlyOnceWith('/products', expect.objectContaining({
+      sku: 'SIN-PRECIO', priceLists: [{ position: 1, name: 'Precio general', price: 0, enabled: true }],
+    }))
+  })
   it('comprueba duplicados en el servidor aunque la caché diga que no hay productos', async () => {
     setCachedQuery(companyQueryKey(['products', 'list']), { items: [], total: 0 })
     vi.mocked(apiClient.get).mockResolvedValue({ data: { items: [{ sku: '1' }], total: 1 } })
@@ -40,7 +51,7 @@ describe('guardado masivo de productos', () => {
     expect(apiClient.post).not.toHaveBeenCalled()
   })
   it('bloquea toda la carga si alguna fila tiene errores', async () => {
-    await expect(saveImportedProducts([row('1'), { ...row('2'), status: 'invalid', errors: ['Falta precio'] }], vi.fn())).rejects.toThrow('Corrige')
+    await expect(saveImportedProducts([row('1'), { ...row('2'), status: 'invalid', errors: ['Falta nombre'] }], vi.fn())).rejects.toThrow('Corrige')
     expect(apiClient.post).not.toHaveBeenCalled()
     expect(apiClient.get).not.toHaveBeenCalled()
   })

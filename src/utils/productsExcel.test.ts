@@ -27,7 +27,8 @@ function modernWorkbook(rows: unknown[][], edit?: (sheet: XLSX.WorkSheet) => voi
 
 describe('Excel de productos Jarvis', () => {
   it.each([
-    ['', '', '', []],
+    ['', '', '', [{ position: 1, name: 'Precio general', price: 0, enabled: true }]],
+    [0, '', '', [{ position: 1, name: 'Precio general', price: 0, enabled: true }]],
     ['', '', 700, [{ position: 3, name: 'Precio 3', price: 700, enabled: true }]],
     [100, '', 700, [{ position: 1, name: 'Precio general', price: 100, enabled: true }, { position: 3, name: 'Precio 3', price: 700, enabled: true }]],
     [100, 200, 300, [{ position: 1, name: 'Precio general', price: 100, enabled: true }, { position: 2, name: 'Precio 2', price: 200, enabled: true }, { position: 3, name: 'Precio 3', price: 300, enabled: true }]],
@@ -81,7 +82,7 @@ describe('Excel de productos Jarvis', () => {
     expect(xml).not.toContain('sqref="A2:A1001"')
     expect(xml).not.toContain('ISTEXT(A2)')
     expect(xml).toContain('errorStyle="stop"')
-    expect(xml).toContain('AND(ISNUMBER(E2),E2&gt;0,ROUND(E2,2)=E2)')
+    expect(xml).toContain('AND(ISNUMBER(E2),E2&gt;=0,ROUND(E2,2)=E2)')
     expect(xml).toContain('topLeftCell="A2"')
     expect(xml).toContain('state="frozen"')
   })
@@ -149,7 +150,7 @@ describe('Excel de productos Jarvis', () => {
   it.each(['1250.50', '1250,50', 1250.5])('interpreta el precio %s sin perder decimales', value => {
     expect(read([['A1', 'Producto', 'Producto', '94', value]])[0].payload?.priceLists[0].price).toBe(1250.5)
   })
-  it.each(['1.250', '1,250', '1.250,50', '$1250', 'abc', 0, -1, 1.001])('rechaza precios ambiguos o inválidos: %s', value => {
+  it.each(['1.250', '1,250', '1.250,50', '$1250', 'abc', -1, 1.001])('rechaza precios ambiguos o inválidos: %s', value => {
     const [row] = read([['A1', 'Producto', 'Producto', '94', value]])
     expect(row.status).toBe('invalid')
     expect(row.payload).toBeUndefined()
@@ -165,11 +166,31 @@ describe('Excel de productos Jarvis', () => {
     { data: ['A1', 'Producto', 'Producto', '94', 100, '', '', '2'] },
     { data: ['A1', 'Producto', 'Producto', '94', 100, '', '', '', 'Tal vez'] },
     { data: ['A1', 'Producto', 'Producto', '94', 100, '', '', '', '', '', 'No'] },
-    { data: ['A1', 'Producto', 'Producto', '94', 100, '', '', '', '', '', '', '', 'Nombre sin precio'] },
   ])('rechaza campos o listas inválidos: $data', ({ data }) => {
     const [row] = read([data])
     expect(row.errors.length).toBeGreaterThan(0)
     expect(row.payload).toBeUndefined()
+  })
+  it.each([undefined, '', '  ', 0, '0', '0,00'])('guarda el precio general en cero para un precio vacío o cero (%s) en la plantilla antigua', price => {
+    const [row] = read([['A1', 'Producto', 'Producto', '94', price]])
+    expect(row.status).toBe('ready')
+    expect(row.payload?.priceLists).toEqual([{ position: 1, name: 'Precio general', price: 0, enabled: true }])
+  })
+  it('guarda cero cuando la plantilla anterior de un precio deja el precio vacío', () => {
+    const book = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([[...PREVIOUS_PRODUCTS_EXCEL_COLUMNS], ['OLD', 'Anterior', 'Producto', '94', '']]), 'Productos')
+    const [row] = readProductsWorkbook(XLSX.write(book, { type: 'array', bookType: 'xlsx' }), catalogs, [])
+    expect(row.status).toBe('ready')
+    expect(row.payload?.priceLists).toEqual([{ position: 1, name: 'Precio general', price: 0, enabled: true }])
+  })
+  it('acepta precios cero en las tres posiciones y mantiene los nombres antiguos con precio vacío', () => {
+    const [row] = read([['A1', 'Producto', 'Producto', '94', '', '', '', '', '', 'General', 'Sí', 0, 'Mayorista', 'Sí', '0,00', '', 'No']])
+    expect(row.errors).toEqual([])
+    expect(row.payload?.priceLists).toEqual([
+      { position: 1, name: 'General', price: 0, enabled: true },
+      { position: 2, name: 'Mayorista', price: 0, enabled: true },
+      { position: 3, name: 'Precio 3', price: 0, enabled: false },
+    ])
   })
   it('detecta duplicados por SKU en el Excel y en Jarvis, conservando las filas originales', () => {
     const rows = readProductsWorkbook(workbook([['A1', 'Uno', 'Producto', '94', 100], [], ['a1', 'Repetido', 'Producto', '94', 100], ['EXISTE', 'Otro', 'Servicio', '94', 100]]), catalogs, [{ sku: 'existe' }])

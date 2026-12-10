@@ -48,6 +48,23 @@ describe('guardado masivo de terceros en Jarvis', () => {
     expect(apiClient.post).not.toHaveBeenCalled()
   })
 
+  it('guarda el mismo documento en sucursales distintas y envía cada código numérico', async () => {
+    const rows = [0, 7].map((branch, index) => ({ ...row('1'), row: index + 2, payload: { ...row('1').payload!, branch_code: branch } }))
+    const result = await saveImportedTerceros(rows, vi.fn())
+    expect(result.map(row => row.status)).toEqual(['saved', 'saved'])
+    expect(apiClient.post).toHaveBeenCalledTimes(2)
+    expect(apiClient.post).toHaveBeenNthCalledWith(1, '/integrations/jarvis/terceros', expect.objectContaining({ document_number: '1', branch_code: 0 }))
+    expect(apiClient.post).toHaveBeenNthCalledWith(2, '/integrations/jarvis/terceros', expect.objectContaining({ document_number: '1', branch_code: 7 }))
+  })
+
+  it('al guardar comprueba duplicados por documento y sucursal contra el servidor', async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({ data: { items: [{ document_type: 'CC', document_number: '1', branch_code: 7 }], total: 1 } })
+    const rows = [0, 7, 8].map((branch, index) => ({ ...row('1'), row: index + 2, payload: { ...row('1').payload!, branch_code: branch } }))
+    const result = await saveImportedTerceros(rows, vi.fn())
+    expect(result.map(row => row.status)).toEqual(['saved', 'duplicate', 'saved'])
+    expect(apiClient.post).toHaveBeenCalledTimes(2)
+  })
+
   it('continúa ante fallos parciales y reintenta solamente las filas no guardadas', async () => {
     vi.mocked(apiClient.post).mockRejectedValueOnce(new Error('Sin conexión'))
     const first = await saveImportedTerceros([row('1'), row('2')], vi.fn())
@@ -119,9 +136,11 @@ describe('guardado masivo de terceros en Jarvis', () => {
     const buffer = await blob.arrayBuffer()
     const book = XLSX.read(buffer, { type: 'array' })
     expect(book.SheetNames).toEqual(['Terceros'])
-    expect(book.Sheets.Terceros.O2.v).toBe('R-99-PN — No aplica')
-    expect(book.Sheets.Terceros.P2.v).toBe('No Responsable de IVA')
-    expect(book.Sheets.Terceros.Q2.v).toBe('05001 — Medellín')
+    expect(book.Sheets.Terceros.M1.v).toBe('Sucursal')
+    expect(book.Sheets.Terceros.M2.v).toBe('')
+    expect(book.Sheets.Terceros.P2.v).toBe('R-99-PN — No aplica')
+    expect(book.Sheets.Terceros.Q2.v).toBe('No Responsable de IVA')
+    expect(book.Sheets.Terceros.R2.v).toBe('05001 — Medellín')
     const archive = CFB.read(new Uint8Array(buffer), { type: 'buffer' })
     const xml = new TextDecoder().decode(new Uint8Array(CFB.find(archive, '/xl/worksheets/sheet1.xml')!.content))
     expect(xml).toContain('<formula1>CiudadesTercero</formula1>')

@@ -242,6 +242,7 @@ export interface JarvisCredentialsStatusResponse {
 }
 
 export interface JarvisTercero {
+  branch_code?: number
   payment_method_id?: number | null
   copy_emails?: string[]
   id: string
@@ -268,6 +269,7 @@ export interface JarvisTercerosListResponse {
 }
 
 export interface CreateJarvisTerceroRequest {
+  branch_code?: number
   payment_method_id?: number
   copy_emails?: string[]
   document_type: JarvisDocumentType

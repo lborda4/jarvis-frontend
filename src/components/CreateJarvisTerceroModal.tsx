@@ -12,6 +12,7 @@ import {
   fetchJarvisMunicipalities,
   fetchJarvisTypeLiabilities,
   fetchJarvisTypeRegimes,
+  fetchJarvisTerceros,
   lookupJarvisTerceroByNit,
 } from '../services/jarvisService'
 import { createSiigoSupplier } from '../services/siigoService'
@@ -33,6 +34,7 @@ import type { SiigoSupplierPersonType } from '../types/siigo'
 import { inferSiigoSupplierIdentity } from '../utils/inferSiigoSupplierIdentity'
 import { entityTypeFromDocumentType, terceroToForm } from '../utils/jarvisTerceroForm'
 import { addCopyEmail } from '../utils/copyEmails'
+import { jarvisBranchError, jarvisTerceroKey } from '../utils/jarvisBranch'
 import { formatMunicipalityLabel, isMunicipalityMatch, matchMunicipalityId } from '../utils/jarvisMunicipality'
 import '../pages/TercerosPage.css'
 import '../pages/InvoiceUpload.css'
@@ -41,6 +43,7 @@ const DEFAULT_TAX_RESPONSIBILITY_CODE = JARVIS_TAX_RESPONSIBILITY.NOT_APPLICABLE
 const DEFAULT_TYPE_REGIME_ID = 2
 
 const EMPTY_FORM: CreateJarvisTerceroRequest = {
+  branch_code: 0,
   document_type: JARVIS_DOCUMENT_TYPE.NIT,
   document_number: '',
   name: '',
@@ -155,6 +158,9 @@ function CreateJarvisTerceroModal({
     [],
   )
   const [typeRegimes, setTypeRegimes] = useState<JarvisTypeRegime[]>([])
+  const [existingTerceros, setExistingTerceros] = useState<JarvisTercero[]>([])
+  const branchError = jarvisBranchError(form.branch_code ?? 0)
+  const duplicateBranch = provider === 'JARVIS' && existingTerceros.some(item => item.id !== editingTercero?.id && jarvisTerceroKey(item.document_type, item.document_number, item.branch_code) === jarvisTerceroKey(form.document_type, form.document_number, form.branch_code))
   const [municipalities, setMunicipalities] = useState<JarvisMunicipality[]>([])
   const municipalitiesRef = useRef(municipalities)
   useEffect(() => { municipalitiesRef.current = municipalities }, [municipalities])
@@ -275,11 +281,12 @@ function CreateJarvisTerceroModal({
 
     void (async () => {
       try {
-        const [liabilitiesResponse, municipalitiesResponse, regimesResponse] =
+        const [liabilitiesResponse, municipalitiesResponse, regimesResponse, tercerosResponse] =
           await Promise.all([
             fetchJarvisTypeLiabilities(),
             fetchJarvisMunicipalities(),
             fetchJarvisTypeRegimes(),
+            provider === 'JARVIS' ? fetchJarvisTerceros(undefined, { force: true }) : Promise.resolve({ items: [] }),
           ])
         if (cancelled) {
           return
@@ -289,6 +296,7 @@ function CreateJarvisTerceroModal({
         const municipalityItems = municipalitiesResponse.items ?? []
         const regimeItems = (regimesResponse.items ?? []).filter(item => item.code === '48' || item.code === '49')
         setTypeLiabilities(items)
+        setExistingTerceros(tercerosResponse.items)
         setMunicipalities(municipalityItems)
         setTypeRegimes(regimeItems)
         const defaultCode = resolveDefaultTaxResponsibilityCode(items)
@@ -345,6 +353,10 @@ function CreateJarvisTerceroModal({
   const handleCreate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (isSaving || isLookingUpNit) return
+    if (provider === 'JARVIS' && (branchError || duplicateBranch)) {
+      setErrorMessage(branchError || `El tercero ya está creado con ese documento y la sucursal ${form.branch_code ?? 0}.`)
+      return
+    }
     if (!typeRegimes.some(item => item.id === form.type_regime_id) || !typeLiabilities.some(item => item.code === form.tax_responsibility)) {
       setErrorMessage('Espera a que carguen las tablas maestras y selecciona un régimen y una responsabilidad válidos.')
       return
@@ -359,6 +371,7 @@ function CreateJarvisTerceroModal({
     try {
       if (expectedCompanyId !== undefined && expectedCompanyId !== getActiveCompanyId()) throw new Error('La empresa activa cambió. Vuelve a cargar el archivo.')
       const payload: CreateJarvisTerceroRequest = {
+        ...(provider === 'JARVIS' ? { branch_code: form.branch_code ?? 0 } : {}),
         document_type: form.document_type,
         document_number: form.document_number.trim(),
         name: form.name.trim(),
@@ -605,6 +618,14 @@ function CreateJarvisTerceroModal({
               />
             </div>
 
+            {provider === 'JARVIS' && <div className="terceros-page__field">
+              <label htmlFor="tercero-branch-code">Sucursal</label>
+              <input id="tercero-branch-code" type="number" min="0" max="2147483647" step="1"
+                value={form.branch_code ?? 0} onChange={event => setForm(current => ({ ...current, branch_code: Number(event.target.value) }))}
+                disabled={isSaving || isLookingUpNit} required aria-invalid={Boolean(branchError || duplicateBranch)} aria-describedby="tercero-branch-help" />
+              <small id="tercero-branch-help">Usa 0 para la sucursal principal. Otro número permite crear una sucursal del mismo documento.</small>
+              {(branchError || duplicateBranch) && <small className="terceros-page__copy-email-error" role="alert">{branchError || `El tercero ya está creado con ese documento y la sucursal ${form.branch_code ?? 0}.`}</small>}
+            </div>}
             <div className="terceros-page__field">
               <label htmlFor="tercero-entity-type">Persona o empresa</label>
               <select
@@ -831,7 +852,7 @@ function CreateJarvisTerceroModal({
             >
               Cancelar
             </Button>
-            <Button type="submit" variant="primary" disabled={isSaving || isLookingUpNit}>
+            <Button type="submit" variant="primary" disabled={isSaving || isLookingUpNit || (provider === 'JARVIS' && Boolean(branchError || duplicateBranch))}>
               {isSaving ? 'Guardando...' : editingTercero ? 'Guardar cambios' : 'Crear'}
             </Button>
           </div>

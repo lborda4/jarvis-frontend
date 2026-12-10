@@ -33,7 +33,7 @@ export async function createSupportImportSuppliers(selected: ImportSupplier[], c
   checkCompany()
   const suppliers = [...existing.items]
   const failures: string[] = []
-  const attempted = new Set(suppliers.map(supplier => supportSupplierKey(supplier.document_type, supplier.document_number)))
+  const attempted = new Set(suppliers.filter(supplier => !supplier.branch_code).map(supplier => supportSupplierKey(supplier.document_type, supplier.document_number)))
   for (const payload of payloads) {
     checkCompany()
     const key = supportSupplierKey(payload.document_type, payload.document_number)

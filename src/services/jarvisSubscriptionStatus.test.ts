@@ -1,13 +1,15 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { apiClient } from './apiClient'
-import { fetchJarvisSubscriptionStatus } from './jarvisService'
+import { fetchJarvisSubscriptionStatus, saveJarvisCredentials } from './jarvisService'
+import type { SaveJarvisCredentialsRequest } from '../types/jarvis'
 import { companyQueryKey, invalidateQueryCache, isCachedQueryFresh, peekCachedQuery, setActiveCompanyId, setCachedQuery } from './queryCache'
 
-vi.mock('./apiClient', () => ({ apiClient: { get: vi.fn() } }))
+vi.mock('./apiClient', () => ({ apiClient: { get: vi.fn(), post: vi.fn() } }))
 const subscription = { status: 'ACTIVE', startedAt: null, documentLimit: 100, documentsUsed: 5, remaining: 95, includedDocumentTypes: [], plan: null }
 beforeEach(() => {
   vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-12T00:00:00Z'))
   vi.mocked(apiClient.get).mockReset().mockResolvedValue({ data: subscription })
+  vi.mocked(apiClient.post).mockReset().mockResolvedValue({ data: { success: true } })
   invalidateQueryCache(); setActiveCompanyId('company-a')
 })
 afterEach(() => { vi.useRealTimers() })
@@ -61,4 +63,17 @@ it('no conserva fallos como respuestas exitosas y permite reintentar sin borrar 
   await expect(fetchJarvisSubscriptionStatus()).rejects.toThrow('offline')
   await expect(fetchJarvisSubscriptionStatus()).resolves.toEqual(subscription)
   expect(apiClient.get).toHaveBeenCalledTimes(2)
+})
+
+it.each([false, true])('al guardar la configuración invalida el cupo y el estado aunque falle la confirmación externa (%s)', async failure => {
+  const credentialsKey = companyQueryKey(['jarvis', 'credentials-status'])
+  const subscriptionKey = companyQueryKey(['jarvis', 'subscription-status'])
+  setCachedQuery(credentialsKey, { configured: false })
+  setCachedQuery(subscriptionKey, { ...subscription, documentLimit: 50, remaining: 50 })
+  if (failure) vi.mocked(apiClient.post).mockRejectedValueOnce(new Error('Pendiente en NextPyme'))
+  const save = saveJarvisCredentials({} as SaveJarvisCredentialsRequest)
+  if (failure) await expect(save).rejects.toThrow('Pendiente en NextPyme')
+  else await expect(save).resolves.toMatchObject({ success: true })
+  expect(peekCachedQuery(credentialsKey)).toBeUndefined()
+  expect(peekCachedQuery(subscriptionKey)).toBeUndefined()
 })

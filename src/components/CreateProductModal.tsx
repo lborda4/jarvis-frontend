@@ -363,8 +363,8 @@ function ProductForm({
     // se usa el placeholder (defaultPriceListName) como valor real al
     // enviar — no hace falta validarlo acá.
     form.priceLists.forEach((list) => {
-      if (list.enabled && (!Number.isFinite(parsePrice(list.price)) || parsePrice(list.price) <= 0)) {
-        errors[`priceValue-${list.id}`] = 'El precio de venta debe ser mayor a 0.'
+      if (list.enabled && (!Number.isFinite(parsePrice(list.price)) || parsePrice(list.price) < 0)) {
+        errors[`priceValue-${list.id}`] = 'El precio de venta debe ser cero o positivo.'
       }
     })
 

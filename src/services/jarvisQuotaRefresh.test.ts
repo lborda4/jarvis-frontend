@@ -17,6 +17,15 @@ beforeEach(() => {
 afterEach(() => { stop?.(); stop = undefined; vi.useRealTimers(); vi.unstubAllGlobals() })
 
 describe('actualizaciones de cupo', () => {
+  it('actualiza el cupo al guardar la configuración inicial que habilita los documentos', async () => {
+    const refresh = vi.fn().mockResolvedValue(undefined)
+    stop = observeJarvisQuota(refresh)
+    await vi.advanceTimersByTimeAsync(1000)
+    refresh.mockClear()
+    await apiClient.post('/integrations/jarvis/credentials')
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(refresh).toHaveBeenCalledExactlyOnceWith(true)
+  })
   it('agrupa envíos cercanos y conserva la actualización forzada frente a eventos de foco', async () => {
     const refresh = vi.fn().mockResolvedValue(undefined)
     stop = observeJarvisQuota(refresh)
@@ -34,13 +43,13 @@ describe('actualizaciones de cupo', () => {
     expect(refresh).toHaveBeenLastCalledWith(true)
   })
 
-  it('no actualiza cupo por guardar empleados, terceros, configuración, borradores o consultar documentos', async () => {
+  it('no actualiza cupo por guardar empleados, terceros, resoluciones, borradores o consultar documentos', async () => {
     const refresh = vi.fn().mockResolvedValue(undefined)
     stop = observeJarvisQuota(refresh)
     await vi.advanceTimersByTimeAsync(1000)
     refresh.mockClear()
     await Promise.all([
-      apiClient.post('/integrations/jarvis/credentials'),
+      apiClient.post('/integrations/jarvis/resolutions'),
       apiClient.post('/integrations/jarvis/resolutions'),
       apiClient.post('/integrations/jarvis/resolutions/parse'),
       apiClient.post('/integrations/jarvis/terceros/lookup-nit'),

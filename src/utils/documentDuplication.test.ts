@@ -7,7 +7,7 @@ const invoice: JarvisInvoiceDetail = {
   customerName: 'Cliente', customerIdentification: '123', currency: 'COP', total: '214.20',
   cufe: 'original-cufe', status: 'SENT', sentAt: '2026-10-06',
   sourceRequest: {
-    number: 21, prefix: 'FE', issueDate: '2026-10-06', customerDocumentType: 'NIT', customerIdentification: '123',
+    number: 21, prefix: 'FE', issueDate: '2026-10-06', customerDocumentType: 'NIT', customerIdentification: '123', customerBranchCode: 7,
     observations: 'Servicio mensual', headNote: 'Encabezado', footNote: 'Pie', sellerIds: ['seller'],
     attachmentDraftId: 'old-draft', billingReference: { number: 'FE1', uuid: 'old', issueDate: '2026-01-01' },
     items: [{ code: 'ABC', description: 'Servicio', quantity: 2, unitValue: 100, discount: 20, taxAmount: 34.2, taxId: 1, notes: 'Detalle', retention: { id: 6, type: 'ReteRenta', percentage: 2.5 } }],
@@ -24,7 +24,7 @@ describe('duplicar factura o documento soporte', () => {
   it('conserva los datos y el plazo sin reutilizar consecutivos, referencias ni adjuntos del original', () => {
     const original = structuredClone(invoice)
     const copy = duplicateInvoicePrefill(invoice, [], '2026-11-06')
-    expect(copy.request).toMatchObject({ issueDate: '2026-11-06', observations: 'Servicio mensual', headNote: 'Encabezado', footNote: 'Pie', sellerIds: ['seller'], payment: { due_date: '2026-12-06' } })
+    expect(copy.request).toMatchObject({ issueDate: '2026-11-06', customerBranchCode: 7, observations: 'Servicio mensual', headNote: 'Encabezado', footNote: 'Pie', sellerIds: ['seller'], payment: { due_date: '2026-12-06' } })
     expect(copy.request.items).toEqual(invoice.sourceRequest!.items)
     expect(copy.request.paymentBreakdown).toEqual(invoice.sourceRequest!.paymentBreakdown)
     expect(copy.lines[0]).toMatchObject({ quantity: '2', unitValue: '100', discount: '20', taxPercent: '19', notes: 'Detalle' })

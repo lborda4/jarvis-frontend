@@ -28,7 +28,7 @@ export async function saveImportedTerceros(
   const company = getActiveCompanyId()
   const existing = await fetchJarvisTerceros(undefined, { force: true })
   if (company !== getActiveCompanyId()) throw new Error('La empresa activa cambió. Vuelve a cargar el archivo.')
-  const seen = new Set(existing.items.map(item => terceroImportKey(item.document_type, item.document_number)))
+  const seen = new Set(existing.items.map(item => terceroImportKey(item.document_type, item.document_number, item.branch_code)))
   const result = rows.map(row => ({ ...row }))
   let next = 0
   async function worker() {
@@ -36,10 +36,10 @@ export async function saveImportedTerceros(
       const index = next++
       const row = result[index]
       if (row.status !== 'ready' && row.status !== 'failed') continue
-      const key = terceroImportKey(row.documentType, row.documentNumber)
+      const key = terceroImportKey(row.documentType, row.documentNumber, row.payload?.branch_code)
       let update: TerceroImportRow
       if (seen.has(key)) {
-        update = { ...row, status: 'duplicate', message: 'El tercero ya existe en Jarvis.' }
+        update = { ...row, status: 'duplicate', message: `El tercero ya existe en Jarvis con la sucursal ${row.payload?.branch_code ?? 0}.` }
       } else {
         seen.add(key)
         try {

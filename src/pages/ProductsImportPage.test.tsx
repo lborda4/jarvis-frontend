@@ -6,6 +6,7 @@ import ProductListPage from './ProductListPage'
 import { companyQueryKey, setActiveCompanyId, setCachedQuery } from '../services/queryCache'
 
 vi.mock('../components/CreateProductModal', () => ({ default: () => null }))
+vi.mock('../components/CreationTutorial', () => ({ default: () => null }))
 beforeEach(() => {
   setActiveCompanyId('products-company')
   setCachedQuery(companyQueryKey(['products', 'list']), { items: [], total: 0 })

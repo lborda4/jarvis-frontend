@@ -372,6 +372,9 @@ function JarvisIntegrationSettings() {
                   Esta información se guarda en la integración Jarvis de su
                   empresa.
                 </p>
+                <p className="settings-card__description">
+                  Guardar la configuración inicial confirma el pago del pedido y habilita en NextPyme el total de documentos disponibles más uno de reserva.
+                </p>
 
                 <AuthCompanyDisplay />
 

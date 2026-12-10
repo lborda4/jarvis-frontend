@@ -119,10 +119,10 @@ export default function TercerosImportPage() {
       <p role="status">Seleccionados: {selectedCount} de {pending} pendientes válidos.</p>
       <div className="terceros-import__table-wrap" tabIndex={0} aria-label="Revisión de terceros del Excel">
         <table className="integration-table">
-          <thead><tr><th scope="col"><ImportSelectionCheckbox label="Seleccionar todos los registros válidos" checked={selection.allSelected} indeterminate={selection.someSelected} disabled={busy || selection.noneAvailable} onChange={selection.toggleAll} /></th><th>Fila</th><th>Documento</th><th>Nombre / razón social</th><th>Resultado</th></tr></thead>
+          <thead><tr><th scope="col"><ImportSelectionCheckbox label="Seleccionar todos los registros válidos" checked={selection.allSelected} indeterminate={selection.someSelected} disabled={busy || selection.noneAvailable} onChange={selection.toggleAll} /></th><th>Fila</th><th>Documento</th><th>Sucursal</th><th>Nombre / razón social</th><th>Resultado</th></tr></thead>
           <tbody>{visible.map(row => <tr key={row.row}>
             <td><ImportSelectionCheckbox label={`Seleccionar fila ${row.row}`} checked={selection.isSelected(row)} disabled={busy || !selection.isEligible(row)} onChange={() => selection.toggle(row)} /></td>
-            <td>{row.row}</td><td>{row.documentType} {row.documentNumber}</td><td>{row.name || '—'}</td>
+            <td>{row.row}</td><td>{row.documentType} {row.documentNumber}</td><td>{row.payload?.branch_code ?? '—'}</td><td>{row.name || '—'}</td>
             <td><strong className={`terceros-import__status terceros-import__status--${row.status}`}>{statusLabels[row.status]}</strong>
               {row.errors.length > 0 ? <ul>{row.errors.map(message => <li key={message}>{message}</li>)}</ul> : row.message && <span>{row.message}</span>}
             </td>

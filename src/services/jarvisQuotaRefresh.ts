@@ -4,7 +4,7 @@ import { apiClient } from './apiClient'
 export function affectsJarvisQuota(config?: { method?: string; url?: string }): boolean {
   if (config?.method?.toLowerCase() !== 'post') return false
   const path = config.url?.split('?')[0].replace(/\/$/, '') ?? ''
-  return /^\/integrations\/jarvis\/(?:invoices|support-documents(?:\/(?:manual|issue))?|radian\/events|documents\/(?:prepare|resume)|payroll\/(?:documents\/[^/]+|months\/[^/]+\/employees\/[^/]+)\/send)$/.test(path)
+  return /^\/integrations\/jarvis\/(?:credentials|invoices|support-documents(?:\/(?:manual|issue))?|radian\/events|documents\/(?:prepare|resume)|payroll\/(?:documents\/[^/]+|months\/[^/]+\/employees\/[^/]+)\/send)$/.test(path)
 }
 
 /** Also pick up purchases applied by administration in another session. */

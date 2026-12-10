@@ -17,6 +17,7 @@ export function entityTypeFromDocumentType(
 
 export function terceroToForm(tercero: JarvisTercero): CreateJarvisTerceroRequest {
   return {
+    branch_code: tercero.branch_code ?? 0,
     document_type: JARVIS_DOCUMENT_TYPE_OPTIONS.find((option) => option.value === tercero.document_type)?.value ?? 'NIT',
     document_number: tercero.document_number,
     name: tercero.name,

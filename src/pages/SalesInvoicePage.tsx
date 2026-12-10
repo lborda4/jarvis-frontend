@@ -56,6 +56,7 @@ import { useIntegrationSetup } from '../context/IntegrationSetupContext'
 import { fetchProducts, type ProductResponse } from '../services/productService'
 import { getSalesInvoicePrices } from '../utils/salesInvoicePrices'
 import type { InvoiceDraftState, InvoiceDraftLine as LineItem, InvoiceDraftCustomer as InvoiceCustomer } from '../types/invoiceDraft'
+import { jarvisCustomerLabel } from '../utils/jarvisBranch'
 import type { JarvisTercero } from '../types/jarvis'
 import {
   buildSalesInvoiceTaxOptions,
@@ -342,7 +343,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
   const filteredCustomers = (() => {
     const query = customerQuery.trim().toLowerCase()
     if (!query) return allCustomers
-    if (selectedCustomer && `${selectedCustomer.document_number} — ${selectedCustomer.name}`.toLowerCase() === query) return [selectedCustomer]
+    if (selectedCustomer && jarvisCustomerLabel(selectedCustomer).toLowerCase() === query) return [selectedCustomer]
     return allCustomers.filter((item) => item.name.toLowerCase().includes(query) || item.document_number.toLowerCase().includes(query))
   })()
 
@@ -467,8 +468,8 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
           if (attachmentBlob && source.sourceRequest?.attachment) {
             setAttachedFile(new File([attachmentBlob], source.sourceRequest.attachment.name, { type: source.sourceRequest.attachment.mimeType }))
           }
-          setSelectedCustomer({ id: `invoice:${source.id}`, document_type: request.customerDocumentType, document_number: request.customerIdentification, name: request.customerName || source.customerName })
-          setCustomerQuery(`${request.customerIdentification} — ${request.customerName || source.customerName}`)
+          setSelectedCustomer({ id: `invoice:${source.id}`, document_type: request.customerDocumentType, document_number: request.customerIdentification, name: request.customerName || source.customerName, branch_code: request.customerBranchCode ?? 0 })
+          setCustomerQuery(jarvisCustomerLabel({ document_number: request.customerIdentification, name: request.customerName || source.customerName, branch_code: request.customerBranchCode }))
           setIssueDate(today); setDueDate(request.payment?.due_date ?? today)
           setCurrency(request.currency || source.currency)
           setTaxes(prefill.taxes)
@@ -499,8 +500,8 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
           if (prefill.request) {
             const request = prefill.request
             if (debitNote) setGeneralDiscount(String(request.discountAmount ?? 0))
-            setSelectedCustomer({ id: `invoice:${source.id}`, document_type: request.customerDocumentType, document_number: request.customerIdentification, name: request.customerName || source.customerName })
-            setCustomerQuery(`${request.customerIdentification} — ${request.customerName || source.customerName}`)
+            setSelectedCustomer({ id: `invoice:${source.id}`, document_type: request.customerDocumentType, document_number: request.customerIdentification, name: request.customerName || source.customerName, branch_code: request.customerBranchCode ?? 0 })
+            setCustomerQuery(jarvisCustomerLabel({ document_number: request.customerIdentification, name: request.customerName || source.customerName, branch_code: request.customerBranchCode }))
             setLines(prefill.lines.length ? prefill.lines : [createEmptyLine()])
             setNotes(request.observations ?? ''); setHeadNote(request.headNote ?? ''); setFootNote(request.footNote ?? '')
             const paymentPrefill = resolveInvoicePaymentPrefill(request.payment, savedPaymentMethods.items, catalogs.paymentForms ?? [])
@@ -541,8 +542,8 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
       if (prefill.request) {
         const request = prefill.request
         if (debitNote) setGeneralDiscount(String(request.discountAmount ?? 0))
-        setSelectedCustomer({ id: `invoice:${source.id}`, document_type: request.customerDocumentType, document_number: request.customerIdentification, name: request.customerName || source.customerName })
-        setCustomerQuery(`${request.customerIdentification} — ${request.customerName || source.customerName}`)
+        setSelectedCustomer({ id: `invoice:${source.id}`, document_type: request.customerDocumentType, document_number: request.customerIdentification, name: request.customerName || source.customerName, branch_code: request.customerBranchCode ?? 0 })
+        setCustomerQuery(jarvisCustomerLabel({ document_number: request.customerIdentification, name: request.customerName || source.customerName, branch_code: request.customerBranchCode }))
         setNotes(request.observations ?? ''); setHeadNote(request.headNote ?? ''); setFootNote(request.footNote ?? '')
       } else {
         setSelectedCustomer(null)
@@ -596,7 +597,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
 
   const selectCustomer = useCallback((tercero: InvoiceCustomer) => {
     setSelectedCustomer(tercero)
-    setCustomerQuery(`${tercero.document_number} — ${tercero.name}`)
+    setCustomerQuery(jarvisCustomerLabel(tercero))
     setIsCustomerMenuOpen(false)
     setFieldErrors((current) => { const next = { ...current }; delete next.customer; return next })
   }, [])
@@ -778,6 +779,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
       ...(!isNote && !supportDocument ? { paymentBreakdown: buildPaymentBreakdown(payments, paymentMethods) } : {}),
       customerDocumentType: selectedCustomer.document_type,
       customerIdentification: selectedCustomer.document_number,
+      customerBranchCode: selectedCustomer.branch_code ?? 0,
       customerName: selectedCustomer.name,
       currency,
       ...(debitNote ? { discountAmount: parseAmount(generalDiscount) } : {}),
@@ -1004,7 +1006,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
                               onClick={() => selectCustomer(item)}
                             >
                               <strong>{item.name}</strong>
-                              <span>{item.document_type} {item.document_number}{item.check_digit ? `-${item.check_digit}` : ''}</span>
+                              <span>{item.document_type} {item.document_number}{item.check_digit ? `-${item.check_digit}` : ''} · Sucursal {item.branch_code ?? 0}</span>
                             </button>
                           </li>
                         ))}

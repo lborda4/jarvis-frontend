@@ -253,6 +253,7 @@ function TercerosPage() {
                 <tr>
                   <th>Nombre</th>
                   <th>Documento</th>
+                  <th>Sucursal</th>
                   <th>Tipo</th>
                   <th>Régimen</th>
                   <th>Contacto</th>
@@ -272,6 +273,7 @@ function TercerosPage() {
                       {item.document_type} {item.document_number}
                       {item.check_digit ? `-${item.check_digit}` : ''}
                     </td>
+                    <td>{item.branch_code ?? 0}</td>
                     <td>{formatEntityType(item.entity_type)}</td>
                     <td>{formatTaxRegime(item)}</td>
                     <td>

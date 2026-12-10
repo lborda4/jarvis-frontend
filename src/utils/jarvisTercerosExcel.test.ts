@@ -17,6 +17,7 @@ function workbook(rows: unknown[][], edit?: (sheet: XLSX.WorkSheet, book: XLSX.W
   return XLSX.write(book, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer
 }
 const read = (rows: unknown[][]) => readTercerosWorkbook(workbook(rows), catalogs, [])
+const branchRow = (branch?: unknown) => ['NIT', '900123456', 'Empresa', '', '', '', '', '05001', '', '', '', '', branch]
 function modernWorkbook(rows: unknown[][], edit?: (sheet: XLSX.WorkSheet) => void, options = catalogs) {
   const book = createTercerosTemplate(options)
   XLSX.utils.sheet_add_aoa(book.Sheets.Terceros, rows, { origin: 'A2' })
@@ -25,16 +26,72 @@ function modernWorkbook(rows: unknown[][], edit?: (sheet: XLSX.WorkSheet) => voi
 }
 
 describe('plantilla e importación Excel de terceros Jarvis', () => {
+  it.each([undefined, '', '  ', 0, '0', 7, '007', 2147483647])('importa sucursal opcional %s como número', branch => {
+    const [row] = readTercerosWorkbook(modernWorkbook([branchRow(branch)]), catalogs, [])
+    expect(row.status).toBe('ready')
+    expect(row.payload?.branch_code).toBe(Number(branch ?? 0))
+  })
+
+  it.each([-1, 1.5, '1.5', 'ABC', '1e3', '1 2', 2147483648, '99999999999999999999', true])('rechaza la sucursal inválida %s sin permitir guardarla', branch => {
+    const [row] = readTercerosWorkbook(modernWorkbook([branchRow(branch)]), catalogs, [])
+    expect(row.status).toBe('invalid')
+    expect(row.errors).toContain('La sucursal debe ser un número entero entre 0 y 2147483647.')
+    expect(row.payload).toBeUndefined()
+  })
+
+  it('rechaza fórmulas y errores de Excel en sucursal', () => {
+    const file = modernWorkbook([branchRow(1), branchRow(2)], sheet => {
+      sheet.M2 = { t: 'n', v: 1, f: '1+0' }
+      sheet.M3 = { t: 'e', v: 7 }
+    })
+    const rows = readTercerosWorkbook(file, catalogs, [])
+    expect(rows.every(row => row.status === 'invalid' && row.payload === undefined)).toBe(true)
+    expect(rows.every(row => row.errors.some(error => error.includes('fórmulas')))).toBe(true)
+  })
+
+  it('permite el mismo NIT en distintas sucursales y omite solo documento y sucursal repetidos', () => {
+    const file = modernWorkbook([branchRow(), branchRow(0), branchRow(1), branchRow('001'), branchRow(7), branchRow(8)])
+    const rows = readTercerosWorkbook(file, catalogs, [{ document_type: 'NIT', document_number: '900123456', branch_code: 7 }])
+    expect(rows.map(row => row.status)).toEqual(['ready', 'duplicate', 'ready', 'duplicate', 'duplicate', 'ready'])
+    expect(rows.map(row => row.payload?.branch_code)).toEqual([0, 0, 1, 1, 7, 8])
+    expect(rows[4].message).toContain('sucursal 7')
+  })
+
+  it('acepta la plantilla anterior con ciudad obligatoria sin interpretar sus catálogos ocultos como sucursal', () => {
+    const book = XLSX.utils.book_new()
+    const sheet = XLSX.utils.aoa_to_sheet([TERCEROS_EXCEL_COLUMNS.slice(0, 12), branchRow().slice(0, 12)])
+    sheet.M2 = { t: 's', v: 'NIT' }
+    sheet.M3 = { t: 's', v: 'CC' }
+    sheet['!cols'] = Array.from({ length: 13 }, (_, index) => ({ hidden: index === 12 }))
+    sheet['!ref'] = 'A1:M3'
+    XLSX.utils.book_append_sheet(book, sheet, 'Terceros')
+    const file = XLSX.write(book, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer
+    const rows = readTercerosWorkbook(file, catalogs, [])
+    expect(rows).toHaveLength(1)
+    expect(rows[0].payload?.branch_code).toBe(0)
+  })
+
+  it('una sucursal distinta no impide importar el tercero principal de sucursal cero', () => {
+    const file = workbook([['NIT', '900123456', 'Principal']])
+    const existing = [{ document_type: 'NIT', document_number: '900123456', branch_code: 7 }]
+    expect(readTercerosWorkbook(file, catalogs, existing)[0].status).toBe('ready')
+    expect(readTercerosWorkbook(file, catalogs, [{ ...existing[0], branch_code: 0 }])[0].status).toBe('duplicate')
+  })
   it('genera una sola hoja vacía con cuatro campos obligatorios y catálogos ocultos', () => {
     const buffer = createTercerosTemplateFile(catalogs)
     const book = XLSX.read(buffer, { type: 'array', cellNF: true, cellStyles: true })
     expect(book.SheetNames).toEqual(['Terceros'])
-    expect(TERCEROS_EXCEL_COLUMNS).toHaveLength(12)
+    expect(TERCEROS_EXCEL_COLUMNS).toHaveLength(13)
     expect(TERCEROS_EXCEL_COLUMNS.filter(column => column.endsWith('*'))).toHaveLength(4)
     expect(book.Sheets.Terceros.B2.z).toBe('@')
     expect(book.Sheets.Terceros.B1001.z).toBe('@')
-    expect(book.Sheets.Terceros.Q2.v).toBe('05001 — Medellín')
-    expect(book.Sheets.Terceros['!cols']?.slice(12, 17).every(column => column.hidden)).toBe(true)
+    expect(book.Sheets.Terceros.M1.v).toBe('Sucursal')
+    expect(book.Sheets.Terceros.M2.v).toBe('')
+    expect(book.Sheets.Terceros.M2.z).toBe('0')
+    expect(book.Sheets.Terceros.M1001.v).toBe('')
+    expect(book.Sheets.Terceros['!autofilter']?.ref).toBe('A1:M1001')
+    expect(book.Sheets.Terceros.R2.v).toBe('05001 — Medellín')
+    expect(book.Sheets.Terceros['!cols']?.slice(13, 18).every(column => column.hidden)).toBe(true)
     expect(() => readTercerosWorkbook(buffer, catalogs, [])).toThrow('está vacía')
   })
 
@@ -44,7 +101,8 @@ describe('plantilla e importación Excel de terceros Jarvis', () => {
     const xml = new TextDecoder().decode(new Uint8Array(CFB.find(archive, '/xl/worksheets/sheet1.xml')!.content))
     for (const name of ['DocumentosTercero', 'PersonasTercero', 'ResponsabilidadesTercero', 'RegimenesTercero', 'CiudadesTercero']) expect(xml).toContain(`<formula1>${name}</formula1>`)
     for (const column of ['A', 'E', 'F', 'G', 'H']) expect(xml).toContain(`sqref="${column}2:${column}1001"`)
-    expect(xml).toContain('<dataValidations count="8">')
+    expect(xml).toContain('<dataValidations count="9">')
+    expect(xml).toMatch(/<dataValidation type="whole" operator="between" allowBlank="1"[^>]*sqref="M2:M1001"><formula1>0<\/formula1><formula2>2147483647<\/formula2>/)
     expect(xml).toContain('errorStyle="stop"')
     expect(xml).toContain('state="frozen"')
   })
@@ -78,21 +136,21 @@ describe('plantilla e importación Excel de terceros Jarvis', () => {
     const rows = readTercerosWorkbook(buffer, options, [])
     expect(rows).toHaveLength(1)
     expect(rows[0].payload?.municipality_id).toBe(1100)
-    const visibleCatalog = modernWorkbook([], sheet => { sheet['!cols']![12].hidden = false })
+    const visibleCatalog = modernWorkbook([], sheet => { sheet['!cols']![13].hidden = false })
     expect(() => readTercerosWorkbook(visibleCatalog, catalogs, [])).toThrow('formato')
   })
 
   it('importa solo los obligatorios con los mismos valores por defecto que el formulario', () => {
     const rows = read([['NIT', '900123456', 'Empresa de prueba'], ['cc', '0012345', 'Persona de prueba']])
     expect(rows.map(row => row.status)).toEqual(['ready', 'ready'])
-    expect(rows[0].payload).toEqual({ document_type: 'NIT', document_number: '900123456', name: 'Empresa de prueba', entity_type: 'legal_entity', tax_responsibility: 'R-99-PN', tax_regime: '49', type_regime_id: 2, copy_emails: [] })
+    expect(rows[0].payload).toEqual({ document_type: 'NIT', document_number: '900123456', name: 'Empresa de prueba', branch_code: 0, entity_type: 'legal_entity', tax_responsibility: 'R-99-PN', tax_regime: '49', type_regime_id: 2, copy_emails: [] })
     expect(rows[1].payload).toMatchObject({ document_type: 'CC', document_number: '0012345', entity_type: 'natural_person' })
   })
 
   it('conserva todos los datos opcionales y resuelve DANE y régimen a los identificadores de Jarvis', () => {
     const [row] = read([['NIT', '900123456', ' Empresa ', '7', 'Persona natural', 'O-13', 'Responsable de IVA', '05001', 'CLIENTE@example.com', '03123456', 'Calle 1 # 2-3', 'copia@example.com;CLIENTE@example.com;copia@example.com']])
     expect(row.errors).toEqual([])
-    expect(row.payload).toEqual({ document_type: 'NIT', document_number: '900123456', name: 'Empresa', check_digit: '7', entity_type: 'natural_person', tax_responsibility: 'O-13', tax_regime: '48', type_regime_id: 1, municipality_id: 149, email: 'cliente@example.com', phone: '03123456', address: 'Calle 1 # 2-3', copy_emails: ['copia@example.com'] })
+    expect(row.payload).toEqual({ document_type: 'NIT', document_number: '900123456', name: 'Empresa', branch_code: 0, check_digit: '7', entity_type: 'natural_person', tax_responsibility: 'O-13', tax_regime: '48', type_regime_id: 1, municipality_id: 149, email: 'cliente@example.com', phone: '03123456', address: 'Calle 1 # 2-3', copy_emails: ['copia@example.com'] })
   })
 
   it('acepta el código DANE numérico de Excel sin confundirlo con el ID interno', () => {
