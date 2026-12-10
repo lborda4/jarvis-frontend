@@ -31,6 +31,7 @@ import Button from '../components/Button'
 import { invoiceNoteBlockReasonByCufe } from '../services/invoiceNoteEligibility'
 import { getColombiaToday } from '../utils/colombiaDate'
 import DocumentNotice from '../components/DocumentNotice'
+import Banner from '../components/Banner'
 import DocumentSendOverlay from '../components/DocumentSendOverlay'
 import JarvisProductSearch from '../components/JarvisProductSearch'
 import { getApiErrorMessage } from '../services/apiClient'
@@ -189,6 +190,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
   const [draftLoaded, setDraftLoaded] = useState(!draftId)
   const draftIdRef = useRef(draftId ?? crypto.randomUUID())
   const [draftNumbering, setDraftNumbering] = useState<InvoiceDraftNumbering>()
+  const [draftEditingError, setDraftEditingError] = useState('')
   const hydratedDraftRef = useRef<string | null>(null)
   const [sourceWarning, setSourceWarning] = useState('')
   const [billingNumber, setBillingNumber] = useState('')
@@ -382,7 +384,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
     let cancelled = false
     async function loadCatalogs() {
       if (duplicateId) { setSourceLoading(true); setDuplicateLoaded(false) }
-      if (draftId) setDraftLoaded(false)
+      if (draftId) { setDraftLoaded(false); setSourceLoading(true) }
       try {
         const [catalogs, jarvisStatus, savedTaxes, savedPaymentMethods, source, siigoStatus, draft] = await Promise.all([
           fetchJarvisCatalogs(),
@@ -432,12 +434,14 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
         else if (creditNote) setResolutionPrefix('NC')
         if (draft && draft.documentKind !== documentKind) throw new Error('El borrador corresponde a otro tipo de documento.')
         if (draft) {
-          if (draft.numbering && draft.numbering.status !== 'RESERVED') throw new Error('Este borrador ya fue enviado o tiene un envío por confirmar. Revisa el historial antes de continuar.')
           setDraftNumbering(draft.numbering)
           const state = draft.state
-          if (state.importDelivery) throw new Error(state.importDelivery.status === 'sent'
+          setDraftEditingError(state.importDelivery ? (state.importDelivery.status === 'sent'
             ? 'Este documento ya fue enviado a la DIAN desde la carga masiva. Consúltalo en el historial.'
             : 'Este documento tiene un envío masivo por confirmar. Revisa el historial antes de realizar otro envío.')
+            : draft.numbering && draft.numbering.status !== 'RESERVED'
+              ? 'Este borrador ya fue enviado o tiene un envío por confirmar. Puedes consultar sus datos, pero debes revisar el historial antes de editarlo o enviarlo de nuevo.'
+              : '')
           setDraftSourceInvoiceId(state.sourceInvoiceId ?? null)
           setStoredAttachment(state.attachment ?? null); setAttachedFile(null); setAttachmentRemoved(false)
           setStoredAttachmentDraftId(draftId!)
@@ -840,6 +844,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
 
   const handleSubmit = async (mode: SubmitMode) => {
     if (sourceLoading || isSubmitting) return
+    if (draftEditingError) { setErrorMessage(draftEditingError); return }
     if (duplicateId && !duplicateLoaded) { setErrorMessage('No se pudo completar la copia. Vuelve a duplicar el documento desde el listado.'); return }
     if (draftId && !draftLoaded) { setErrorMessage('Espera a que se cargue el borrador. Si hubo un error, vuelve a abrirlo desde el listado.'); return }
     setErrorMessage(null)
@@ -926,9 +931,10 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
       />}
 
       {sourceLoading && <p role="status">Cargando datos del {affectedDocumentLabel}…</p>}
+      {draftEditingError && <Banner variant="warning" message={draftEditingError} />}
       {sourceWarning && <p role="status" className="credit-note-source-warning">{sourceWarning}</p>}
       <form className="ds-individual__form" onSubmit={onFormSubmit}>
-        <fieldset disabled={sourceLoading} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+        <fieldset disabled={sourceLoading || Boolean(draftEditingError) || Boolean(draftId && !draftLoaded)} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
         {isNote && <section className="ds-individual__section">
           <h2>{adjustmentNote ? 'Documento soporte afectado' : 'Factura afectada'} y motivo de la {documentTitle.toLowerCase()}</h2>
           <div className="ds-individual__info-grid">

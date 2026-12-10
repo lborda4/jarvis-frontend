@@ -1,0 +1,82 @@
+import { beforeEach, expect, it, vi } from 'vitest'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router-dom'
+import SalesInvoicePage from './SalesInvoicePage'
+import type { InvoiceDraftState } from '../types/invoiceDraft'
+
+// Run the page's async draft-loading effect in the server-rendering harness.
+// State updates are retained for a second render, without a browser dependency.
+const harness = vi.hoisted(() => ({
+  cursor: 0,
+  state: new Map<number, unknown>(),
+  load: undefined as (() => void | (() => void)) | undefined,
+  draft: vi.fn(),
+  save: vi.fn(),
+}))
+vi.mock('react', async importOriginal => {
+  const actual = await importOriginal<typeof import('react')>()
+  return {
+    ...actual,
+    useState: <T,>(initial: T | (() => T)) => {
+      const [value] = actual.useState(initial)
+      const index = harness.cursor++
+      return [harness.state.has(index) ? harness.state.get(index) : value, (next: T | ((previous: T) => T)) => {
+        const previous = harness.state.has(index) ? harness.state.get(index) as T : value
+        harness.state.set(index, typeof next === 'function' ? (next as (previous: T) => T)(previous) : next)
+      }]
+    },
+    useEffect: (effect: () => void | (() => void), dependencies?: unknown[]) => {
+      if (dependencies?.includes('existing-draft')) harness.load = effect
+    },
+  }
+})
+vi.mock('../context/IntegrationSetupContext', () => ({ useIntegrationSetup: () => ({ isSiigoCompany: false }) }))
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { company: { id: 'company' } } }) }))
+vi.mock('../services/invoiceDraftService', async importOriginal => ({
+  ...await importOriginal<typeof import('../services/invoiceDraftService')>(),
+  fetchInvoiceDraft: harness.draft,
+  saveInvoiceDraft: harness.save,
+}))
+vi.mock('../services/jarvisService', async importOriginal => ({
+  ...await importOriginal<typeof import('../services/jarvisService')>(),
+  fetchJarvisCatalogs: async () => ({ taxes: [], paymentForms: [], currencies: [] }),
+  fetchJarvisCredentialsStatus: async () => ({ electronicInvoiceResolution: { prefix: 'FE', nextConsecutive: 9 } }),
+  fetchJarvisTaxes: async () => ({ items: [] }),
+}))
+vi.mock('../services/jarvisPaymentMethodService', async importOriginal => ({
+  ...await importOriginal<typeof import('../services/jarvisPaymentMethodService')>(),
+  fetchJarvisPaymentMethods: async () => ({ items: [] }),
+}))
+
+const state: InvoiceDraftState = {
+  selectedCustomer: { id: 'customer', name: 'Cliente guardado', document_type: 'NIT', document_number: '900123456', branch_code: 0 },
+  customerQuery: 'Cliente guardado', issueDate: '2026-12-10', dueDate: '2026-12-20', currency: 'COP',
+  notes: 'Observación del borrador', headNote: '', footNote: '', discountIsPercent: false, generalDiscount: '0',
+  lines: [{ id: 'line', productSearch: 'Servicio guardado', code: 'SERV', description: 'Servicio guardado', quantity: '2', unitValue: '100', priceOptions: [], selectedPriceId: '', discount: '0', taxChargeId: '', taxRetentionId: '', taxPercent: '0' }],
+  paymentFormId: '1', paymentEntries: [], reteIcaId: '', reteIvaId: '', billingNumber: '', billingUuid: '', billingDate: '', reasonCode: '', reasonDescription: '', seze: '',
+}
+const render = () => {
+  harness.cursor = 0
+  return renderToStaticMarkup(<MemoryRouter initialEntries={['/factura-venta/nueva?borrador=existing-draft']}><SalesInvoicePage /></MemoryRouter>)
+}
+beforeEach(() => {
+  harness.state.clear()
+  harness.load = undefined
+  vi.clearAllMocks()
+})
+
+it.each(['RESERVED', 'UNCERTAIN', 'SENDING', 'SENT'])('recupera los datos y el consecutivo de un borrador %s al editarlo', async status => {
+  harness.draft.mockResolvedValue({ documentKind: 'ELECTRONIC_INVOICE', state, numbering: { prefix: 'FE', number: 5, formNumber: 'resolution', status } })
+  render()
+  expect(harness.load).toBeDefined()
+  harness.load!()
+  await vi.waitFor(() => expect([...harness.state.values()]).toContain('Cliente guardado'))
+  const html = render()
+  expect(html).toContain('Cliente guardado')
+  expect(html).toContain('Servicio guardado')
+  expect(html).toContain('Observación del borrador')
+  expect(html).toContain('FE-5 (Consecutivo reservado)')
+  expect(html.includes('<fieldset disabled=""')).toBe(status !== 'RESERVED')
+  expect(html.includes('Puedes consultar sus datos')).toBe(status !== 'RESERVED')
+  expect(harness.save).not.toHaveBeenCalled()
+})
