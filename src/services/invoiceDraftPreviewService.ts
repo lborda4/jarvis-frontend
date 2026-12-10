@@ -16,6 +16,6 @@ export async function fetchInvoiceDraftPreview(id: string, kind: InvoiceDraftKin
     apiClient.get<{ logoDataUrl: string | null }>('/integrations/JARVIS/logo').then(response => response.data.logoDataUrl).catch(() => null),
     kind === 'ELECTRONIC_INVOICE' ? fetchInvoiceAppearance() : Promise.resolve(undefined),
   ])
-  return { ...invoiceDraftPdfData({ id, kind, state: draft.state, company, settings, taxes: taxes.items, paymentMethods: methods.items,
+  return { ...invoiceDraftPdfData({ id, kind, state: draft.state, numbering: draft.numbering, company, settings, taxes: taxes.items, paymentMethods: methods.items,
     customer: customer?.items.find(item => item.id === draft.state.selectedCustomer?.id), logoDataUrl: logo }), invoiceAppearance: appearance }
 }

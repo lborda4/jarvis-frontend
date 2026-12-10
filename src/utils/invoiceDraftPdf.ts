@@ -2,7 +2,8 @@ import type { AuthCompany } from '../types/auth'
 import type { PurchaseInvoiceDownload, PurchaseInvoiceDownloadParty, PurchaseInvoiceDownloadWithholding } from '../types/electronicDocument'
 import type { InvoiceDraftState } from '../types/invoiceDraft'
 import type { JarvisCredentialsStatusResponse, JarvisTax, JarvisTercero } from '../types/jarvis'
-import type { InvoiceDraftKind } from '../services/invoiceDraftService'
+import type { InvoiceDraftKind, InvoiceDraftNumbering } from '../services/invoiceDraftService'
+import { formatJarvisDocumentNumber } from './jarvisDocumentNumber'
 import type { JarvisPaymentMethod } from '../services/jarvisPaymentMethodService'
 import { balancePayments } from './paymentBalance'
 import { isCreditPaymentMethod } from './paymentNegotiation'
@@ -25,6 +26,7 @@ export function invoiceDraftPdfData(input: {
   id: string; kind: InvoiceDraftKind; state: Partial<InvoiceDraftState>; company: AuthCompany
   settings: Partial<JarvisCredentialsStatusResponse>; taxes?: JarvisTax[]; paymentMethods?: JarvisPaymentMethod[]
   customer?: JarvisTercero; logoDataUrl?: string | null
+  numbering?: InvoiceDraftNumbering
 }): PurchaseInvoiceDownload {
   const { id, kind, state, company, settings, customer } = input
   const taxFor = (id: string | undefined) => {
@@ -84,7 +86,9 @@ export function invoiceDraftPdfData(input: {
       : kind === 'SUPPORT_CREDIT_NOTE' ? settings.supportCreditNoteResolution : settings.electronicInvoiceResolution
   const [nit, dv] = company.nit.split('-')
   return {
-    id, isDraft: true, isDemo: company.isDemo, documentKind: kind, invoiceNumber: 'Sin número', prefix: resolution?.prefix ?? null,
+    id, isDraft: true, isDemo: company.isDemo, documentKind: kind,
+    invoiceNumber: input.numbering ? formatJarvisDocumentNumber(input.numbering.prefix, input.numbering.number) : 'Sin número',
+    prefix: input.numbering?.prefix ?? resolution?.prefix ?? null,
     ...(kind === 'ELECTRONIC_INVOICE' && state.purchaseOrder ? {
       orderNumber: purchaseOrderNumber(state.purchaseOrder), orderDate: state.purchaseOrder.issueDate?.trim() || null,
     } : {}),
@@ -104,7 +108,7 @@ export function invoiceDraftPdfData(input: {
     taxExclusiveAmount: money(subtotal - documentDiscount), taxInclusiveAmount, total, withholdings, paymentBreakdown,
     sellers: state.selectedSellers, attachment: state.attachment, logoDataUrl: input.logoDataUrl,
     references: state.billingNumber ? [{ type: 'Factura relacionada', number: state.billingNumber, date: state.billingDate || null }] : [],
-    authorization: resolution ? { number: resolution.formNumber ?? null, from: String(resolution.fromNumber),
-      to: String(resolution.toNumber), startDate: resolution.dateFrom ?? null, endDate: resolution.dateTo ?? null } : undefined,
+    authorization: resolution ? { number: input.numbering?.formNumber ?? resolution.formNumber ?? null, from: String(resolution.fromNumber),
+      to: String(input.numbering?.toNumber ?? resolution.toNumber), startDate: resolution.dateFrom ?? null, endDate: resolution.dateTo ?? null } : undefined,
   }
 }

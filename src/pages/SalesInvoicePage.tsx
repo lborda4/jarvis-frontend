@@ -3,13 +3,12 @@ import { noteDocumentCreditNeedsReview } from '../utils/noteDocumentCredit'
 import MoneyInput from '../components/MoneyInput'
 import InvoiceSellerSelect from '../components/InvoiceSellerSelect'
 import InvoiceAttachmentAction from '../components/InvoiceAttachmentAction'
-import AttachmentEmailConfirmation from '../components/AttachmentEmailConfirmation'
 import { uploadInvoiceAttachment, deleteInvoiceAttachment, fetchInvoiceAttachment, type InvoiceAttachment } from '../services/invoiceAttachmentService'
 import { fetchJarvisSellers, type JarvisSeller } from '../services/jarvisSellerService'
 import { duplicateInvoicePrefill } from '../utils/documentDuplication'
 import { isValidPurchaseOrder } from '../utils/purchaseOrder'
 import { formatJarvisDocumentNumber } from '../utils/jarvisDocumentNumber'
-import { saveInvoiceDraft, fetchInvoiceDraft, deleteInvoiceDraft, type InvoiceDraftKind } from '../services/invoiceDraftService'
+import { saveInvoiceDraft, fetchInvoiceDraft, deleteInvoiceDraft, type InvoiceDraftKind, type InvoiceDraftNumbering } from '../services/invoiceDraftService'
 import { balancePayments, type PaymentEntry } from '../utils/paymentBalance'
 import { alignPaymentMethods, paymentMethodsForNegotiation, isCreditPaymentMethod, buildPaymentBreakdown, primaryPaymentForNegotiation } from '../utils/paymentNegotiation'
 import { fetchJarvisPaymentMethods, resolveJarvisPaymentMethodId, type JarvisPaymentMethod } from '../services/jarvisPaymentMethodService'
@@ -189,6 +188,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
   const [sourceLoading, setSourceLoading] = useState(Boolean(sourceInvoiceId || draftId || duplicateId))
   const [draftLoaded, setDraftLoaded] = useState(!draftId)
   const draftIdRef = useRef(draftId ?? crypto.randomUUID())
+  const [draftNumbering, setDraftNumbering] = useState<InvoiceDraftNumbering>()
   const hydratedDraftRef = useRef<string | null>(null)
   const [sourceWarning, setSourceWarning] = useState('')
   const [billingNumber, setBillingNumber] = useState('')
@@ -285,7 +285,6 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
   const [attachedFile, setAttachedFile] = useState<File | null>(null)
   const [storedAttachment, setStoredAttachment] = useState<InvoiceAttachment | null>(null)
   const [storedAttachmentDraftId, setStoredAttachmentDraftId] = useState(draftId ?? '')
-  const [confirmAttachmentEmail, setConfirmAttachmentEmail] = useState(false)
   const [attachmentRemoved, setAttachmentRemoved] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -433,6 +432,8 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
         else if (creditNote) setResolutionPrefix('NC')
         if (draft && draft.documentKind !== documentKind) throw new Error('El borrador corresponde a otro tipo de documento.')
         if (draft) {
+          if (draft.numbering && draft.numbering.status !== 'RESERVED') throw new Error('Este borrador ya fue enviado o tiene un envío por confirmar. Revisa el historial antes de continuar.')
+          setDraftNumbering(draft.numbering)
           const state = draft.state
           if (state.importDelivery) throw new Error(state.importDelivery.status === 'sent'
             ? 'Este documento ya fue enviado a la DIAN desde la carga masiva. Consúltalo en el historial.'
@@ -821,7 +822,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
 
   const persistAttachment = async (draftSaved = false) => {
     if (attachedFile) {
-      if (!draftSaved) await saveInvoiceDraft(draftIdRef.current, documentKind, draftState())
+      if (!draftSaved) setDraftNumbering(await saveInvoiceDraft(draftIdRef.current, documentKind, draftState()))
       const attachment = await uploadInvoiceAttachment(draftIdRef.current, documentKind, attachedFile)
       setStoredAttachment(attachment)
       setStoredAttachmentDraftId(draftIdRef.current)
@@ -837,7 +838,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
     return storedAttachment
   }
 
-  const handleSubmit = async (mode: SubmitMode, includeAttachmentInEmail?: boolean) => {
+  const handleSubmit = async (mode: SubmitMode) => {
     if (sourceLoading || isSubmitting) return
     if (duplicateId && !duplicateLoaded) { setErrorMessage('No se pudo completar la copia. Vuelve a duplicar el documento desde el listado.'); return }
     if (draftId && !draftLoaded) { setErrorMessage('Espera a que se cargue el borrador. Si hubo un error, vuelve a abrirlo desde el listado.'); return }
@@ -848,7 +849,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
       setIsSubmitting(true)
       setSubmitMode('save')
       try {
-        await saveInvoiceDraft(draftIdRef.current, documentKind, draftState())
+        setDraftNumbering(await saveInvoiceDraft(draftIdRef.current, documentKind, draftState()))
         await persistAttachment(true)
         navigate(`${listPath}/${encodeURIComponent(draftIdRef.current)}/visualizar?borrador=1`)
       } catch (error) {
@@ -857,8 +858,6 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
       return
     }
     if (!validate()) { setErrorMessage('Revisa los campos marcados antes de continuar.'); return }
-    if ((attachedFile || storedAttachment) && includeAttachmentInEmail === undefined) { setConfirmAttachmentEmail(true); return }
-    setConfirmAttachmentEmail(false)
     setIsSubmitting(true)
     setSubmitMode(mode)
     try {
@@ -866,27 +865,30 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
         const reason = await invoiceNoteBlockReasonByCufe(billingUuid.trim())
         if (reason) { setErrorMessage(reason); return }
       }
-      const attachment = await persistAttachment()
-      const response = await (debitNote ? createJarvisDebitNote : adjustmentNote ? createJarvisSupportCreditNote : isNote ? createJarvisCreditNote : supportDocument ? createJarvisSupportInvoice : createJarvisInvoice)({ ...buildRequest(attachment ? draftIdRef.current : undefined), includeAttachmentInEmail: includeAttachmentInEmail === true })
+      setDraftNumbering(await saveInvoiceDraft(draftIdRef.current, documentKind, draftState()))
+      const attachment = await persistAttachment(true)
+      const response = await (debitNote ? createJarvisDebitNote : adjustmentNote ? createJarvisSupportCreditNote : isNote ? createJarvisCreditNote : supportDocument ? createJarvisSupportInvoice : createJarvisInvoice)({ ...buildRequest(attachment ? draftIdRef.current : undefined), draftId: draftIdRef.current, includeAttachmentInEmail: Boolean(attachment) })
       const consecutive = response.invoice?.consecutive || response.invoice?.number
       setSuccessMessage(`${documentTitle} ${isSiigoCompany && creditNote ? consecutive ?? '' : formatJarvisDocumentNumber(response.invoice?.prefix, consecutive)} ${supportDocument ? "enviado" : "enviada"} a DIAN.`)
       const creditPending = noteDocumentCreditNeedsReview(response.noteDocumentCredit)
       const usedNumber = Number(response.invoice?.number)
       setNextConsecutive(
         Number.isFinite(usedNumber) && usedNumber >= 1
-          ? usedNumber + 1
+          ? Math.max(usedNumber + 1, nextConsecutive ?? 1)
           : (nextConsecutive ?? 1) + 1,
       )
       resetForm()
       if (response.emailWarning) setWarningMessage(response.emailWarning)
+      if (!response.invoice.historyId) setWarningMessage('El documento fue creado, pero su historial quedó pendiente. Se conserva el borrador con su consecutivo; no lo vuelvas a enviar.')
       if (creditPending) setWarningMessage('La nota fue creada correctamente. El ajuste del cupo está pendiente de revisión. No vuelvas a crearla.')
       if (duplicateId) setSearchParams(current => { const next = new URLSearchParams(current); next.delete('duplicar'); return next }, { replace: true })
-      if ((draftId || attachment) && (!attachment || response.invoice.historyId)) {
+      if (response.invoice.historyId) {
         try { await deleteInvoiceDraft(draftIdRef.current) }
         catch { setWarningMessage('El documento fue creado, pero no se pudo retirar el borrador del listado. No lo vuelvas a crear.') }
         setSearchParams(current => { const next = new URLSearchParams(current); next.delete('borrador'); return next }, { replace: true })
       }
       draftIdRef.current = crypto.randomUUID()
+      setDraftNumbering(undefined)
       if (mode === 'send' && response.invoice.historyId && !creditPending && !response.emailWarning) {
         navigate(`${listPath}/${encodeURIComponent(response.invoice.historyId)}/visualizar`)
       }
@@ -1035,8 +1037,10 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
               <div className="ds-individual__field ds-individual__field--number">
                 <span>Número</span>
                 <p className="ds-individual__readonly">
-                  {nextConsecutive != null
-                    ? `${isSiigoCompany && creditNote ? `${resolutionPrefix}${String(nextConsecutive).padStart(3, '0')}` : formatJarvisDocumentNumber(resolutionPrefix, nextConsecutive)} (Numeración automática)`
+                  {draftId && !draftNumbering
+                    ? (draftLoaded ? 'Sin consecutivo reservado (se asignará al guardar)' : 'Consultando consecutivo del borrador...')
+                    : (draftNumbering?.number ?? nextConsecutive) != null
+                    ? `${isSiigoCompany && creditNote ? `${draftNumbering?.prefix ?? resolutionPrefix}${String(draftNumbering?.number ?? nextConsecutive).padStart(3, '0')}` : formatJarvisDocumentNumber(draftNumbering?.prefix ?? resolutionPrefix, draftNumbering?.number ?? nextConsecutive)} (${draftNumbering ? 'Consecutivo reservado' : 'Numeración automática'})`
                     : 'Numeración automática'}
                 </p>
               </div>
@@ -1362,8 +1366,6 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
         </footer>
         </fieldset>
       </form>
-
-      {confirmAttachmentEmail && (attachedFile || storedAttachment) && <AttachmentEmailConfirmation name={(attachedFile || storedAttachment)!.name} onClose={() => setConfirmAttachmentEmail(false)} onChoose={include => void handleSubmit('send', include)} />}
 
       <DocumentSendOverlay
         open={isSubmitting && submitMode === 'send'}

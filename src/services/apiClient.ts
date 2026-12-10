@@ -1,6 +1,7 @@
 import { invalidateBusinessReads } from './businessCacheInvalidation'
 import { isPanelPath } from '../utils/panelScope'
 import { radianVerificationError } from '../utils/radianVerificationError'
+import { dianRejectionError } from '../utils/dianRejectionError'
 import { CLIENT_ERROR_FALLBACK, clientFacingError } from '../utils/clientFacingError'
 import { blockedSubscriptionRequest } from './subscriptionAccessStore'
 import { companyQueryKey, getActiveCompanyId, peekCachedQuery } from './queryCache'
@@ -165,6 +166,8 @@ export function getApiErrorMessage(
       .trim()
 
   if (axios.isAxiosError(error)) {
+    const dianMessage = dianRejectionError(error.response?.data)
+    if (dianMessage) return dianMessage
     if ((error.response?.status ?? 0) >= 500) return radianVerificationError(error.response?.data) ?? CLIENT_ERROR_FALLBACK
     const data = error.response?.data
 

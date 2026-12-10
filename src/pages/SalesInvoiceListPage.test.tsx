@@ -9,6 +9,26 @@ vi.mock('../components/InvoiceNoteActions', () => ({ default: (props: unknown) =
 vi.mock('../components/DateRangeFilter', () => ({ default: () => null }))
 beforeEach(() => { mocks.noteActions.mockClear(); mocks.cached = { items: [], total: 0, page: 1, pageSize: 20 } })
 
+it.each(['1888657.58', '0.00'])('muestra el neto a pagar %s en lugar del total antes de retenciones', netPayable => {
+  mocks.cached = { items: [{ id: 'invoice', prefix: 'TIMP', number: '2242', status: 'SENT', total: '1935000.02', netPayable, currency: 'COP' }], total: 1, page: 1, pageSize: 20 }
+  const html = renderToStaticMarkup(<MemoryRouter><SalesInvoiceListPage /></MemoryRouter>)
+  expect(html).toContain('Neto a pagar')
+  expect(html).toContain(Number(netPayable).toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
+  expect(html).not.toContain('1.935.000,02')
+})
+
+it('conserva el total cuando el servidor todavía no devuelve el neto', () => {
+  mocks.cached = { items: [{ id: 'invoice', status: 'SAVED', total: '1888657.58' }], total: 1, page: 1, pageSize: 20 }
+  expect(renderToStaticMarkup(<MemoryRouter><SalesInvoiceListPage /></MemoryRouter>)).toContain('1.888.657,58')
+})
+
+it('muestra el consecutivo reservado en el listado de borradores', () => {
+  mocks.cached = { items: [{ id: 'draft', prefix: 'FE', number: '5', status: 'SAVED', total: '100' }], total: 1, page: 1, pageSize: 20 }
+  const html = renderToStaticMarkup(<MemoryRouter><SalesInvoiceListPage /></MemoryRouter>)
+  expect(html).toContain('>FE-5</strong>')
+  expect(html).toContain('Borrador')
+})
+
 it('offers the matching tutorial in sales invoices and credit notes', () => {
   expect(renderToStaticMarkup(<MemoryRouter><SalesInvoiceListPage /></MemoryRouter>)).toContain('Ver tutorial')
   expect(renderToStaticMarkup(<MemoryRouter><SalesInvoiceListPage creditNote /></MemoryRouter>)).toContain('Ver tutorial')

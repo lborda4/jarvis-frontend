@@ -2,6 +2,13 @@ import { apiClient } from './apiClient'
 import { companyQueryKey, invalidateQueryCache } from './queryCache'
 
 export type InvoiceDraftKind = 'ELECTRONIC_INVOICE' | 'SUPPORT_DOCUMENT' | 'CREDIT_NOTE' | 'DEBIT_NOTE' | 'SUPPORT_CREDIT_NOTE'
+export interface InvoiceDraftNumbering {
+  prefix: string
+  number: number
+  formNumber: string | null
+  toNumber?: number
+  status: 'RESERVED' | 'SENDING' | 'SENT' | 'UNCERTAIN'
+}
 export interface InvoiceDraftSummary {
   id: string
   documentKind: InvoiceDraftKind
@@ -10,12 +17,14 @@ export interface InvoiceDraftSummary {
   updatedAt: string
 }
 const endpoint = '/integrations/jarvis/drafts'
-export async function saveInvoiceDraft(id: string, documentKind: InvoiceDraftKind, state: object): Promise<void> {
-  await apiClient.put(`${endpoint}/${encodeURIComponent(id)}`, { documentKind, state })
+export async function saveInvoiceDraft(id: string, documentKind: InvoiceDraftKind, state: object): Promise<InvoiceDraftNumbering | undefined> {
+  const response = await apiClient.put<{ draft: { numbering?: InvoiceDraftNumbering } }>(`${endpoint}/${encodeURIComponent(id)}`, { documentKind, state })
   invalidateQueryCache(companyQueryKey(['jarvis', 'history']))
+  invalidateQueryCache(companyQueryKey(['jarvis', 'credentials-status']))
+  return response?.data?.draft?.numbering
 }
-export async function fetchInvoiceDraft<T>(id: string): Promise<{ documentKind: InvoiceDraftKind; state: T }> {
-  return (await apiClient.get<{ draft: { documentKind: InvoiceDraftKind; state: T } }>(`${endpoint}/${encodeURIComponent(id)}`)).data.draft
+export async function fetchInvoiceDraft<T>(id: string): Promise<{ documentKind: InvoiceDraftKind; state: T; numbering?: InvoiceDraftNumbering }> {
+  return (await apiClient.get<{ draft: { documentKind: InvoiceDraftKind; state: T; numbering?: InvoiceDraftNumbering } }>(`${endpoint}/${encodeURIComponent(id)}`)).data.draft
 }
 export async function claimSalesImportDraft(id: string, state: object): Promise<string> {
   const { data } = await apiClient.post<{ token: string }>(`${endpoint}/${encodeURIComponent(id)}/sales-import-claim`, { state })

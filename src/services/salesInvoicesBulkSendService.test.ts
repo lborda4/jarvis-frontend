@@ -18,7 +18,9 @@ const rows = (references = ['VENTA-A']) => {
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([[...LEGACY_SALES_INVOICE_EXCEL_COLUMNS],
     ...references.map(reference => [reference, '2026-11-19', 'NIT', '900123', 'Servicio', 2, 100, 'Efectivo', '', 'COP', 'P1', 0, 0, 0, 0, 0, 'Observación', 'Nota producto', 'Ana', 'Encabezado', 'Pie'])]), 'Facturas de venta')
+  // These retry scenarios reopen the same upload, preserving its draft identities.
   return readSalesInvoicesWorkbook(XLSX.write(book, { type: 'array', bookType: 'xlsx' }), catalogs, [customer])
+    .map(row => ({ ...row, importBatchId: 'same-upload' }))
 }
 const send = (input = rows()) => sendImportedSupportDocuments(input, vi.fn(), 'sales')
 

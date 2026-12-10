@@ -35,6 +35,13 @@ function displayDate(date: string) {
   return new Date(`${date}T12:00:00`).toLocaleDateString('es-CO', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
+function displayTotal(invoice: JarvisSalesInvoiceList['items'][number], netPayable: boolean) {
+  const total = netPayable ? invoice.netPayable ?? invoice.total : invoice.total
+  return total != null && total !== '' && Number.isFinite(Number(total))
+    ? Number(total).toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    : '—'
+}
+
 function displaySentTime(sentAt: string) {
   if (!sentAt || !/T\d{2}:\d{2}.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(sentAt)) return null
   const date = new Date(sentAt)
@@ -226,14 +233,14 @@ export default function SalesInvoiceListPage({ supportDocument = false, creditNo
                 <col className="sales-history__col--status" />{isSalesInvoice && <col className="sales-history__col--adjustment" />}
                 <col className="sales-history__col--actions" />
               </colgroup>
-              <thead><tr><th>{debitNote ? 'Nota débito' : adjustmentNote ? 'Nota de ajuste' : creditNote ? 'Nota crédito' : supportDocument ? 'Documento soporte' : 'Factura'}</th><th>Fecha de emisión</th><th>{partyLabel}</th><th className="sales-history__amount">Total</th><th className="sales-history__state-cell">Estado</th>{isSalesInvoice && <th className="sales-history__state-cell">Estado de ajuste</th>}<th>Acciones</th></tr></thead>
+              <thead><tr><th>{debitNote ? 'Nota débito' : adjustmentNote ? 'Nota de ajuste' : creditNote ? 'Nota crédito' : supportDocument ? 'Documento soporte' : 'Factura'}</th><th>Fecha de emisión</th><th>{partyLabel}</th><th className="sales-history__amount">{isSalesInvoice ? 'Neto a pagar' : 'Total'}</th><th className="sales-history__state-cell">Estado</th>{isSalesInvoice && <th className="sales-history__state-cell">Estado de ajuste</th>}<th>Acciones</th></tr></thead>
               <tbody>{data.items.map((invoice) => <tr key={invoice.id}>
-                <td data-label={isNoteList ? 'Nota' : supportDocument ? 'Documento soporte' : 'Factura'}>{invoice.status === 'SAVED' ? <span className="sales-history__muted">—</span> : <strong className="sales-history__number">{formatJarvisDocumentNumber(invoice.prefix, invoice.number)}</strong>}
+                <td data-label={isNoteList ? 'Nota' : supportDocument ? 'Documento soporte' : 'Factura'}>{!invoice.number ? <span className="sales-history__muted">—</span> : <strong className="sales-history__number">{formatJarvisDocumentNumber(invoice.prefix, invoice.number)}</strong>}
                   {invoice.cufe && <><button type="button" className="sales-history__detail" aria-expanded={expandedId === invoice.id} onClick={() => setExpandedId(expandedId === invoice.id ? null : invoice.id)}>{expandedId === invoice.id ? `Ocultar ${codeLabel}` : `Ver ${codeLabel}`}</button>{expandedId === invoice.id && <p className="sales-history__cufe">{invoice.cufe}</p>}</>}
                 </td>
                 <td data-label="Fecha de emisión">{displayDate(invoice.issueDate)}{invoice.status === 'SENT' && <SentTime sentAt={invoice.sentAt} />}</td>
                 <td data-label={partyLabel}><strong>{invoice.customerName || '—'}</strong><span className="sales-history__muted">{invoice.customerIdentification}</span></td>
-                <td data-label="Total" className="sales-history__amount"><strong>{invoice.total ? Number(invoice.total).toLocaleString('es-CO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'}</strong><span className="sales-history__muted">{invoice.currency}</span></td>
+                <td data-label={isSalesInvoice ? 'Neto a pagar' : 'Total'} className="sales-history__amount"><strong>{displayTotal(invoice, isSalesInvoice)}</strong><span className="sales-history__muted">{invoice.currency}</span></td>
                 <td data-label="Estado" className="sales-history__state-cell"><span className={`sales-history__status${invoice.status === 'SAVED' ? ' sales-history__status--draft' : ''}`}>{invoice.status === 'SAVED' ? 'Borrador' : `${supportDocument ? 'Enviado' : 'Enviada'} a DIAN`}</span></td>
                 {isSalesInvoice && <td data-label="Estado de ajuste" className="sales-history__state-cell"><AdjustmentStatus invoice={invoice} /></td>}
                 <td data-label="Acciones" className="sales-history__actions-cell"><div className="sales-history__actions">

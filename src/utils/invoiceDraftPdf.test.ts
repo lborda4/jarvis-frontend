@@ -8,6 +8,11 @@ const line: InvoiceDraftLine = { id: 'line', productSearch: 'P1 — Servicio', c
   discount: '10', taxChargeId: 'default:iva19', taxRetentionId: '', taxPercent: '19', priceOptions: [], selectedPriceId: '' }
 
 describe('vista previa de documentos guardados', () => {
+  it('muestra el consecutivo reservado aunque el contador de la resolución ya esté en otro número', () => {
+    const result = invoiceDraftPdfData({ ...base, state: {}, numbering: { prefix: 'TIMP', number: 2242, formNumber: 'original', status: 'RESERVED' },
+      settings: { electronicInvoiceResolution: { kind: 'ELECTRONIC_INVOICE', documentTypeLabel: 'Factura', prefix: 'NEW', fromNumber: 1, toNumber: 9999, nextConsecutive: 3000 } } })
+    expect(result).toMatchObject({ invoiceNumber: 'TIMP-2242', prefix: 'TIMP', isDraft: true, cufe: '' })
+  })
   it('admite un borrador vacío sin cliente, fecha, productos ni pagos', () => {
     const result = invoiceDraftPdfData({ ...base, state: {} })
     expect(result).toMatchObject({ isDraft: true, cufe: '', dianQrText: '', invoiceNumber: 'Sin número', items: [], total: 0, issueDate: null })

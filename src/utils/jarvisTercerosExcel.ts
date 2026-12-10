@@ -71,7 +71,7 @@ function buildTercerosTemplate(catalogs?: TercerosImportCatalogs): { book: XLSX.
     'Selecciona NIT, CC, CE o PA.',
     'Documento sin puntos, espacios, guiones ni dígito de verificación. Conserva el formato Texto.',
     'Nombre de la persona o razón social de la empresa.',
-    'Opcional. Un solo dígito para NIT.',
+    'Opcional. Un solo dígito para NIT. Si lo dejas vacío, Jarvis lo completa y guarda automáticamente.',
     'Opcional. En blanco se usa Persona jurídica para NIT y Persona natural para los demás documentos.',
     'Opcional. En blanco se usa R-99-PN.',
     'Opcional. En blanco se usa No Responsable de IVA.',

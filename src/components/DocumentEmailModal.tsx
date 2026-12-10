@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import Modal from './Modal'
-import AttachmentEmailConfirmation from './AttachmentEmailConfirmation'
 import type { InvoiceAttachment } from '../services/invoiceAttachmentService'
 import Button from './Button'
 import ErrorMessage from './ErrorMessage'
@@ -17,7 +16,6 @@ export default function DocumentEmailModal({ id, number, documentLabel, partyLab
   id: string; number: string; documentLabel: string; partyLabel: string; onClose: () => void; onSent?: (delivery: DocumentEmailDelivery) => void
 }) {
   const [attachment, setAttachment] = useState<InvoiceAttachment | null>(null)
-  const [confirmAttachment, setConfirmAttachment] = useState(false)
   const [email, setEmail] = useState('')
   const [copyEmails, setCopyEmails] = useState<string[]>([])
   const [additional, setAdditional] = useState('')
@@ -38,7 +36,7 @@ export default function DocumentEmailModal({ id, number, documentLabel, partyLab
     return () => { active = false }
   }, [id, attempt])
 
-  async function send(event?: FormEvent, includeAttachment?: boolean) {
+  async function send(event?: FormEvent) {
     event?.preventDefault()
     if (saving || loading || !loaded) return
     const additionalEmails = [...new Set(additional.split(',').map(value => value.trim().toLowerCase()).filter(Boolean))]
@@ -50,11 +48,9 @@ export default function DocumentEmailModal({ id, number, documentLabel, partyLab
       setError('Revisa los correos adicionales y sepáralos con coma.'); return
     }
     if (!recipientEmail && !additionalEmails.length && !copyEmails.length) { setError('Agrega al menos un correo para enviar el documento.'); return }
-    if (attachment && includeAttachment === undefined) { setConfirmAttachment(true); return }
-    setConfirmAttachment(false)
     setSaving(true); setError(null)
     try {
-      const result = await sendJarvisDocumentEmail(id, { recipientEmail, additionalEmails, message: message.trim(), includeAttachment: includeAttachment === true })
+      const result = await sendJarvisDocumentEmail(id, { recipientEmail, additionalEmails, message: message.trim(), includeAttachment: Boolean(attachment) })
       if (!result.success) throw new Error('El envío no fue confirmado.')
       setSuccess(true)
       if (result.delivery) onSent?.(result.delivery)
@@ -62,10 +58,8 @@ export default function DocumentEmailModal({ id, number, documentLabel, partyLab
     finally { setSaving(false) }
   }
 
-  return <>
-    {confirmAttachment && attachment && <AttachmentEmailConfirmation name={attachment.name} onClose={() => setConfirmAttachment(false)} onChoose={include => void send(undefined, include)} />}
-    <Modal isOpen={!confirmAttachment} onClose={onClose} busy={saving} labelledBy="document-email-title" className="document-email">
-    <header className="document-email__header"><span className="document-email__icon"><MailIcon /></span><div><h2 id="document-email-title">Enviar correo</h2><p>Se enviará el PDF de {documentLabel} al correo del {partyLabel.toLowerCase()} y a los correos adicionales que indiques.</p></div></header>
+  return <Modal isOpen onClose={onClose} busy={saving} labelledBy="document-email-title" className="document-email">
+    <header className="document-email__header"><span className="document-email__icon"><MailIcon /></span><div><h2 id="document-email-title">Enviar correo</h2><p>Se enviará el PDF de {documentLabel} al correo del {partyLabel.toLowerCase()} y a los correos adicionales que indiques.</p>{attachment && <p>También se enviará el archivo adjunto <strong className="document-email__filename">{attachment.name}</strong>.</p>}</div></header>
     {success ? <><p role="status" className="document-email__success">Correo enviado correctamente.</p><footer className="document-email__footer"><Button onClick={onClose}>Cerrar</Button></footer></>
       : loading ? <LoadingIndicator message="Consultando correo registrado..." />
       : <form onSubmit={event => void send(event)}>
@@ -77,5 +71,5 @@ export default function DocumentEmailModal({ id, number, documentLabel, partyLab
         {error && !email && <Button type="button" variant="ghost" disabled={saving} onClick={() => { setLoading(true); setAttempt(value => value + 1) }}>Consultar correo nuevamente</Button>}
         <footer className="document-email__footer"><Button type="button" variant="outline" onClick={onClose} disabled={saving}>Cancelar</Button><Button type="submit" disabled={saving || !loaded}><MailIcon /> {saving ? 'Enviando...' : 'Enviar correo'}</Button></footer>
       </form>}
-  </Modal></>
+  </Modal>
 }

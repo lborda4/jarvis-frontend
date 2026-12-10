@@ -106,7 +106,7 @@ export async function sendImportedSupportDocuments(rows: SupportImportRow[], onP
         checkCompany()
         onProgress({ ...row, delivery: 'sending', message: 'Enviando a DIAN…' })
         // Sequential issuance lets the existing endpoint allocate official consecutives.
-        const response = await (kind === 'sales' ? createJarvisInvoice : createJarvisSupportInvoice)(request)
+        const response = await (kind === 'sales' ? createJarvisInvoice : createJarvisSupportInvoice)({ ...request, draftId: row.draftId! })
         if (!response.success || !response.invoice?.id) throw new Error('No se recibió confirmación del envío.')
         row = { ...row, delivery: 'sent', invoiceId: response.invoice.historyId,
           message: `Enviado a DIAN. Documento ${response.invoice.consecutive ?? response.invoice.number ?? response.invoice.id}.` }

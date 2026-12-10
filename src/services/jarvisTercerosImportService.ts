@@ -47,7 +47,8 @@ export async function saveImportedTerceros(
           if (!row.payload) throw new Error('Vuelve a cargar el archivo para validar esta fila.')
           const response = await createJarvisTercero(row.payload)
           if (!response.success || !response.tercero?.id) throw new Error('Jarvis no confirmó el guardado. Reintenta para comprobar el resultado.')
-          update = { ...row, status: 'saved', message: 'Guardado en Jarvis.' }
+          const digit = response.tercero.check_digit
+          update = { ...row, payload: { ...row.payload, ...(digit != null ? { check_digit: digit } : {}) }, status: 'saved', message: 'Guardado en Jarvis.' }
         } catch (error) {
           update = { ...row, status: 'failed', message: getApiErrorMessage(error, 'No se pudo guardar el tercero. Puedes reintentar.') }
         }

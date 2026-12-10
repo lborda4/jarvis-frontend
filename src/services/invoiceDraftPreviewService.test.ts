@@ -27,6 +27,21 @@ it('prepara un guardado incompleto con servicios locales sin pedir datos de una 
   expect(result.invoiceAppearance).toEqual({ accentColor: '#123456', footerText: 'Gracias por tu compra.', showLogo: false })
 })
 
+it('pasa la reserva del servidor al número del PDF y la visualización', async () => {
+  mocks.draft.mockResolvedValue({ documentKind: 'ELECTRONIC_INVOICE', state: {}, numbering: { prefix: 'FE', number: 5, formNumber: 'resolution', status: 'RESERVED' } })
+  expect(await fetchInvoiceDraftPreview('draft', 'ELECTRONIC_INVOICE', company)).toMatchObject({ invoiceNumber: 'FE-5', prefix: 'FE' })
+})
+
+it('conserva el número del PDF en cinco aperturas aunque el contador general avance', async () => {
+  mocks.draft.mockResolvedValue({ documentKind: 'ELECTRONIC_INVOICE', state: {}, numbering: { prefix: 'FE', number: 5, formNumber: 'resolution', status: 'RESERVED' } })
+  for (let open = 0; open < 5; open++) {
+    mocks.settings.mockResolvedValue({ electronicInvoiceResolution: { prefix: 'FE', nextConsecutive: 6 + open, fromNumber: 1, toNumber: 100 } })
+    expect(await fetchInvoiceDraftPreview('same-draft', 'ELECTRONIC_INVOICE', company)).toMatchObject({ invoiceNumber: 'FE-5', prefix: 'FE' })
+  }
+  expect(mocks.draft).toHaveBeenCalledTimes(5)
+  expect(mocks.draft).toHaveBeenCalledWith('same-draft')
+})
+
 it('rechaza un documento de otro módulo antes de consultar los demás datos', async () => {
   await expect(fetchInvoiceDraftPreview('draft', 'SUPPORT_DOCUMENT', company)).rejects.toThrow('otro tipo de documento')
   expect(mocks.settings).not.toHaveBeenCalled()

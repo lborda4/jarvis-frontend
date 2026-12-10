@@ -141,6 +141,7 @@ export interface CreateJarvisInvoiceItem {
 }
 
 export interface CreateJarvisInvoiceRequest {
+  draftId?: string
   customerBranchCode?: number
   includeAttachmentInEmail?: boolean
   attachmentDraftId?: string
@@ -224,6 +225,7 @@ export interface JarvisSalesInvoice {
   customerIdentification: string
   currency: string
   total: string
+  netPayable?: string
   cufe: string | null
   sentAt: string
   status: 'SENT' | 'SAVED'
@@ -242,7 +244,7 @@ export interface JarvisSalesInvoiceList {
 export interface JarvisHistoryFilters { search?: string; number?: string; from?: string; to?: string; page?: number }
 
 export function jarvisHistoryQueryKey(supportDocument: boolean | 'credit' | 'debit' | 'adjustment', filters: JarvisHistoryFilters = {}): string {
-  return companyQueryKey(['jarvis', 'history', supportDocument === 'debit' ? 'debit' : supportDocument === 'credit' ? 'credit' : supportDocument === 'adjustment' ? 'adjustment' : supportDocument ? 'support' : 'sales', JSON.stringify([filters.search?.trim() || '', filters.from || '', filters.to || '', filters.page ?? 1, filters.number?.trim() || ''])])
+  return companyQueryKey(['jarvis', 'history', supportDocument === 'debit' ? 'debit' : supportDocument === 'credit' ? 'credit' : supportDocument === 'adjustment' ? 'adjustment' : supportDocument ? 'support' : 'sales', 'net-payable-v1', JSON.stringify([filters.search?.trim() || '', filters.from || '', filters.to || '', filters.page ?? 1, filters.number?.trim() || ''])])
 }
 
 function fetchJarvisHistory(supportDocument: boolean | 'credit' | 'debit' | 'adjustment', filters: JarvisHistoryFilters, options?: { force?: boolean }): Promise<JarvisSalesInvoiceList> {

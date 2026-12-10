@@ -24,7 +24,7 @@ const taxRows: { key: keyof DashboardTaxes; label: string }[] = [
   { key: 'reteIca', label: 'ReteICA' },
   { key: 'reteIva', label: 'ReteIVA' },
 ]
-const money = (value: number) => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', maximumFractionDigits: 0 }).format(value === 0 ? 0 : value)
+const money = (value: number) => new Intl.NumberFormat('es-CO', { style: 'currency', currency: 'COP', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value === 0 ? 0 : value)
 const monthLabel = (value: string) => new Intl.DateTimeFormat('es-CO', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(value + '-01T00:00:00Z'))
 
 export default function JarvisDashboardPage() {
@@ -60,7 +60,7 @@ export default function JarvisDashboardPage() {
     {error && <div className="jarvis-dashboard__error"><ErrorMessage message={error} /><button onClick={() => setAttempt(value => value + 1)}>Reintentar consulta</button></div>}
     {loading && <p role="status" className="jarvis-dashboard__loading">Cargando información del tablero…</p>}
     <div className="jarvis-dashboard__metrics">
-      <article className="jarvis-dashboard__metric"><span className="jarvis-dashboard__metric-icon" aria-hidden="true">$</span><div><h3>Ventas del mes</h3><strong>{amount(data?.current.sales)}</strong><small>{data ? `${data.current.salesCount} facturas emitidas` : 'Historial de emisión'}</small></div><Link className="jarvis-dashboard__quick-action" to={isSalesInvoiceEnabled ? '/factura-venta/nueva' : setupPath}><InvoiceIcon />{isSalesInvoiceEnabled ? '+ Nueva factura' : 'Configurar factura de venta'}</Link></article>
+      <article className="jarvis-dashboard__metric"><span className="jarvis-dashboard__metric-icon" aria-hidden="true">$</span><div><h3>Ventas del mes</h3><strong>{amount(data?.current.sales)}</strong><small>{data ? `${data.current.salesCount} facturas · Neto a pagar` : 'Historial de emisión'}</small></div><Link className="jarvis-dashboard__quick-action" to={isSalesInvoiceEnabled ? '/factura-venta/nueva' : setupPath}><InvoiceIcon />{isSalesInvoiceEnabled ? '+ Nueva factura' : 'Configurar factura de venta'}</Link></article>
       <article className="jarvis-dashboard__metric"><span className="jarvis-dashboard__metric-icon jarvis-dashboard__metric-icon--credit" aria-hidden="true">↻</span><div><h3>Notas crédito / Devoluciones</h3><strong>{amount(data?.current.creditNotes)}</strong><small>{data ? `${data.current.creditNotesCount} notas crédito emitidas` : 'Historial de emisión'}</small></div><Link className="jarvis-dashboard__quick-action jarvis-dashboard__quick-action--credit" to={isCreditNoteEnabled ? '/nota-credito/nueva' : setupPath}><InvoiceIcon />{isCreditNoteEnabled ? '+ Nueva nota crédito' : 'Configurar nota crédito'}</Link></article>
       <article className="jarvis-dashboard__metric"><span className="jarvis-dashboard__metric-icon jarvis-dashboard__metric-icon--blue" aria-hidden="true">▥</span><div><h3>Ventas netas del mes</h3><strong>{amount(data?.current.netSales)}</strong><small>Ventas menos devoluciones</small></div></article>
 
@@ -92,6 +92,6 @@ export default function JarvisDashboardPage() {
       {data?.topProducts?.length ? <div className="jarvis-dashboard__products-scroll"><table><thead><tr><th>#</th><th>Producto</th><th>Cantidad vendida</th><th>Cantidad devuelta (NC)</th><th>Cantidad neta</th><th>Valor en ventas netas</th><th aria-label="Proporción de ventas" /></tr></thead><tbody>{data.topProducts.map((product, index) => <tr key={product.code || product.name}><td>{index + 1}</td><td>{product.name}</td><td>{product.quantity.toLocaleString('es-CO')}</td><td>{product.returnedQuantity.toLocaleString('es-CO')}</td><td>{product.netQuantity.toLocaleString('es-CO')}</td><td><strong>{money(product.sales)}</strong></td><td><div className="jarvis-dashboard__product-bar"><span style={{ width: `${data.topProducts[0].sales > 0 ? Math.max(0, product.sales) / data.topProducts[0].sales * 100 : 0}%` }} /></div></td></tr>)}</tbody></table></div> : <p className="jarvis-dashboard__empty">{loading ? 'Consultando productos...' : 'No hay ventas ni devoluciones con detalle registrado en este mes.'}</p>}
       <p className="jarvis-dashboard__products-note">Ventas menos notas crédito emitidas en el mes, antes de impuestos y descuento general. Las devoluciones pueden corresponder a ventas de meses anteriores.</p>
     </section>
-    <p className="jarvis-dashboard__source">Importes en COP del historial de emisión de Jarvis, incluidas las notas crédito. No incluyen notas débito, notas de ajuste ni documentos de otras integraciones.</p>
+    <p className="jarvis-dashboard__source">Importes en COP del historial de emisión de Jarvis, incluidas las notas crédito. Los importes muestran el neto a pagar después de retenciones. No incluyen notas débito, notas de ajuste ni documentos de otras integraciones.</p>
   </main>
 }

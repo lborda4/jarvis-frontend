@@ -9,6 +9,12 @@ vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { company: { 
 
 afterEach(() => { vi.useRealTimers(); mocks.isSiigoCompany = false })
 
+it('al abrir un borrador consulta su número y no muestra el siguiente consecutivo general', () => {
+  const html = renderToStaticMarkup(<MemoryRouter initialEntries={['/nota-credito/nueva?borrador=existing-draft']}><SalesInvoicePage creditNote /></MemoryRouter>)
+  expect(html).toContain('Consultando consecutivo del borrador...')
+  expect(html).not.toContain('NC-1 (Numeración automática)')
+})
+
 it('muestra la numeración de nota Jarvis con guion sin alterar la de Siigo', () => {
   expect(renderToStaticMarkup(<MemoryRouter><SalesInvoicePage creditNote /></MemoryRouter>)).toContain('NC-1 (Numeración automática)')
   mocks.isSiigoCompany = true

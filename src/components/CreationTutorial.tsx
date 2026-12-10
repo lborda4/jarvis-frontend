@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useAuth } from '../context/AuthContext'
-import { hasSeenCreationTutorial, markCreationTutorialSeen, type CreationTutorialKind } from '../utils/creationTutorial'
+import { markCreationTutorialSeen, type CreationTutorialKind } from '../utils/creationTutorial'
+import { claimCreationTutorial } from '../services/creationTutorialService'
 import Button from './Button'
 import Modal from './Modal'
 import tutorialVideo from '../assets/tutorials/creacion-factura-venta.mp4'
@@ -22,11 +23,19 @@ export default function CreationTutorial({ kind = 'sales' }: { kind?: CreationTu
 
 function UserTutorial({ userId, kind }: { userId: string; kind: CreationTutorialKind }) {
   const { video, title, label } = tutorials[kind]
-  const [open, setOpen] = useState(() => typeof window !== 'undefined' && !hasSeenCreationTutorial(userId, kind))
+  const [open, setOpen] = useState(false)
   const [failed, setFailed] = useState(false)
-  const close = () => { markCreationTutorialSeen(userId, kind); setOpen(false) }
+  const interacted = useRef(false)
+  useEffect(() => {
+    let active = true
+    void claimCreationTutorial(userId, kind).then(show => {
+      if (active && !interacted.current && show) setOpen(true)
+    })
+    return () => { active = false }
+  }, [userId, kind])
+  const close = () => { interacted.current = true; markCreationTutorialSeen(userId, kind); setOpen(false) }
   return <>
-    <Button variant="outline" onClick={() => { setFailed(false); setOpen(true) }}>
+    <Button variant="outline" onClick={() => { interacted.current = true; markCreationTutorialSeen(userId, kind); setFailed(false); setOpen(true) }}>
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m10 8 6 4-6 4V8Z" strokeLinejoin="round" /></svg>
       Ver tutorial
     </Button>

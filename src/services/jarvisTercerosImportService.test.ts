@@ -15,6 +15,12 @@ function row(number: string, status: TerceroImportRow['status'] = 'ready'): Terc
 }
 
 describe('guardado masivo de terceros en Jarvis', () => {
+  it('actualiza la fila con el DV completado y guardado por el servidor', async () => {
+    const input = { ...row('900123456'), documentType: 'NIT', payload: { ...row('900123456').payload!, document_type: 'NIT' as const } }
+    vi.mocked(apiClient.post).mockResolvedValue({ data: { success: true, tercero: { id: 'saved', check_digit: '8' } } })
+    expect((await saveImportedTerceros([input], vi.fn()))[0]).toMatchObject({ status: 'saved', payload: { check_digit: '8' } })
+    expect(input.payload.check_digit).toBeUndefined()
+  })
   beforeEach(() => {
     vi.resetAllMocks()
     setActiveCompanyId(null)

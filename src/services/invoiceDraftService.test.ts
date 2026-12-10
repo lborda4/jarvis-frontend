@@ -15,6 +15,12 @@ it('recupera el estado original para continuar editando', async () => {
   vi.mocked(apiClient.get).mockResolvedValue({ data: { draft } })
   expect(await fetchInvoiceDraft('draft-id')).toEqual(draft)
 })
+
+it('devuelve el consecutivo reservado al guardar el borrador', async () => {
+  const numbering = { prefix: 'FE', number: 5, formNumber: 'resolution', status: 'RESERVED' }
+  vi.mocked(apiClient.put).mockResolvedValue({ data: { draft: { id: 'draft', numbering } } })
+  expect(await saveInvoiceDraft('draft', 'ELECTRONIC_INVOICE', {})).toEqual(numbering)
+})
 it('lista los borradores del tipo de documento correspondiente', async () => {
   vi.mocked(apiClient.get).mockResolvedValue({ data: { items: [] } })
   await fetchInvoiceDrafts('ELECTRONIC_INVOICE')
