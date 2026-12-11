@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Modal from './Modal'
 import type { InvoiceAttachment } from '../services/invoiceAttachmentService'
 import Button from './Button'
@@ -27,6 +27,13 @@ export default function DocumentEmailModal({ id, number, documentLabel, partyLab
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  const onCloseRef = useRef(onClose)
+  useEffect(() => { onCloseRef.current = onClose }, [onClose])
+  useEffect(() => {
+    if (!success) return
+    const timer = window.setTimeout(() => onCloseRef.current(), 3000)
+    return () => window.clearTimeout(timer)
+  }, [success])
   useEffect(() => {
     let active = true
     fetchJarvisInvoicePdfData(id).then(data => {
@@ -63,9 +70,9 @@ export default function DocumentEmailModal({ id, number, documentLabel, partyLab
     finally { setSaving(false) }
   }
 
-  return <Modal isOpen onClose={onClose} busy={saving} labelledBy="document-email-title" className="document-email">
-    <header className="document-email__header"><span className="document-email__icon"><MailIcon /></span><div><h2 id="document-email-title">Enviar correo</h2><p>Se enviará un ZIP con el PDF y XML de {documentLabel} al correo del {partyLabel.toLowerCase()} y a los correos adicionales que indiques.</p>{attachment && <p>El archivo adicional <strong className="document-email__filename">{attachment.name}</strong> se enviará por separado, fuera del ZIP.</p>}</div></header>
-    {success ? <><p role="status" className="document-email__success">Correo enviado correctamente.</p><footer className="document-email__footer"><Button onClick={onClose}>Cerrar</Button></footer></>
+  return <Modal isOpen onClose={onClose} busy={saving} labelledBy={success ? 'document-email-success' : 'document-email-title'} className={`document-email${success ? ' document-email--success' : ''}`}>
+    {!success && <header className="document-email__header"><span className="document-email__icon"><MailIcon /></span><div><h2 id="document-email-title">Enviar correo</h2><p>Se enviará un ZIP con el PDF y XML de {documentLabel} al correo del {partyLabel.toLowerCase()} y a los correos adicionales que indiques.</p>{attachment && <p>El correo incluirá un botón «Ver archivos adjuntos» para consultar <strong className="document-email__filename">{attachment.name}</strong>.</p>}</div></header>}
+    {success ? <p id="document-email-success" role="status" className="document-email__success">Correo enviado exitosamente</p>
       : loading ? <LoadingIndicator message="Consultando correo registrado..." />
       : <form onSubmit={event => void send(event)}>
         <label className="document-email__field">Correo del {partyLabel.toLowerCase()}<input type="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="Ingresa el correo del destinatario" disabled={saving} /><small>Puedes cambiar el destinatario para este envío sin modificar el tercero.</small></label>

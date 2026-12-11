@@ -36,6 +36,7 @@ import SalesInvoicePreviewPage from './pages/SalesInvoicePreviewPage'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import LoginPage from './pages/LoginPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
+import SharedInvoiceAttachmentsPage from './pages/SharedInvoiceAttachmentsPage'
 import PrivacyPolicyPage from './pages/PrivacyPolicyPage'
 import LandingPage from './pages/LandingPage'
 import PayrollPage from './pages/payroll/PayrollPage'
@@ -58,6 +59,7 @@ function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/olvide-mi-contrasena" element={<ForgotPasswordPage />} />
             <Route path="/restablecer-contrasena" element={<ResetPasswordPage />} />
+            <Route path="/archivos-adjuntos/:token" element={<SharedInvoiceAttachmentsPage />} />
             <Route path="/registro" element={<RegisterPage />} />
             <Route path="/registro/asesor" element={<AdvisorRegistrationPage />} />
             <Route path="/asesor" element={<AdvisorAccountPage />} />

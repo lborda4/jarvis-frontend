@@ -1,0 +1,9 @@
+.shared-attachments.integration-page { max-width: 800px; min-height: 100dvh; }
+.shared-attachments__logo { object-fit: contain; margin-bottom: 24px; }
+.shared-attachments__card { padding: 24px; }
+.shared-attachments__file { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px; }
+.shared-attachments__file > div { min-width: 0; flex: 1 1 220px; }
+.shared-attachments__file h2 { margin: 0 0 8px; overflow-wrap: anywhere; color: var(--jarvis-navy); font-size: var(--text-xl); font-weight: var(--font-weight-heading); }
+.shared-attachments__file p, .shared-attachments__expiry { color: var(--jarvis-text-muted); font-size: var(--text-sm); }
+.shared-attachments__file p { margin: 0; }
+.shared-attachments__expiry { margin: 24px 0 0; }
