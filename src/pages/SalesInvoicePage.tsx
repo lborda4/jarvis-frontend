@@ -21,7 +21,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { creditNotePrefill, resolveInvoicePaymentPrefill } from '../utils/creditNotePrefill'
 import CreateJarvisTerceroModal from '../components/CreateJarvisTerceroModal'
 import CreateProductModal from '../components/CreateProductModal'
@@ -57,6 +57,8 @@ import { fetchProducts, type ProductResponse } from '../services/productService'
 import { getSalesInvoicePrices } from '../utils/salesInvoicePrices'
 import type { InvoiceDraftState, InvoiceDraftLine as LineItem, InvoiceDraftCustomer as InvoiceCustomer } from '../types/invoiceDraft'
 import { jarvisCustomerLabel } from '../utils/jarvisBranch'
+import { jarvisTerceroKey } from '../utils/jarvisBranch'
+import { terceroCheckDigitError } from '../utils/terceroCheckDigit'
 import type { JarvisTercero } from '../types/jarvis'
 import {
   buildSalesInvoiceTaxOptions,
@@ -178,6 +180,9 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
   const affectedDocumentLabel = adjustmentNote ? 'documento soporte' : 'factura'
   const affectedCodeLabel = adjustmentNote ? 'CUDS' : 'CUFE'
   const navigate = useNavigate()
+  const location = useLocation()
+  const sendButtonRef = useRef<HTMLButtonElement>(null)
+  const consumedSendIntentRef = useRef<string | null>(null)
   const [searchParams, setSearchParams] = useSearchParams()
   const draftId = searchParams.get('borrador')
   const duplicateId = !isNote && !draftId ? searchParams.get('duplicar') : null
@@ -251,6 +256,11 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
   const [selectedCustomer, setSelectedCustomer] = useState<InvoiceCustomer | null>(null)
   const [selectedSellers, setSelectedSellers] = useState<JarvisSeller[]>([])
   const [allCustomers, setAllCustomers] = useState<JarvisTercero[]>([])
+  const currentCustomer = selectedCustomer && (allCustomers.find(customer =>
+    jarvisTerceroKey(customer.document_type, customer.document_number, customer.branch_code) ===
+      jarvisTerceroKey(selectedCustomer.document_type, selectedCustomer.document_number, selectedCustomer.branch_code),
+  ) ?? selectedCustomer)
+  const customerCheckDigitError = currentCustomer ? terceroCheckDigitError(currentCustomer.document_type, currentCustomer.check_digit) : null
   const [isCustomerMenuOpen, setIsCustomerMenuOpen] = useState(false)
   const [isLoadingCustomers, setIsLoadingCustomers] = useState(false)
   const [isCreateCustomerOpen, setIsCreateCustomerOpen] = useState(false)
@@ -722,6 +732,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
     const documentDate = automaticIssueDate ? getColombiaToday() : issueDate
     const nextErrors: Record<string, string> = {}
     if (!selectedCustomer) nextErrors.customer = `Debe seleccionar un ${partyLabel.toLowerCase()}.`
+    else if (customerCheckDigitError) nextErrors.customer = customerCheckDigitError
     if (!documentDate.trim()) nextErrors.issueDate = 'La fecha es obligatoria.'
     if (!isNote && !supportDocument && !isValidPurchaseOrder(purchaseOrder))
       nextErrors.purchaseOrder = 'Completa el prefijo, consecutivo y una fecha válida de la orden de compra.'
@@ -750,7 +761,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
     }
     setFieldErrors(nextErrors)
     return Object.keys(nextErrors).length === 0
-  }, [automaticIssueDate, dueDate, isCreditPayment, isMixedPayment, issueDate, lines, selectedCustomer, partyLabel, paymentMethods, payments, isNote, supportDocument, purchaseOrder, billingNumber, billingUuid, billingDate, reasonCode, reasonDescription, rejectionTypes, debitNote, generalDiscount, documentSubtotal, documentTax, reteIcaTax, reteIvaTax, itemRetentionsTotal, documentTotal, affectedCodeLabel, affectedDocumentLabel])
+  }, [customerCheckDigitError, automaticIssueDate, dueDate, isCreditPayment, isMixedPayment, issueDate, lines, selectedCustomer, partyLabel, paymentMethods, payments, isNote, supportDocument, purchaseOrder, billingNumber, billingUuid, billingDate, reasonCode, reasonDescription, rejectionTypes, debitNote, generalDiscount, documentSubtotal, documentTax, reteIcaTax, reteIvaTax, itemRetentionsTotal, documentTotal, affectedCodeLabel, affectedDocumentLabel])
 
   const buildRequest = useCallback((attachmentDraftId?: string) => {
     const documentDate = automaticIssueDate ? getColombiaToday() : issueDate.trim()
@@ -862,7 +873,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
       } finally { setIsSubmitting(false); setSubmitMode(null) }
       return
     }
-    if (!validate()) { setErrorMessage('Revisa los campos marcados antes de continuar.'); return }
+    if (!validate()) { setErrorMessage(customerCheckDigitError || 'Revisa los campos marcados antes de continuar.'); return }
     setIsSubmitting(true)
     setSubmitMode(mode)
     try {
@@ -901,6 +912,15 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
       setErrorMessage(getApiErrorMessage(error, `No se pudo enviar ${documentTitle.toLowerCase()}.`))
     } finally { setIsSubmitting(false); setSubmitMode(null) }
   }
+
+  useEffect(() => {
+    if (!draftId || location.state?.sendDraftToDian !== draftId || !draftLoaded || sourceLoading || isLoadingCustomers) return
+    if (consumedSendIntentRef.current === location.key) return
+    consumedSendIntentRef.current = location.key
+    // Consume the explicit PDF action before sending so reloads and retries cannot submit twice.
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null })
+    if (!draftEditingError) sendButtonRef.current?.click()
+  }, [draftId, location.state, location.key, location.pathname, location.search, draftLoaded, sourceLoading, isLoadingCustomers, draftEditingError, navigate])
 
   const onFormSubmit = (event: FormEvent) => { event.preventDefault() }
 
@@ -1029,7 +1049,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
                     </div>
                   )}
                 </div>
-                {fieldErrors.customer && <em className="ds-individual__error">{fieldErrors.customer}</em>}
+                {(customerCheckDigitError || fieldErrors.customer) && <em role="alert" className="ds-individual__error">{customerCheckDigitError || fieldErrors.customer}</em>}
               </div>
 
               {!isNote && !supportDocument && <InvoiceSellerSelect value={selectedSellers} onChange={setSelectedSellers} disabled={isSubmitting} />}
@@ -1360,7 +1380,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
           <button type="button" className="ds-individual__btn ds-individual__btn--outline" disabled={isSubmitting} onClick={() => void handleSubmit('save')}>
             {isSubmitting && submitMode === 'save' ? 'Guardando...' : 'Guardar'}
           </button>
-          <button type="button" className="ds-individual__btn ds-individual__btn--primary" disabled={isSubmitting} onClick={(event) => {
+          <button ref={sendButtonRef} type="button" className="ds-individual__btn ds-individual__btn--primary" disabled={isSubmitting} onClick={(event) => {
             if (event.currentTarget.form?.reportValidity()) void handleSubmit('send')
           }}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" width="16" height="16">

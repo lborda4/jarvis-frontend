@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import AdvisorClientDetail from '../components/AdvisorClientDetail'
 import PanelWelcome from '../components/PanelWelcome'
 import { advisorNeedsDashboard } from '../utils/panelDataNeeds'
@@ -67,6 +68,8 @@ export function AdvisorClientDetailRoute() {
   return companyId ? <AdvisorAccountPage key={(advisorId ?? 'self') + companyId} advisorId={advisorId} clientId={companyId} /> : <Navigate to="/asesor" replace />
 }
 
+const CommercialQuotation = lazy(() => import('../components/CommercialQuotation'))
+
 export default function AdvisorAccountPage({ advisorId, clientId }: { advisorId?: string; clientId?: string } = {}) {
   const { user, isLoading, isAuthenticated, logout } = useAuth()
   const navigate = useNavigate()
@@ -74,9 +77,9 @@ export default function AdvisorAccountPage({ advisorId, clientId }: { advisorId?
   const adminView = Boolean(advisorId && isAdminRole(user?.role))
   const canView = adminView || (!advisorId && isAdvisorRole(user?.role))
   const [advisors, setAdvisors] = useState<AdminAdvisor[]>([])
-  const [tab, setTab] = useState<'overview' | 'clients' | 'create' | 'commissions'>(() => {
+  const [tab, setTab] = useState<'overview' | 'clients' | 'create' | 'commissions' | 'quotations'>(() => {
     const requested = searchParams.get('tab')
-    return clientId ? 'clients' : requested === 'clients' || requested === 'create' || requested === 'commissions' ? requested : 'overview'
+    return clientId ? 'clients' : requested === 'quotations' || requested === 'clients' || requested === 'create' || requested === 'commissions' ? requested : 'overview'
   })
   const [menuOpen, setMenuOpen] = useState(false)
   const [overviewRequested, setOverviewRequested] = useState(false)
@@ -114,7 +117,7 @@ export default function AdvisorAccountPage({ advisorId, clientId }: { advisorId?
       .finally(() => { if (!cancelled) setCatalogLoading(false) })
     return () => { cancelled = true }
   }, [isAuthenticated, canView, advisorId, tab, catalogRevision])
-  const showSection = (section: 'overview' | 'clients' | 'create' | 'commissions') => {
+  const showSection = (section: 'overview' | 'clients' | 'create' | 'commissions' | 'quotations') => {
     if (clientId) navigate((advisorId ? '/admin/asesores/' + encodeURIComponent(advisorId) : '/asesor') + '?tab=' + section)
     else {
       if (section === 'create' && tab !== 'create') { setCatalogLoading(true); setCatalogError('') }
@@ -125,7 +128,7 @@ export default function AdvisorAccountPage({ advisorId, clientId }: { advisorId?
   if (isLoading) return <LoadingIndicator message="Validando acceso…" />
   if (!isAuthenticated) return <Navigate to="/login" replace />
   if (!canView) return <Navigate to="/inicio" replace />
-  const sections = [{ id: 'overview', label: 'Resumen', Icon: HomeIcon }, { id: 'clients', label: 'Mis clientes', Icon: AdminIcon }, { id: 'create', label: 'Crear empresa', Icon: PackageIcon }, { id: 'commissions', label: 'Mis comisiones', Icon: AdminIcon }] as const
+  const sections = [{ id: 'quotations', label: 'Cotizador', Icon: PackageIcon }, { id: 'overview', label: 'Resumen', Icon: HomeIcon }, { id: 'clients', label: 'Mis clientes', Icon: AdminIcon }, { id: 'create', label: 'Crear empresa', Icon: PackageIcon }, { id: 'commissions', label: 'Mis comisiones', Icon: AdminIcon }] as const
   return <div className="admin-shell advisor-shell"><aside className="admin-sidebar" aria-label="Panel de asesor"><SidebarBrand>{!adminView ? <CompanySelector location="panel" /> : <span className="app-sidebar__brand-title">Panel de asesor</span>}<button type="button" className="admin-sidebar__toggle" aria-expanded={menuOpen} aria-controls="advisor-menu" onClick={() => setMenuOpen(value => !value)}>{menuOpen ? 'Cerrar menú' : 'Abrir menú'}</button></SidebarBrand>
     <div id="advisor-menu" className={`admin-sidebar__menu${menuOpen ? ' admin-sidebar__menu--open' : ''}`}><span className="admin-sidebar__caption">MI NEGOCIO</span><nav className="admin-sidebar__sections" aria-label="Secciones de asesor">{sections.map(({ id, label, Icon }) => <button type="button" key={id} aria-current={tab === id ? 'page' : undefined} onClick={() => showSection(id)}><Icon /><span>{label}</span></button>)}</nav><div className="admin-sidebar__footer">{adminView ? <Link to="/admin?tab=advisors">← Volver a administración</Link> : <Link to="/asesor/demo">← Ir a la aplicación demo</Link>}<button type="button" onClick={logout}>Cerrar sesión</button></div></div></aside>
     <main className="admin-page advisor-panel">{adminView && <section className="admin-card advisor-admin-switcher" aria-label="Vista de comercial"><label className="admin-form__field">Comercial<select value={advisorId} onChange={event => navigate('/admin/asesores/' + encodeURIComponent(event.target.value))}>{!advisors.some(item => item.id === advisorId) && <option value={advisorId}>{data?.advisor.name ?? 'Cargando comercial…'}</option>}{advisors.map(item => <option key={item.id} value={item.id}>{item.name} · {item.email}</option>)}</select></label><Link className="btn btn--outline btn--md" to="/admin?tab=advisors">Volver a administración</Link></section>}{clientId ? <AdvisorClientDetail key={clientId} companyId={clientId} advisorId={advisorId} /> : <><PageHeader eyebrow="Panel de asesor" title={tab === 'overview' ? `Hola, ${data?.advisor.name ?? (adminView ? advisors.find(item => item.id === advisorId)?.name ?? 'comercial' : user?.name ?? 'asesor')}` : sections.find(item => item.id === tab)?.label} actions={<Button variant="outline" disabled={tab === 'create' ? catalogLoading : (tab === 'overview' || tab === 'clients') && loading} onClick={() => { if (tab === 'create') { setCatalogLoading(true); setCatalogError(''); invalidateQueryCache('advisor:catalog'); setCatalogRevision(value => value + 1) } else if (tab === 'commissions') { invalidateQueryCache('advisor:commissions'); setCommissionRevision(value => value + 1) } else { setOverviewRequested(true); invalidateQueryCache('advisor:dashboard'); setLoading(true); setError(''); setRevision(value => value + 1) } }}>Actualizar</Button>} />
@@ -140,6 +143,7 @@ export default function AdvisorAccountPage({ advisorId, clientId }: { advisorId?
       {tab === 'create' && !catalogLoading && !catalogError && catalog && <CreateCompanyForm advisor plans={catalog.plans} cities={catalog.cities} topUpCatalog={catalog.topUps} onCancel={() => setTab('clients')} createCompany={input => createAdvisorCompany(input, advisorId)} lookupName={nit => lookupAdvisorCompanyName(nit, advisorId)}
         selectionSummary={(plans, topUps) => <AdvisorCommissionPreview plans={plans} topUps={topUps} rates={catalog.commissionRates} topUpCommissionBasis={catalog.topUpCommissionBasis} />}
         onCreated={response => { setNotice(response.welcome ?? { status: 'SENT', message: `Empresa ${response.company.name} creada.` }); setTab('clients'); setRevision(value => value + 1) }} />}
+      {tab === 'quotations' && <Suspense fallback={<LoadingIndicator message="Cargando cotizador..." />}><CommercialQuotation advisorName={adminView ? advisors.find(item => item.id === advisorId)?.name : user?.name} /></Suspense>}
       {tab === 'commissions' && <CommissionReport key={advisorId + '-' + commissionRevision} admin={adminView} advisorId={advisorId} onPaid={() => setRevision(value => value + 1)} />}
     </div>}
     </>}

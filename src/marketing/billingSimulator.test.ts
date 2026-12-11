@@ -9,7 +9,7 @@ describe('simulador de facturación', () => {
     expect(buildManualBillingPlan('initial', {})).toMatchObject({ capacity: 50, totalAmount: 139900, packs: [] })
   })
   it('respeta la selección manual aunque el ilimitado sea más económico', () => {
-    expect(buildManualBillingPlan('initial', { 500: 2 })).toMatchObject({ capacity: 1050, totalAmount: 1099900, unlimited: false })
+    expect(buildManualBillingPlan('initial', { 500: 2 })).toMatchObject({ capacity: 1050, totalAmount: 939900, unlimited: false })
   })
   it.each([-1, 0.5, NaN, Infinity, 10001])('rechaza cantidades manuales inválidas: %s', quantity => {
     expect(buildManualBillingPlan('initial', { 100: quantity })).toBeNull()
@@ -31,16 +31,17 @@ describe('simulador de facturación', () => {
     const combined = estimateBillingPlan(200, 'year', 'initial')!
     expect(combined.packs).toEqual([{ documents: 100, quantity: 1, amount: 150000 }, { documents: 50, quantity: 1, amount: 80000 }])
     expect(combined.totalAmount).toBe(369900)
-    // At the same cost as two 100 packs, the 250 pack provides more documents.
-    expect(estimateBillingPlan(250, 'year', 'initial')!.packs).toEqual([{ documents: 250, quantity: 1, amount: 300000 }])
+    // The confirmed 250 pack costs less than two 100 packs.
+    expect(estimateBillingPlan(250, 'year', 'initial')!.packs).toEqual([{ documents: 250, quantity: 1, amount: 275000 }])
     const repeated = estimateBillingPlan(70, 'year', 'initial')!
     expect(repeated.packs).toEqual([{ documents: 25, quantity: 1, amount: 45000 }])
     // A 25 pack is cheaper than two 10 packs, even with five spare documents.
     expect(repeated.capacity).toBe(75)
   })
   it('recomienda el ilimitado cuando supera al plan con recargas y calcula volúmenes grandes sin recorrerlos', () => {
-    expect(estimateBillingPlan(50, 'month', 'initial')).toMatchObject({ unlimited: false, totalAmount: 699900, capacity: 600 })
-    expect(estimateBillingPlan(50, 'month', 'regular')).toMatchObject({ unlimited: true, totalAmount: 720000, capacity: null })
+    expect(estimateBillingPlan(50, 'month', 'initial')).toMatchObject({ unlimited: false, totalAmount: 619900, capacity: 600 })
+    expect(estimateBillingPlan(50, 'month', 'regular')).toMatchObject({ unlimited: false, totalAmount: 664900, capacity: 600 })
+    expect(estimateBillingPlan(100, 'month', 'regular')).toMatchObject({ unlimited: true, totalAmount: 720000, capacity: null })
     expect(estimateBillingPlan(1_000_000_000, 'month', 'initial')).toMatchObject({ annualDocuments: 12_000_000_000, unlimited: true })
   })
   it.each([0, -1, 0.5, NaN, Infinity, 1_000_000_001])('rechaza una cantidad inválida: %s', quantity => {

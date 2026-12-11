@@ -7,6 +7,7 @@ import './AdminSidebar.css'
 
 const sections = [
   { id: 'tracking', label: 'Clientes', Icon: AdminIcon },
+  { id: 'quotations', label: 'Cotizador', Icon: PackageIcon },
   { id: 'advisors', label: 'Asesores', Icon: AdminIcon },
   { id: 'dian-notices', label: 'Avisos DIAN', Icon: AdminIcon },
   { id: 'invoice-assistant', label: 'Asistente WhatsApp', Icon: AdminIcon },

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import AdminSidebar from '../components/AdminSidebar'
 import AdminDocumentPackages from '../components/AdminDocumentPackages'
+import AdminClientCredentials from '../components/AdminClientCredentials'
 import CompanySiigoPlanEditor from '../components/CompanySiigoPlanEditor'
 import PageHeader from '../components/PageHeader'
 import Button from '../components/Button'
@@ -206,11 +207,11 @@ function ClientDetailContent({ companyId }: { companyId?: string }) {
       {editor === 'renew' && <TrackingEditor inline company={company} onClose={() => setEditor(null)} onSaved={saved} />}
       {(editor === 'plan' || editor === 'topUps') && jarvis && <section className="admin-card"><div className="client-detail__section-heading"><h2>{editor === 'plan' ? 'Asignar plan' : 'Agregar recarga'}</h2><Button variant="outline" onClick={() => setEditor(null)}>Cerrar</Button></div>{catalogLoading ? <LoadingIndicator message="Cargando planes y recargas…" /> : <CompanyJarvisCommercialEditor key={`${editor}:${jarvis.jarvisDocumentCycle?.id ?? jarvis.id}`} initialMode={editor} company={company} integration={jarvis} plans={plans.filter(item => item.provider === 'JARVIS')} catalog={catalog} onSaved={saved} />}</section>}
       <div className="client-detail__tabs" role="tablist" aria-label="Detalle del cliente">{([{ id: 'topUps', label: 'Ver recargas' }, { id: 'payments', label: 'Pagos y recargas' }, { id: 'comments', label: 'Comentarios' }, { id: 'nextpyme', label: 'NextPyme' }] as const).map(item => <button id={`client-tab-${item.id}`} aria-controls={`client-panel-${item.id}`} role="tab" aria-selected={tab === item.id} key={item.id} onClick={() => setTab(current => current === item.id ? null : item.id)}>{item.label}</button>)}</div>
-      {tab && <div id={`client-panel-${tab}`} role="tabpanel" aria-labelledby={`client-tab-${tab}`}>
+      {tab && <div id={`client-panel-${tab}`} className={tab === 'nextpyme' ? 'client-detail__nextpyme' : undefined} role="tabpanel" aria-labelledby={`client-tab-${tab}`}>
         {tab === 'topUps' && <RechargeHistory company={company} onRecharge={() => openCatalogEditor('topUps')} />}
         {tab === 'payments' && <><div className="client-detail__actions">{jarvis?.plan && <Button onClick={() => openCatalogEditor('topUps')}>Agregar recarga</Button>}</div><section className="admin-card"><div className="client-detail__section-heading"><h2>Pagos registrados</h2><Button onClick={() => setEditor('renew')}>Renovar plan</Button></div><PaymentHistory activity={details.activity} lastPaidAt={company.trackingLastPaidAt} /></section></>}
         {tab === 'comments' && <section className="admin-card"><h2>Comentarios</h2><form className="admin-form" onSubmit={event => void saveComment(event)}><label className="admin-form__field">Nuevo comentario<textarea value={comment} onChange={event => setComment(event.target.value)} required maxLength={2000} rows={3} disabled={busy} /></label><Button type="submit" disabled={busy || !comment.trim()}>{busy ? 'Guardando…' : 'Guardar comentario'}</Button></form><div className="client-detail__comments">{details.activity.filter(item => item.kind === 'COMMENT').slice().reverse().map(item => <article key={item.id}><small>{dateLabel(item.createdAt)}</small><p>{item.text}</p></article>)}{!details.activity.some(item => item.kind === 'COMMENT') && <p>Sin comentarios.</p>}</div></section>}
-        {tab === 'nextpyme' && <AdminDocumentPackages key={company.id} company={company} />}
+        {tab === 'nextpyme' && <><AdminClientCredentials key={`credentials:${company.id}`} company={company} onUpdated={changes => setDetails(current => current ? { ...current, company: { ...current.company, ...changes } } : current)} /><AdminDocumentPackages key={company.id} company={company} /></>}
       </div>}
       <CompanySiigoPlanEditor key={`siigo-${company.id}`} company={company} onSaved={() => { void fetchAdminCompanyDetails(company.id).then(setDetails).catch(failure => setError(getApiErrorMessage(failure, 'Actualiza la página para consultar los cambios.'))) }} />
     </>}

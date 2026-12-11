@@ -1,0 +1,61 @@
+import { useRef, useState, type FormEvent } from 'react'
+import { updateCompanyIdSoftware, updateCompanyNextPymeToken } from '../services/adminService'
+import { getApiErrorMessage } from '../services/apiClient'
+import type { AdminCompanyListItem } from '../types/admin'
+import { AdvisorClientTokenField } from './AdvisorClientEditor'
+import Button from './Button'
+import ErrorMessage from './ErrorMessage'
+import SuccessMessage from './SuccessMessage'
+
+export default function AdminClientCredentials({ company, onUpdated }: {
+  company: AdminCompanyListItem
+  onUpdated: (changes: Partial<Pick<AdminCompanyListItem, 'idSoftware' | 'nextPymeToken'>>) => void
+}) {
+  const [software, setSoftware] = useState(company.idSoftware ?? '')
+  const [token, setToken] = useState('')
+  const [tokenRevision, setTokenRevision] = useState(0)
+  const [busy, setBusy] = useState<'software' | 'token' | null>(null)
+  const busyRef = useRef(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+
+  async function save(event: FormEvent, field: 'software' | 'token') {
+    event.preventDefault()
+    if (busyRef.current || (field === 'token' && !token.trim())) return
+    busyRef.current = true; setBusy(field); setError(''); setSuccess('')
+    try {
+      if (field === 'token') {
+        const { company: saved } = await updateCompanyNextPymeToken(company.id, { nextPymeToken: token.trim() })
+        onUpdated({ nextPymeToken: saved.nextPymeToken })
+        setToken(''); setTokenRevision(value => value + 1)
+        setSuccess('Token de NextPyme actualizado.')
+      } else {
+        const { company: saved } = await updateCompanyIdSoftware(company.id, { idSoftware: software.trim() || null })
+        onUpdated({ idSoftware: saved.idSoftware })
+        setSoftware(saved.idSoftware ?? '')
+        setSuccess('ID de software actualizado.')
+      }
+    } catch (failure) {
+      setError(getApiErrorMessage(failure, 'No se pudo guardar la configuración.'))
+    } finally { busyRef.current = false; setBusy(null) }
+  }
+
+  return <section className="admin-card" aria-labelledby="admin-client-credentials-title">
+    <h2 id="admin-client-credentials-title">Configuración de NextPyme</h2>
+    <p>Edita el token de NextPyme y el ID de software de {company.name}.</p>
+    <div className="admin-form__grid">
+      <form className="admin-form" onSubmit={event => void save(event, 'token')}>
+        <AdvisorClientTokenField key={tokenRevision} hasToken={Boolean(company.nextPymeToken)} hint={company.nextPymeToken ? `**${company.nextPymeToken.slice(-4)}` : null} value={token} onChange={setToken} disabled={Boolean(busy)} loading={false} />
+        <div className="client-detail__actions"><Button type="submit" disabled={Boolean(busy) || !token.trim()}>{busy === 'token' ? 'Guardando…' : 'Guardar token'}</Button></div>
+      </form>
+      <form className="admin-form" onSubmit={event => void save(event, 'software')}>
+        <label className="admin-form__field" htmlFor="admin-client-software">ID de software
+          <input id="admin-client-software" value={software} onChange={event => setSoftware(event.target.value)} maxLength={255} disabled={Boolean(busy)} />
+        </label>
+        <div className="client-detail__actions"><Button type="submit" disabled={Boolean(busy) || software.trim() === (company.idSoftware ?? '')}>{busy === 'software' ? 'Guardando…' : 'Guardar ID de software'}</Button></div>
+      </form>
+    </div>
+    {error && <ErrorMessage inline message={error} />}
+    {success && <SuccessMessage message={success} />}
+  </section>
+}

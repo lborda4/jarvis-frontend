@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import AdminInvoiceAssistant from '../components/AdminInvoiceAssistant'
 import { adminNeedsCompanies } from '../utils/panelDataNeeds'
 import { cachedQuery, invalidateQueryCache } from '../services/queryCache'
@@ -102,11 +103,13 @@ function formatResponsible(
   return `${responsible.name} · ${responsible.phone} · ${responsible.email}`
 }
 
+const CommercialQuotation = lazy(() => import('../components/CommercialQuotation'))
+
 function AdminPage() {
   const [params, setParams] = useSearchParams()
   const [switchingIntegrationCompanyId, setSwitchingIntegrationCompanyId] = useState<string | null>(null)
   const requestedTab = params.get('tab')
-  const activeAdminTab = requestedTab === 'tracking' || requestedTab === 'plans' || requestedTab === 'bold' || requestedTab === 'advisors' || requestedTab === 'jarvis' || requestedTab === 'commissions' || requestedTab === 'bank-payments' || requestedTab === 'dian-notices' || requestedTab === 'invoice-assistant' ? requestedTab : 'tracking'
+  const activeAdminTab = requestedTab === 'quotations' || requestedTab === 'tracking' || requestedTab === 'plans' || requestedTab === 'bold' || requestedTab === 'advisors' || requestedTab === 'jarvis' || requestedTab === 'commissions' || requestedTab === 'bank-payments' || requestedTab === 'dian-notices' || requestedTab === 'invoice-assistant' ? requestedTab : 'tracking'
   const setActiveAdminTab = (tab: string) => setParams({ tab })
   const [creating, setCreating] = useState(false)
   const [companySearch, setCompanySearch] = useState('')
@@ -504,7 +507,7 @@ function AdminPage() {
   }
 
   const openCreate = () => { setCreating(true); setActiveAdminTab('jarvis') }
-  const titles: Record<string, string> = { 'invoice-assistant': 'Asistente WhatsApp', 'dian-notices': 'Avisos DIAN', 'bank-payments': 'Transferencias de clientes', tracking: 'Clientes', jarvis: creating ? 'Crear empresa' : 'Empresas e integraciones', advisors: 'Asesores', commissions: 'Pagos y comisiones', plans: 'Planes y recargas', bold: 'Integración Bold' }
+  const titles: Record<string, string> = { quotations: 'Cotizador', 'invoice-assistant': 'Asistente WhatsApp', 'dian-notices': 'Avisos DIAN', 'bank-payments': 'Transferencias de clientes', tracking: 'Clientes', jarvis: creating ? 'Crear empresa' : 'Empresas e integraciones', advisors: 'Asesores', commissions: 'Pagos y comisiones', plans: 'Planes y recargas', bold: 'Integración Bold' }
 
   return (
     <div className="admin-shell">
@@ -517,6 +520,7 @@ function AdminPage() {
       />
       {successMessage && <SuccessMessage message={successMessage} />}
       {errorMessage && <ErrorMessage message={errorMessage} />}
+      <div id="admin-panel-quotations" role="tabpanel" aria-labelledby="admin-tab-quotations" hidden={activeAdminTab !== 'quotations'}>{activeAdminTab === 'quotations' && <Suspense fallback={<LoadingIndicator message="Cargando cotizador..." />}><CommercialQuotation /></Suspense>}</div>
       <div id="admin-panel-invoice-assistant" role="tabpanel" aria-labelledby="admin-tab-invoice-assistant" hidden={activeAdminTab !== 'invoice-assistant'}>{activeAdminTab === 'invoice-assistant' && <AdminInvoiceAssistant />}</div>
       <div id="admin-panel-dian-notices" role="tabpanel" aria-labelledby="admin-tab-dian-notices" hidden={activeAdminTab !== 'dian-notices'}>{activeAdminTab === 'dian-notices' && <AdminDianAnnouncements key={dataRevision} />}</div>
       <div id="admin-panel-bank-payments" role="tabpanel" aria-labelledby="admin-tab-bank-payments" hidden={activeAdminTab !== 'bank-payments'}>{activeAdminTab === 'bank-payments' && <AdminBankPayments key={params.get('companyId') ?? 'all'} />}</div>

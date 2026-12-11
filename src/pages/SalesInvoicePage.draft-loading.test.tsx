@@ -26,7 +26,7 @@ vi.mock('react', async importOriginal => {
       }]
     },
     useEffect: (effect: () => void | (() => void), dependencies?: unknown[]) => {
-      if (dependencies?.includes('existing-draft')) harness.load = effect
+      if (dependencies?.includes('existing-draft') && dependencies.includes('ELECTRONIC_INVOICE')) harness.load = effect
     },
   }
 })
@@ -79,4 +79,12 @@ it.each(['RESERVED', 'UNCERTAIN', 'SENDING', 'SENT'])('recupera los datos y el c
   expect(html.includes('<fieldset disabled=""')).toBe(status !== 'RESERVED')
   expect(html.includes('Puedes consultar sus datos')).toBe(status !== 'RESERVED')
   expect(harness.save).not.toHaveBeenCalled()
+})
+
+it('advierte de inmediato si el tercero del borrador tiene NIT sin DV', async () => {
+  harness.draft.mockResolvedValue({ documentKind: 'ELECTRONIC_INVOICE', state, numbering: { prefix: 'FE', number: 5, formNumber: 'resolution', status: 'RESERVED' } })
+  render()
+  harness.load!()
+  await vi.waitFor(() => expect([...harness.state.values()]).toContain('Cliente guardado'))
+  expect(render()).toContain('Completa o corrige el DV en sus datos antes de enviar la factura.')
 })

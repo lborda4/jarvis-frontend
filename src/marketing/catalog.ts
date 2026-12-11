@@ -1,3 +1,6 @@
+import { JARVIS_PLAN_PRICES, JARVIS_DOCUMENT_PRICES, JARVIS_PAYROLL_PRICES } from '../constants/jarvisPortfolioPrices.js'
+const priceLabel = (amount: number) => '$' + amount.toLocaleString('es-CO')
+
 export type Product = 'siigo' | 'billing'
 export type MarketingProduct = Product | 'payroll'
 
@@ -20,41 +23,19 @@ export const SIIGO_PLANS = [
   { name: 'Corporativo', price: 'Cotizar', amount: null, period: '', limit: 'Más de 5.000 documentos', tone: 'dark' },
 ]
 
-export const BILLING_TOP_UPS = [
-  { documents: 10, amount: 25000, price: '$25.000' },
-  { documents: 25, amount: 45000, price: '$45.000' },
-  { documents: 50, amount: 80000, price: '$80.000' },
-  { documents: 100, amount: 150000, price: '$150.000' },
-  { documents: 250, amount: 300000, price: '$300.000' },
-  { documents: 500, amount: 480000, price: '$480.000' },
-]
+export const BILLING_TOP_UPS = JARVIS_DOCUMENT_PRICES.filter(([documents]) => [10, 25, 50, 100, 250, 500].includes(documents)).map(([documents, amount]) => ({ documents, amount, price: priceLabel(amount) }))
 
-// Precios de «Comisiones» en JARVIS Calculadora de comisiones.xlsx. Facturación, nómina y combos se cobran anualmente.
+// PORTAFOLIO INICIAL.xlsx, Resumen C7:C11. Facturación, nómina y combos se cobran anualmente.
 export const BILLING_PLANS = [
-  { name: 'Inscripción inicial de facturación', price: '$139.900', amount: 139900, documents: 50, capacity: '50 documentos de obsequio', description: 'El obsequio de 50 documentos aplica únicamente en la primera inscripción.', action: 'Quiero empezar a facturar' },
-  { name: 'Inscripción regular de facturación', price: '$139.900', amount: 139900, documents: 25, capacity: '25 documentos incluidos', description: 'Para quienes ya realizaron su primera inscripción.', action: 'Consultar inscripción regular' },
+  { name: 'Inscripción inicial de facturación', price: priceLabel(JARVIS_PLAN_PRICES.jarvis_billing_initial_annual), amount: JARVIS_PLAN_PRICES.jarvis_billing_initial_annual, documents: 50, capacity: '50 documentos de obsequio', description: 'El obsequio de 50 documentos aplica únicamente en la primera inscripción.', action: 'Quiero empezar a facturar' },
+  { name: 'Inscripción regular de facturación', price: priceLabel(JARVIS_PLAN_PRICES.jarvis_billing_regular_annual), amount: JARVIS_PLAN_PRICES.jarvis_billing_regular_annual, documents: 25, capacity: '25 documentos incluidos', description: 'Para quienes ya realizaron su primera inscripción.', action: 'Consultar inscripción regular' },
 ] as const
 
-export const PAYROLL_PLAN = { name: 'Nómina electrónica básica', price: '$129.900', amount: 129900, employees: 2, capacity: 'Hasta 2 empleados' } as const
+export const PAYROLL_PLAN = { name: 'Nómina electrónica básica', price: priceLabel(JARVIS_PLAN_PRICES.jarvis_payroll_basic_annual), amount: JARVIS_PLAN_PRICES.jarvis_payroll_basic_annual, employees: 2, capacity: 'Hasta 2 empleados' } as const
 
 export const COMPLIANCE_COMBOS = [
-  { name: 'Combo cumplimiento inicial', price: '$225.900', amount: 225900, capacity: '50 documentos + nómina para 2 empleados', description: 'Combina la inscripción inicial de facturación con nómina electrónica básica.', features: ['50 documentos en la primera inscripción', 'Nómina para hasta 2 empleados', 'RADIAN incluido', 'Permite recargas de documentos y empleados'] },
-  { name: 'Combo cumplimiento ilimitado', price: '$720.000', amount: 720000, capacity: 'Facturación y nómina ilimitadas', description: 'Una solución para facturar y enviar la nómina de todo tu equipo.', features: ['Facturación electrónica ilimitada', 'Nómina electrónica ilimitada', 'RADIAN incluido', 'Sin necesidad de recargas'] },
+  { name: 'Combo cumplimiento inicial', price: priceLabel(JARVIS_PLAN_PRICES.jarvis_compliance_initial_annual), amount: JARVIS_PLAN_PRICES.jarvis_compliance_initial_annual, capacity: '50 documentos + nómina para 2 empleados', description: 'Combina la inscripción inicial de facturación con nómina electrónica básica.', features: ['50 documentos en la primera inscripción', 'Nómina para hasta 2 empleados', 'RADIAN incluido', 'Permite recargas de documentos y empleados'] },
+  { name: 'Combo cumplimiento ilimitado', price: priceLabel(JARVIS_PLAN_PRICES.jarvis_compliance_unlimited_annual), amount: JARVIS_PLAN_PRICES.jarvis_compliance_unlimited_annual, capacity: 'Facturación y nómina ilimitadas', description: 'Una solución para facturar y enviar la nómina de todo tu equipo.', features: ['Facturación electrónica ilimitada', 'Nómina electrónica ilimitada', 'RADIAN incluido', 'Sin necesidad de recargas'] },
 ] as const
 
-export const PAYROLL_TOP_UPS = [
-  { employees: 1, amount: 20000, price: '$20.000' },
-  { employees: 2, amount: 38000, price: '$38.000' },
-  { employees: 3, amount: 55000, price: '$55.000' },
-  { employees: 4, amount: 72000, price: '$72.000' },
-  { employees: 5, amount: 88000, price: '$88.000' },
-  { employees: 6, amount: 104000, price: '$104.000' },
-  { employees: 7, amount: 119000, price: '$119.000' },
-  { employees: 8, amount: 134000, price: '$134.000' },
-  { employees: 9, amount: 148000, price: '$148.000' },
-  { employees: 10, amount: 162000, price: '$162.000' },
-  { employees: 11, amount: 175000, price: '$175.000' },
-  { employees: 15, amount: 225000, price: '$225.000' },
-  { employees: 20, amount: 290000, price: '$290.000' },
-  { employees: 30, amount: 405000, price: '$405.000' },
-] as const
+export const PAYROLL_TOP_UPS = JARVIS_PAYROLL_PRICES.map(([employees, amount]) => ({ employees, amount, price: priceLabel(amount) }))

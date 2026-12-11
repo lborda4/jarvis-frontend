@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import InvoicePdfPreview from '../components/InvoicePdfPreview'
+import Button from '../components/Button'
 import LoadingIndicator from '../components/LoadingIndicator'
 import PdfPreviewError from '../components/PdfPreviewError'
 import DocumentPreviewActions from '../components/DocumentPreviewActions'
@@ -81,7 +82,7 @@ export default function SalesInvoicePreviewPage({
     }} />
       : current ? <InvoicePdfPreview standalone number={current.number} displayNumber={current.displayNumber} documentLabel={current.documentLabel} documentCode={current.code} codeLabel={current.codeLabel} pdfUrl={current.url} onClose={() => navigate(listPath)}
         footer={!isDraft && <DocumentEmailHistory deliveries={current.emailDeliveries} />}
-        actions={<>{isDraft ? <Link className="invoice-pdf__download" to={editPath}>Editar</Link> : <DocumentPreviewActions key={`${companyId}:${id}`} id={id} number={current.number} kind={current.kind} isDemo={current.isDemo || company?.isDemo === true} onEmailSent={delivery => setResult(previous => previous?.key === key ? { ...previous, emailDeliveries: [...previous.emailDeliveries, delivery] } : previous)} />}{current.attachment && <InvoiceAttachmentAction key={`attachment:${companyId}:${id}`} id={id} draft={isDraft} attachment={current.attachment} />}</>} />
+        actions={<>{isDraft ? <><Link className="invoice-pdf__download" to={editPath}>Editar</Link><Button writeAction onClick={() => navigate(editPath, { state: { sendDraftToDian: id } })}>Enviar a la DIAN</Button></> : <DocumentPreviewActions key={`${companyId}:${id}`} id={id} number={current.number} kind={current.kind} isDemo={current.isDemo || company?.isDemo === true} onEmailSent={delivery => setResult(previous => previous?.key === key ? { ...previous, emailDeliveries: [...previous.emailDeliveries, delivery] } : previous)} />}{current.attachment && <InvoiceAttachmentAction key={`attachment:${companyId}:${id}`} id={id} draft={isDraft} attachment={current.attachment} />}</>} />
       : <LoadingIndicator message={`Preparando el PDF de ${fallback.shortTitle.toLowerCase()}…`} />}
   </main>
 }

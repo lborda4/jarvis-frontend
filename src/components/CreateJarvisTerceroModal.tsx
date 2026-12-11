@@ -2,6 +2,7 @@ import { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } fro
 import Autocomplete from './Autocomplete'
 import Button from './Button'
 import ErrorMessage from './ErrorMessage'
+import { terceroCheckDigitError } from '../utils/terceroCheckDigit'
 import Modal from './Modal'
 import { getApiErrorMessage } from '../services/apiClient'
 import { getActiveCompanyId } from '../services/queryCache'
@@ -353,6 +354,10 @@ function CreateJarvisTerceroModal({
   const handleCreate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (isSaving || isLookingUpNit) return
+    if (terceroCheckDigitError(form.document_type, form.check_digit)) {
+      setErrorMessage('Para guardar un tercero con NIT debes completar el dígito de verificación (DV) con un solo número.')
+      return
+    }
     if (provider === 'JARVIS' && (branchError || duplicateBranch)) {
       setErrorMessage(branchError || `El tercero ya está creado con ese documento y la sucursal ${form.branch_code ?? 0}.`)
       return
@@ -556,6 +561,8 @@ function CreateJarvisTerceroModal({
                   inputMode="numeric"
                   placeholder="DV"
                   aria-label="Dígito de verificación"
+                  required={form.document_type === JARVIS_DOCUMENT_TYPE.NIT}
+                  pattern="[0-9]"
                   value={form.check_digit ?? ''}
                   onChange={(event) =>
                     setForm((current) => ({
@@ -564,7 +571,7 @@ function CreateJarvisTerceroModal({
                     }))
                   }
                   disabled={isSaving || isLookingUpNit}
-                  maxLength={2}
+                  maxLength={1}
                 />
               </div>
               {!editingTercero && (

@@ -1,4 +1,5 @@
 .client-detail { display: flex; flex-direction: column; gap: var(--space-5); }
+.client-detail__nextpyme { display: grid; gap: var(--space-5); }
 .client-detail__overview { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
 .client-detail__overview > *, .client-detail__aside > * { min-width: 0; }
 .client-detail__overview .admin-card { padding: var(--space-5); }

@@ -1,0 +1,21 @@
+.quotation, .quotation__fields, .quotation__summary { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.quotation__layout { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--space-5); align-items: start; }
+.quotation h2 { font-size: var(--text-2xl); font-weight: var(--font-weight-heading); color: var(--jarvis-navy); }
+.quotation h3 { font-size: var(--text-xl); font-weight: var(--font-weight-heading); color: var(--jarvis-navy); margin-top: var(--space-4); }
+.quotation p, .quotation summary { font-size: var(--text-md); }
+.quotation summary { cursor: pointer; color: var(--jarvis-primary); font-weight: var(--font-weight-button); padding-block: var(--space-3); }
+.quotation__toolbar { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.quotation__check { display: flex; align-items: start; gap: var(--space-2); padding-block: var(--space-2); font-size: var(--text-md); }
+.quotation__check input { width: auto; flex-shrink: 0; margin-top: var(--space-1); accent-color: var(--jarvis-primary); }
+.quotation small { display: block; color: var(--jarvis-text-muted); font-size: var(--text-sm); }
+.quotation__product { padding-block: var(--space-3); border-bottom: 1px solid var(--jarvis-border); }
+.quotation__item-editor { padding: var(--space-3); background: var(--jarvis-surface); border-radius: var(--r-md); }
+.quotation__summary-row, .quotation__summary dl > div, .quotation__history-item { display: flex; justify-content: space-between; align-items: start; gap: var(--space-3); padding-block: var(--space-3); border-bottom: 1px solid var(--jarvis-border); }
+.quotation__summary dd { margin: 0; white-space: nowrap; }
+.quotation__total { color: var(--jarvis-navy); font-size: var(--text-xl); font-weight: var(--font-weight-heading); }
+.quotation__logo { width: 100px; max-width: 100%; }
+.quotation__qr { width: 180px; max-width: 100%; }
+.quotation__payment-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.quotation .quotation__hint { color: var(--jarvis-text-muted); font-size: var(--text-sm); }
+.quotation textarea { width: 100%; font: inherit; color: var(--jarvis-text); border: 1px solid var(--jarvis-border); border-radius: var(--r-md); padding: var(--space-3); }
+@media (max-width: 1150px) { .quotation__layout { grid-template-columns: minmax(0, 1fr); } }
