@@ -1,7 +1,10 @@
 import { cachedQuery, invalidateQueryCache } from './queryCache'
 import { apiClient } from './apiClient'
 import type { AdminAdvisor, AdminAdvisorInput, AdvisorAccessDelivery, AdvisorConversionUser } from '../types/admin'
+import type { AdvisorCommissionBalance } from '../types/advisor'
 const endpoint = '/admin/advisors'
+export async function fetchAdvisorCommissionBalance(id: string): Promise<AdvisorCommissionBalance> { return (await apiClient.get(`${endpoint}/${encodeURIComponent(id)}/commissions`)).data }
+export async function payAdvisorCommissions(id: string, input: { requestId: string; snapshot: string }): Promise<AdvisorCommissionBalance> { return (await apiClient.post(`${endpoint}/${encodeURIComponent(id)}/commissions/pay`, input)).data }
 export async function fetchAdminAdvisors(): Promise<{ items: AdminAdvisor[] }> { return cachedQuery('admin:advisors', 60_000, async () => (await apiClient.get(endpoint)).data) }
 export async function createAdminAdvisor(input: AdminAdvisorInput): Promise<{ advisor: AdminAdvisor; delivery: AdvisorAccessDelivery }> { return (await apiClient.post(endpoint, input)).data }
 export async function fetchAdvisorConversionUsers(): Promise<{ items: AdvisorConversionUser[] }> { return (await apiClient.get(`${endpoint}/existing-users`)).data }

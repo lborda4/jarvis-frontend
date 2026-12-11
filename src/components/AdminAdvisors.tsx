@@ -10,6 +10,7 @@ import Banner from './Banner'
 import ErrorMessage from './ErrorMessage'
 import LoadingIndicator from './LoadingIndicator'
 import CommissionReport from './CommissionReport'
+import AdvisorCommissionBalance from './AdvisorCommissionBalance'
 import { BusinessMetrics } from './BusinessDashboard'
 import './AdminAdvisors.css'
 
@@ -19,14 +20,14 @@ function Pages({ total, page, onChange }: { total: number; page: number; onChang
   return <div className="advisors__pagination"><Button variant="outline" disabled={page === 1} onClick={() => onChange(page - 1)}>Anterior</Button><span>{page} / {pages}</span><Button variant="outline" disabled={page === pages} onClick={() => onChange(page + 1)}>Siguiente</Button></div>
 }
 
-export function AdvisorsTable({ items, busy, onEdit, onClients, onSend }: { items: AdminAdvisor[]; busy: boolean; onEdit: (advisor: AdminAdvisor) => void; onClients: (advisor: AdminAdvisor) => void; onSend: (advisor: AdminAdvisor) => void }) {
+export function AdvisorsTable({ items, busy, onEdit, onClients, onSend, onCommissions }: { items: AdminAdvisor[]; busy: boolean; onEdit: (advisor: AdminAdvisor) => void; onClients: (advisor: AdminAdvisor) => void; onSend: (advisor: AdminAdvisor) => void; onCommissions: (advisor: AdminAdvisor) => void }) {
   const [page, setPage] = useState(1)
   const current = Math.min(page, Math.max(1, Math.ceil(items.length / 10)))
   return <><div className="advisors__table-wrap"><table className="advisors__table"><thead><tr><th>Asesor</th><th>Correo</th><th>Clientes</th><th>Comisión</th><th>Registro</th><th>Acciones</th></tr></thead><tbody>
     {items.slice((current - 1) * 10, current * 10).map(advisor => <tr key={advisor.id}>
-      <td data-label="Asesor"><Link to={`/admin/asesores/${encodeURIComponent(advisor.id)}`}>{advisor.name}</Link></td><td data-label="Correo">{advisor.email}</td><td data-label="Clientes"><button className="advisors__link" type="button" disabled={busy} onClick={() => onClients(advisor)}>{advisor.clients.length} {advisor.clients.length === 1 ? 'cliente' : 'clientes'}</button></td>
+      <td data-label="Asesor"><button className="advisors__link" type="button" disabled={busy} onClick={() => onCommissions(advisor)} aria-label={`Ver comisiones de ${advisor.name}`}>{advisor.name}</button></td><td data-label="Correo">{advisor.email}</td><td data-label="Clientes"><button className="advisors__link" type="button" disabled={busy} onClick={() => onClients(advisor)}>{advisor.clients.length} {advisor.clients.length === 1 ? 'cliente' : 'clientes'}</button></td>
       <td data-label="Comisión">Según producto</td><td data-label="Registro"><span className={`advisors__status${advisor.registered ? ' advisors__status--active' : ''}`}>{advisor.registered ? 'Registrado' : 'Pendiente'}</span>{advisor.lastDeliveryStatus === 'FAILED' && <small>Correo pendiente</small>}</td>
-      <td data-label="Acciones"><div className="advisors__actions"><Link className="btn btn--primary btn--sm" to={`/admin/asesores/${encodeURIComponent(advisor.id)}`}>Ver panel</Link><Button size="sm" variant="outline" disabled={busy} onClick={() => onEdit(advisor)}>Editar</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => onSend(advisor)}>{advisor.registered ? 'Enviar acceso' : 'Reenviar correo'}</Button></div></td>
+      <td data-label="Acciones"><div className="advisors__actions"><Link className="btn btn--outline btn--sm" to={`/admin/asesores/${encodeURIComponent(advisor.id)}`}>Ver panel</Link><Button size="sm" variant="outline" disabled={busy} onClick={() => onEdit(advisor)}>Editar</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => onSend(advisor)}>{advisor.registered ? 'Enviar acceso' : 'Reenviar correo'}</Button></div></td>
     </tr>)}
     {!items.length && <tr><td colSpan={6}>No hay asesores para mostrar.</td></tr>}
   </tbody></table></div><Pages total={items.length} page={current} onChange={setPage} /></>
@@ -61,6 +62,7 @@ export default function AdminAdvisors({ companies, onCompanyAssigned }: { compan
   const [editing, setEditing] = useState<AdminAdvisor | 'new' | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [showCommissions, setShowCommissions] = useState(false)
+  const [commissionAdvisor, setCommissionAdvisor] = useState<AdminAdvisor | null>(null)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [converting, setConverting] = useState(false)
@@ -126,6 +128,7 @@ export default function AdminAdvisors({ companies, onCompanyAssigned }: { compan
   }
   const visible = items.filter(item => `${item.name} ${item.email}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()) && (!registration || (registration === 'registered' ? item.registered : registration === 'failed' ? item.lastDeliveryStatus === 'FAILED' : !item.registered)))
   return <section className="advisors" aria-label="Administrar asesores">
+    {commissionAdvisor && <AdvisorCommissionBalance key={commissionAdvisor.id} advisor={commissionAdvisor} onClose={() => setCommissionAdvisor(null)} />}
     {!loading && <BusinessMetrics items={[
       { label: 'Equipo comercial', value: items.length, detail: 'Todos los asesores', onClick: () => setRegistration('') },
       { label: 'Registrados', value: items.filter(item => item.registered).length, detail: 'Con acceso creado', onClick: () => setRegistration('registered') },
@@ -158,7 +161,7 @@ export default function AdminAdvisors({ companies, onCompanyAssigned }: { compan
     </div><div className="advisors__actions"><Button type="submit" disabled={busy}>{busy ? 'Guardando…' : editing === 'new' ? 'Crear y enviar acceso' : 'Guardar'}</Button><Button variant="outline" disabled={busy} onClick={() => setEditing(null)}>Cancelar</Button></div></form></section>}
     {selected && <ClientList key={selected.id} advisor={selected} companies={companies} busy={busy} onAssign={assign} onClose={() => setSelectedId(null)} />}
     <section className="admin-card"><div className="business-filters"><label className="admin-form__field advisors__search">Buscar asesor<input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="Nombre o correo" /></label><label className="admin-form__field">Registro<select value={registration} onChange={event => setRegistration(event.target.value)}><option value="">Todos</option><option value="registered">Registrados</option><option value="pending">Pendientes</option><option value="failed">Correo por revisar</option></select></label><Button variant="outline" disabled={loading || busy} onClick={() => { invalidateQueryCache('admin:advisors'); setLoading(true); setError(''); setRevision(value => value + 1) }}>Actualizar</Button></div>
-      {loading ? <LoadingIndicator message="Cargando asesores…" /> : <AdvisorsTable items={visible} busy={busy} onEdit={openEditor} onClients={advisor => setSelectedId(advisor.id)} onSend={advisor => void send(advisor)} />}
+      {loading ? <LoadingIndicator message="Cargando asesores…" /> : <AdvisorsTable items={visible} busy={busy} onEdit={openEditor} onClients={advisor => setSelectedId(advisor.id)} onSend={advisor => void send(advisor)} onCommissions={setCommissionAdvisor} />}
     </section>
   </section>
 }

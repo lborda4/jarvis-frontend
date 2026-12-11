@@ -6,7 +6,7 @@ import { advisorCommissionLabel } from '../utils/advisorCommission'
 import type { AdminAdvisor } from '../types/admin'
 
 const advisor: AdminAdvisor = { id: 'a', name: 'Laura', email: 'laura@example.com', commissionType: 'PERCENT', commissionValue: 12.5, registered: false, active: false, lastDeliveryStatus: 'FAILED', lastInvitedAt: null, clients: [{ id: 'c', name: 'Empresa', nit: '900' }] }
-const render = (items: AdminAdvisor[]) => renderToStaticMarkup(<MemoryRouter><AdvisorsTable items={items} busy={false} onEdit={() => {}} onClients={() => {}} onSend={() => {}} /></MemoryRouter>)
+const render = (items: AdminAdvisor[]) => renderToStaticMarkup(<MemoryRouter><AdvisorsTable items={items} busy={false} onEdit={() => {}} onClients={() => {}} onSend={() => {}} onCommissions={() => {}} /></MemoryRouter>)
 describe('asesores del administrador', () => {
   it('muestra la entrada para convertir cuentas existentes junto a crear un asesor nuevo', () => {
     const html = renderToStaticMarkup(<MemoryRouter><AdminAdvisors companies={[]} onCompanyAssigned={() => {}} /></MemoryRouter>)
@@ -17,6 +17,8 @@ describe('asesores del administrador', () => {
     const html = render([advisor])
     for (const text of ['Laura', 'laura@example.com', '1 cliente', 'Según producto', 'Pendiente', 'Correo pendiente', 'Reenviar correo']) expect(html).toContain(text)
     expect(html).toContain('Ver panel')
+    expect(html).toContain('btn btn--outline btn--sm')
+    expect(html).toContain('aria-label="Ver comisiones de Laura"')
     expect(html).toContain('/admin/asesores/a')
     expect(html).not.toContain('Anterior')
     expect(html).not.toContain('role="dialog"')

@@ -11,4 +11,9 @@ export interface CommissionReportData {
   summary: { advisorId: string; advisorName: string; salesCop: number; commissionCop: number; paidSales: number }[];
 }
 export interface AdvisorDashboard { advisor: { id: string; name: string }; clients: AdvisorClient[]; commissions: CommissionReportData }
+export interface AdvisorCommissionBalance {
+  advisorId: string; month: string; totalCommissionCop: number; monthCommissionCop: number;
+  paidCommissionCop: number; pendingCommissionCop: number; snapshot: string;
+  history: { id: string; amountCop: number; paidAt: string; paidByName: string; salesCount: number }[];
+}
 export interface AdvisorCatalog { warnings?: string[]; plans: AdminPlan[]; cities: AdminCityOption[]; topUps: AdminJarvisTopUp[]; commissionRates: Record<CommissionClass, number>; renewalCommissionRates?: Record<CommissionClass, number>; topUpCommissionBasis: 'PLAN' | 'PRODUCT' | 'PENDING' }

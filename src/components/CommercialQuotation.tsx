@@ -123,7 +123,7 @@ export default function CommercialQuotation({ advisorName }: { advisorName?: str
     <p>Beneficios incluidos en el PDF</p>
     {item.benefits.map((benefit, index) => <label key={index} className="quotation__check"><input type="checkbox" checked={benefit.on} onChange={event => changeItem(item.id, { benefits: item.benefits.map((entry, at) => at === index ? { ...entry, on: event.target.checked } : entry) })} />{benefit.text}</label>)}
     <details><summary>Editar textos de los beneficios</summary><label className="admin-form__field">Un beneficio por línea<textarea value={item.benefits.map(benefit => benefit.text).join('\n')} maxLength={6000} rows={4} onChange={event => changeItem(item.id, { benefits: event.target.value.split('\n').map(value => ({ text: value, on: true })) })} /></label></details>
-    {item.custom && <Button variant="outline-danger" onClick={() => setQuote(current => ({ ...current, items: current.items.filter(entry => entry.id !== item.id) }))}>Quitar servicio</Button>}
+    <Button variant="outline-danger" onClick={() => setQuote(current => ({ ...current, items: current.items.filter(entry => entry.id !== item.id) }))}>Quitar producto o servicio</Button>
   </div>
 
   return <div className="quotation">
@@ -135,11 +135,15 @@ export default function CommercialQuotation({ advisorName }: { advisorName?: str
         {field('client', 'Cliente o razón social *')}{field('nit', 'NIT / identificación')}{field('contact', 'Persona de contacto', 'text', 120)}{field('email', 'Correo del cliente', 'email', 150)}{field('phone', 'Teléfono', 'tel', 80)}{field('number', 'Número de cotización *', 'text', 60)}{field('date', 'Fecha de emisión *', 'date')}{field('validity', 'Vigencia (días)', 'number')}{field('advisor', 'Asesor comercial', 'text', 120)}
       </div></section>
       <section className="admin-card"><h2>2. Productos y beneficios</h2><p>Precios editables del cotizador comercial. Revisa los valores antes de enviar tu oferta.</p><label className="admin-form__field">Buscar producto<input type="search" value={search} onChange={event => setSearch(event.target.value)} /></label>
-        {[...new Set(catalog.map(product => product.group))].map(group => <div key={group}><h3>{group}</h3>{catalog.filter(product => product.group === group && product.name.toLocaleLowerCase('es').includes(search.toLocaleLowerCase('es'))).map(product => {
-          const selected = items.find(item => item.id === product.id)
-          return <div className="quotation__product" key={product.id}><label className="quotation__check"><input type="checkbox" checked={Boolean(selected)} onChange={event => select(product.id, event.target.checked)} /><span>{product.name}<small>{product.period} · {formatCop(selected?.price ?? product.price)}</small></span></label>{selected && editor(selected)}</div>
-        })}</div>)}
-        {items.filter(item => item.custom).map(item => <div className="quotation__product" key={item.id}>{editor(item)}</div>)}
+        <label className="admin-form__field">Agregar producto<select value="" onChange={event => { if (event.target.value) select(event.target.value, true) }}>
+          <option value="">Selecciona un producto para agregar</option>
+          {[...new Set(catalog.map(product => product.group))].map(group => {
+            const options = catalog.filter(product => product.group === group && !items.some(item => item.id === product.id) && product.name.toLocaleLowerCase('es').includes(search.trim().toLocaleLowerCase('es')))
+            return options.length > 0 && <optgroup key={group} label={group}>{options.map(product => <option key={product.id} value={product.id}>{product.name} · {product.period} · {formatCop(product.price)}</option>)}</optgroup>
+          })}
+        </select></label>
+        {!items.length && <p>Selecciona los productos que deseas incluir en la cotización.</p>}
+        {items.map(item => <details className="quotation__product" key={item.id}><summary>{item.name}<small>{item.qty} × {formatCop(item.price)} · {item.period} · Editar producto y beneficios</small></summary>{editor(item)}</details>)}
         <details><summary>Agregar producto o servicio personalizado</summary><form className="admin-form" onSubmit={event => { event.preventDefault(); const price = Number(customPrice); if (!customName.trim() || !Number.isFinite(price) || price < 0 || price > 1e11) return; setQuote(current => ({ ...current, items: [...current.items, { id: crypto.randomUUID(), group: 'Personalizados', name: customName.trim(), qty: 1, price, period: customPeriod, custom: true, benefits: customBenefits.split('\n').filter(value => value.trim()).map(value => ({ text: value.trim(), on: true })) }] })); setCustomName(''); setCustomPrice('0'); setCustomBenefits('') }}>
           <label className="admin-form__field">Nombre<input required maxLength={160} value={customName} onChange={event => setCustomName(event.target.value)} /></label><label className="admin-form__field">Precio unitario<input required type="number" min="0" max="100000000000" value={customPrice} onChange={event => setCustomPrice(event.target.value)} /></label><label className="admin-form__field">Cobro<select value={customPeriod} onChange={event => setCustomPeriod(event.target.value)}>{periods.map(period => <option key={period}>{period}</option>)}</select></label><label className="admin-form__field">Beneficios, uno por línea<textarea maxLength={6000} value={customBenefits} onChange={event => setCustomBenefits(event.target.value)} /></label><Button type="submit">Agregar a la cotización</Button>
         </form></details>

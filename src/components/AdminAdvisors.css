@@ -1,5 +1,10 @@
 .advisors { display: flex; flex-direction: column; gap: var(--space-4); }
 .advisors .admin-card { margin-bottom: 0; }
+.advisors__balance { gap: var(--space-4); }
+.advisors__balance h2 { padding-right: var(--space-7); }
+.advisors__balance .business-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 0; }
+.advisors__balance h3 { color: var(--jarvis-navy); font-size: var(--text-xl); font-weight: var(--font-weight-heading); }
+.advisors__balance p { font-size: var(--text-sm); color: var(--jarvis-text-muted); }
 .advisors h2 { margin: 0 0 var(--space-4); color: var(--jarvis-navy); font-size: var(--text-2xl); font-weight: var(--font-weight-heading); }
 .advisors__heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-4); }
 .advisors__heading h2 { margin: 0; }
