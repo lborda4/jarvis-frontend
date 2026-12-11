@@ -17,7 +17,8 @@ export default function DocumentEmailModal({ id, number, documentLabel, partyLab
 }) {
   const [attachment, setAttachment] = useState<InvoiceAttachment | null>(null)
   const [email, setEmail] = useState('')
-  const [copyEmails, setCopyEmails] = useState<string[]>([])
+  const [copyEmails, setCopyEmails] = useState('')
+  const [hasSavedCopies, setHasSavedCopies] = useState(false)
   const [additional, setAdditional] = useState('')
   const [message, setMessage] = useState(`Hola,\nAdjuntamos ${documentLabel} ${number}.\nQuedamos atentos a cualquier inquietud.`)
   const [loaded, setLoaded] = useState(false)
@@ -29,7 +30,7 @@ export default function DocumentEmailModal({ id, number, documentLabel, partyLab
   useEffect(() => {
     let active = true
     fetchJarvisInvoicePdfData(id).then(data => {
-      if (active) { setLoaded(true); setAttachment(data.attachment ?? null); setEmail(data.buyer.email?.trim() ?? ''); setCopyEmails(data.recipientCopyEmails ?? []); setError(null) }
+      if (active) { setLoaded(true); setAttachment(data.attachment ?? null); setEmail(data.buyer.email?.trim() ?? ''); setCopyEmails((data.recipientCopyEmails ?? []).join(', ')); setHasSavedCopies(Boolean(data.recipientCopyEmails?.length)); setError(null) }
     }).catch(() => {
       if (active) setError('No se pudo consultar el correo registrado. Inténtalo más tarde o comunícate con soporte.')
     }).finally(() => { if (active) setLoading(false) })
@@ -40,6 +41,7 @@ export default function DocumentEmailModal({ id, number, documentLabel, partyLab
     event?.preventDefault()
     if (saving || loading || !loaded) return
     const additionalEmails = [...new Set(additional.split(',').map(value => value.trim().toLowerCase()).filter(Boolean))]
+    const recipientCopyEmails = [...new Set(copyEmails.split(',').map(value => value.trim().toLowerCase()).filter(Boolean))]
     const recipientEmail = email.trim().toLowerCase()
     if (recipientEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipientEmail)) {
       setError('Revisa el correo del destinatario.'); return
@@ -47,10 +49,13 @@ export default function DocumentEmailModal({ id, number, documentLabel, partyLab
     if (additionalEmails.some(value => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))) {
       setError('Revisa los correos adicionales y sepáralos con coma.'); return
     }
-    if (!recipientEmail && !additionalEmails.length && !copyEmails.length) { setError('Agrega al menos un correo para enviar el documento.'); return }
+    if (recipientCopyEmails.some(value => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))) {
+      setError('Revisa las copias del tercero y sepáralas con coma.'); return
+    }
+    if (!recipientEmail && !additionalEmails.length && !recipientCopyEmails.length) { setError('Agrega al menos un correo para enviar el documento.'); return }
     setSaving(true); setError(null)
     try {
-      const result = await sendJarvisDocumentEmail(id, { recipientEmail, additionalEmails, message: message.trim(), includeAttachment: Boolean(attachment) })
+      const result = await sendJarvisDocumentEmail(id, { recipientEmail, recipientCopyEmails, additionalEmails, message: message.trim(), includeAttachment: Boolean(attachment) })
       if (!result.success) throw new Error('El envío no fue confirmado.')
       setSuccess(true)
       if (result.delivery) onSent?.(result.delivery)
@@ -59,12 +64,12 @@ export default function DocumentEmailModal({ id, number, documentLabel, partyLab
   }
 
   return <Modal isOpen onClose={onClose} busy={saving} labelledBy="document-email-title" className="document-email">
-    <header className="document-email__header"><span className="document-email__icon"><MailIcon /></span><div><h2 id="document-email-title">Enviar correo</h2><p>Se enviará el PDF de {documentLabel} al correo del {partyLabel.toLowerCase()} y a los correos adicionales que indiques.</p>{attachment && <p>También se enviará el archivo adjunto <strong className="document-email__filename">{attachment.name}</strong>.</p>}</div></header>
+    <header className="document-email__header"><span className="document-email__icon"><MailIcon /></span><div><h2 id="document-email-title">Enviar correo</h2><p>Se enviará un ZIP con el PDF y XML de {documentLabel} al correo del {partyLabel.toLowerCase()} y a los correos adicionales que indiques.</p>{attachment && <p>El archivo adicional <strong className="document-email__filename">{attachment.name}</strong> se enviará por separado, fuera del ZIP.</p>}</div></header>
     {success ? <><p role="status" className="document-email__success">Correo enviado correctamente.</p><footer className="document-email__footer"><Button onClick={onClose}>Cerrar</Button></footer></>
       : loading ? <LoadingIndicator message="Consultando correo registrado..." />
       : <form onSubmit={event => void send(event)}>
         <label className="document-email__field">Correo del {partyLabel.toLowerCase()}<input type="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="Ingresa el correo del destinatario" disabled={saving} /><small>Puedes cambiar el destinatario para este envío sin modificar el tercero.</small></label>
-        {copyEmails.length > 0 && <label className="document-email__field">Copias guardadas del tercero (CC)<input readOnly value={copyEmails.join(', ')} /><small>Estas copias se incluyen automáticamente al enviar el documento.</small></label>}
+        {hasSavedCopies && <label className="document-email__field">Copias guardadas del tercero (CC)<input value={copyEmails} onChange={event => setCopyEmails(event.target.value)} disabled={saving} placeholder="ejemplo@correo.com, otro@correo.com" /><small>Puedes editar o quitar estas copias para este envío sin modificar el tercero. Separa los correos con coma (,).</small></label>}
         <label className="document-email__field">Correos adicionales (opcional)<input value={additional} onChange={event => setAdditional(event.target.value)} placeholder="ejemplo@correo.com, otro@correo.com" disabled={saving} /><small>Separa los correos con coma (,)</small></label>
         <label className="document-email__field">Mensaje (opcional)<textarea value={message} maxLength={500} rows={4} onChange={event => setMessage(event.target.value)} disabled={saving} /><small className="document-email__counter">{message.length}/500</small></label>
         {error && <ErrorMessage inline message={error} />}

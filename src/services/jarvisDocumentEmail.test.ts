@@ -16,3 +16,10 @@ it('propaga los errores de envío', async () => {
   vi.mocked(apiClient.post).mockRejectedValue(new Error('Servicio no disponible'))
   await expect(sendJarvisDocumentEmail('note-1', { additionalEmails: [], message: '' })).rejects.toThrow('Servicio no disponible')
 })
+
+it.each([{ recipientCopyEmails: ['editado@empresa.com'] }, { recipientCopyEmails: [] }])('envía la selección explícita de copias: $recipientCopyEmails', async ({ recipientCopyEmails }) => {
+  vi.mocked(apiClient.post).mockResolvedValue({ data: { success: true } })
+  const request = { recipientCopyEmails, additionalEmails: [], message: '' }
+  await sendJarvisDocumentEmail('note-1', request)
+  expect(apiClient.post).toHaveBeenCalledExactlyOnceWith('/integrations/jarvis/invoices/note-1/send-email', request, { timeout: 90000 })
+})

@@ -205,7 +205,7 @@ export async function fetchJarvisInvoiceXml(id: string): Promise<Blob> {
   return data
 }
 
-export async function sendJarvisDocumentEmail(id: string, request: { recipientEmail?: string; additionalEmails: string[]; message: string; includeAttachment?: boolean }): Promise<{ success: boolean; delivery?: import('../types/electronicDocument').DocumentEmailDelivery }> {
+export async function sendJarvisDocumentEmail(id: string, request: { recipientEmail?: string; recipientCopyEmails?: string[]; additionalEmails: string[]; message: string; includeAttachment?: boolean }): Promise<{ success: boolean; delivery?: import('../types/electronicDocument').DocumentEmailDelivery }> {
   const { data } = await apiClient.post<{ success: boolean; delivery?: import('../types/electronicDocument').DocumentEmailDelivery }>(`${JARVIS_INVOICES_ENDPOINT}/${encodeURIComponent(id)}/send-email`, request, { timeout: 90000 })
   return data
 }
