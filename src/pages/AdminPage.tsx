@@ -35,6 +35,7 @@ import {
   fetchAdminCompanies,
   fetchAdminPlans,
   fetchAdminJarvisTopUps,
+  sendCompanyWelcome,
   lookupAdminCompanyName,
   updateCompanyCity,
   updateCompanyDescription,
@@ -543,6 +544,7 @@ function AdminPage() {
       <div id="admin-panel-tracking" role="tabpanel" aria-labelledby="admin-tab-tracking" hidden={activeAdminTab !== 'tracking'}>
         {activeAdminTab === 'tracking' && <AdminTracking key={params.get('status') ?? 'all'} initialStatus={params.get('status') ?? ''} companies={companies} loading={isLoading}
           onUpdated={company => setCompanies(current => current.map(item => item.id === company.id ? company : item))}
+          welcomeSender={sendCompanyWelcome}
           onCreate={openCreate} />}
       </div>
       <div id="admin-panel-jarvis" role="tabpanel" aria-labelledby="admin-tab-jarvis" hidden={activeAdminTab !== 'jarvis'}>

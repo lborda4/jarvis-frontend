@@ -2,6 +2,7 @@ import { cachedQuery, invalidateQueryCache } from './queryCache'
 import { apiClient } from './apiClient'
 import type { AdvisorCatalog, AdvisorDashboard, CommissionReportData } from '../types/advisor'
 import type { AdminCompanyDetails, AdminCompanyListItem, CreateAdminCompanyRequest, CreateAdminCompanyResponse } from '../types/admin'
+import type { CompanyWelcomeResponse } from './adminService'
 
 const advisorEndpoint = (advisorId?: string) => advisorId ? `/admin/advisors/${encodeURIComponent(advisorId)}` : '/advisor'
 
@@ -31,6 +32,15 @@ export const createAdvisorCompany = async (input: CreateAdminCompanyRequest, adv
   invalidateQueryCache('advisor:dashboard')
   invalidateQueryCache('admin:advisors')
   invalidateQueryCache('auth:companies')
+  invalidateQueryCache('admin:companies')
+  return response.data
+}
+export const sendAdvisorCompanyWelcome = async (companyId: string, email: string, advisorId?: string): Promise<CompanyWelcomeResponse> => {
+  const response = await apiClient.post<CompanyWelcomeResponse>(
+    `${advisorEndpoint(advisorId)}/companies/${encodeURIComponent(companyId)}/welcome`,
+    { email },
+  )
+  invalidateQueryCache('advisor:dashboard')
   invalidateQueryCache('admin:companies')
   return response.data
 }

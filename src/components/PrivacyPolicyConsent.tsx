@@ -8,16 +8,21 @@ interface PrivacyPolicyConsentProps {
   acceptedPolicy?: IntegrationPolicy
   onAccepted: (policy: IntegrationPolicy) => void
   disabled?: boolean
+  existingAccount?: boolean
 }
 
-export default function PrivacyPolicyConsent({ policy, acceptedPolicy, onAccepted, disabled = false }: PrivacyPolicyConsentProps) {
+export default function PrivacyPolicyConsent({ policy, acceptedPolicy, onAccepted, disabled = false, existingAccount = false }: PrivacyPolicyConsentProps) {
   const [openPolicy, setOpenPolicy] = useState<IntegrationPolicy | null>(null)
   function open() {
     if (!disabled) setOpenPolicy(acceptedPolicy ?? policy)
   }
   const readingOnly = acceptedPolicy?.id === openPolicy?.id
   return <div className="auth-privacy">
-    <p className="auth-privacy__copy">Para crear la cuenta debes leer la política de tratamiento de datos y los términos del servicio de tu empresa.</p>
+    <p className="auth-privacy__copy">
+      {existingAccount
+        ? 'Para confirmar el acceso a esta empresa debes leer y aceptar la política de tratamiento de datos y los términos vigentes del servicio.'
+        : 'Para crear la cuenta debes leer la política de tratamiento de datos y los términos del servicio de tu empresa.'}
+    </p>
     <button type="button" className={`auth-privacy__accept${acceptedPolicy ? ' auth-privacy__accept--done' : ''}`} disabled={disabled} onClick={open} aria-haspopup="dialog">
       {acceptedPolicy ? 'Política aceptada · Consultar' : 'Leer política y aceptar'}
     </button>

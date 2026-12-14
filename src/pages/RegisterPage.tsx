@@ -67,7 +67,7 @@ export default function RegisterPage() {
     if (!info.existingAccount && password !== confirmation) { setErrorMessage('Las contraseñas no coinciden.'); return }
     setIsSubmitting(true); setErrorMessage(null)
     try {
-      await register({ registrationToken: token, password, acceptPrivacyPolicy: true, acceptedIntegrationPolicyId: acceptedPolicy.id })
+      await register({ registrationToken: token, email: info.email, password, acceptPrivacyPolicy: true, acceptedIntegrationPolicyId: acceptedPolicy.id })
       clearRegistrationPolicyAcceptance(); clearRegistrationLink()
       setAuthEntryMode('register')
       navigate('/inicio', { replace: true })
@@ -78,15 +78,15 @@ export default function RegisterPage() {
     } finally { setIsSubmitting(false) }
   }
 
-  return <AuthLoginFrame titleId="register-title" title={info?.existingAccount ? 'Conecta tu empresa' : '¡Bienvenido a Jarvis!'}
-    description={info ? `Completa tu acceso a ${info.companyName}.` : undefined}
+  return <AuthLoginFrame titleId="register-title" title={info?.existingAccount ? 'Confirma el acceso a tu nueva empresa' : '¡Bienvenido a Jarvis!'}
+    description={info ? info.existingAccount ? `Vincula ${info.companyName} a tu cuenta actual.` : `Completa tu acceso a ${info.companyName}.` : undefined}
     footer={<p className="auth-login-shell__footer"><Link to="/login">Volver a iniciar sesión</Link></p>}>
     {!token ? <p className="auth-login-form__note">Para crear tu usuario, abre el enlace de bienvenida que enviamos a tu correo al crear la empresa. Si no lo recibiste, solicita un nuevo enlace a quien administra tu empresa.</p>
       : loading ? <LoadingIndicator message="Preparando tu cuenta…" />
         : loadError ? <div><ErrorMessage inline message={loadError} /><button type="button" className="auth-privacy__accept" onClick={() => setAttempt(value => value + 1)}>Reintentar</button></div>
           : info && policy ? <form className="auth-login-form" onSubmit={event => void handleSubmit(event)}>
-            <div className="auth-registration-recipient"><span>Correo de tu usuario</span><strong>{info.email}</strong><small>Este correo está asociado a tu enlace de bienvenida.</small></div>
-            {info.existingAccount && <p className="auth-login-form__note">Ya tienes una cuenta con este correo. Usa tu contraseña actual para vincular esta empresa. <Link to="/olvide-mi-contrasena">¿La olvidaste?</Link></p>}
+            <div className="auth-registration-recipient"><span>Correo de tu usuario</span><strong>{info.email}</strong><small>Este correo no se puede cambiar porque identifica tu invitación.</small></div>
+            {info.existingAccount && <p className="auth-login-form__note">Ya tienes una cuenta con este correo. Confirma tu identidad con tu contraseña actual; no se creará ni cambiará tu contraseña. <Link to="/olvide-mi-contrasena">¿La olvidaste?</Link></p>}
             <div className="auth-login-form__field">
               <label htmlFor="register-password">{info.existingAccount ? 'Contraseña actual' : 'Crea tu contraseña'}</label>
               <div className="auth-login-form__password"><input id="register-password" type={showPassword ? 'text' : 'password'} autoComplete={info.existingAccount ? 'current-password' : 'new-password'} value={password} onChange={event => setPassword(event.target.value)} minLength={6} maxLength={128} required disabled={isSubmitting} />
@@ -95,9 +95,9 @@ export default function RegisterPage() {
               {!info.existingAccount && <small>Usa al menos 6 caracteres.</small>}
             </div>
             {!info.existingAccount && <div className={`auth-login-form__field${passwordsDiffer ? ' auth-login-form__field--invalid' : ''}`}><label htmlFor="register-confirmation">Confirmar contraseña</label><input id="register-confirmation" type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={confirmation} onChange={event => setConfirmation(event.target.value)} aria-invalid={passwordsDiffer || undefined} aria-describedby={passwordsDiffer ? 'register-mismatch' : undefined} required minLength={6} maxLength={128} disabled={isSubmitting} />{passwordsDiffer && <p id="register-mismatch" role="alert">Las contraseñas no coinciden.</p>}</div>}
-            <PrivacyPolicyConsent policy={policy} acceptedPolicy={acceptedPolicy} onAccepted={document => setPolicyAcceptance(saveRegistrationPolicyAcceptance(info.companyId, info.email, document))} disabled={isSubmitting} />
+            <PrivacyPolicyConsent policy={policy} acceptedPolicy={acceptedPolicy} onAccepted={document => setPolicyAcceptance(saveRegistrationPolicyAcceptance(info.companyId, info.email, document))} disabled={isSubmitting} existingAccount={info.existingAccount} />
             {errorMessage && <ErrorMessage inline message={errorMessage} />}
-            <button type="submit" className="auth-login-form__submit" disabled={isSubmitting || !acceptedPolicy || password.length < 6 || (!info.existingAccount && password !== confirmation)}>{isSubmitting ? 'Preparando tu acceso…' : info.existingAccount ? 'Vincular empresa' : 'Crear mi cuenta'}</button>
+            <button type="submit" className="auth-login-form__submit" disabled={isSubmitting || !acceptedPolicy || password.length < 6 || (!info.existingAccount && password !== confirmation)}>{isSubmitting ? 'Confirmando tu acceso…' : info.existingAccount ? 'Confirmar acceso' : 'Crear mi cuenta'}</button>
           </form> : null}
   </AuthLoginFrame>
 }

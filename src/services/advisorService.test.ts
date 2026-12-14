@@ -1,5 +1,5 @@
 ﻿import { beforeEach, expect, it, vi } from 'vitest'
-import { createAdvisorCompany, fetchAdvisorCatalog, fetchAdvisorDashboard, lookupAdvisorCompanyName, fetchCommissionReport, registerAdvisorSalePayment, reportAdvisorRenewal } from './advisorService'
+import { createAdvisorCompany, fetchAdvisorCatalog, fetchAdvisorDashboard, lookupAdvisorCompanyName, fetchCommissionReport, registerAdvisorSalePayment, reportAdvisorRenewal, sendAdvisorCompanyWelcome } from './advisorService'
 import { apiClient } from './apiClient'
 import { invalidateQueryCache, setCachedQuery } from './queryCache'
 import { fetchAdvisorClientCredentials, fetchAdvisorClientDetails, saveAdvisorClientCredentials } from './advisorService'
@@ -26,6 +26,17 @@ it.each([undefined, 'advisor-b'])('refreshes the client list immediately after c
   await createAdvisorCompany({ name: 'Cliente' } as never, advisorId)
   await expect(fetchAdvisorDashboard(advisorId)).resolves.toEqual(dashboard)
   expect(apiClient.get).toHaveBeenCalledTimes(1)
+})
+it.each([
+  [undefined, '/advisor/companies/client%2F1/welcome'],
+  ['advisor/1', '/admin/advisors/advisor%2F1/companies/client%2F1/welcome'],
+])('sends the welcome email through the matching advisor scope', async (advisorId, endpoint) => {
+  vi.mocked(apiClient.post).mockResolvedValue({ data: { status: 'SENT', message: 'Correo enviado' } })
+  await expect(sendAdvisorCompanyWelcome('client/1', 'cliente@empresa.com', advisorId)).resolves.toEqual({
+    status: 'SENT',
+    message: 'Correo enviado',
+  })
+  expect(apiClient.post).toHaveBeenLastCalledWith(endpoint, { email: 'cliente@empresa.com' })
 })
 it('keeps the form error and existing client cache when company creation fails', async () => {
   const dashboard = { clients: [{ id: 'existing' }] }

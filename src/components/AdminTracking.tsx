@@ -11,6 +11,8 @@ import Modal from './Modal'
 import ErrorMessage from './ErrorMessage'
 import LoadingIndicator from './LoadingIndicator'
 import ClientPaymentCard from './ClientPaymentCard'
+import AdminCompanyWelcome from './AdminCompanyWelcome'
+import type { CompanyWelcomeResponse } from '../services/adminService'
 import './AdminTracking.css'
 
 const dateLabel = (date: string | null | undefined) => date ? new Date(`${date.slice(0, 10)}T12:00:00`).toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—'
@@ -67,7 +69,7 @@ export function TrackingEditor({ company, onClose, onSaved, inline = false }: { 
   return inline ? <section className="admin-card">{content}</section> : <Modal isOpen size="lg" onClose={onClose} busy={locked} labelledBy="tracking-editor-title">{content}</Modal>
 }
 
-export default function AdminTracking({ companies, loading, onUpdated, onCreate, initialStatus = '', advisor = false, clientHref, onLink }: { companies: AdminCompanyListItem[]; loading: boolean; onUpdated: (company: AdminCompanyListItem) => void; onCreate: () => void; initialStatus?: string; advisor?: boolean; onLink?: () => void; clientHref?: (company: AdminCompanyListItem) => string }) {
+export default function AdminTracking({ companies, loading, onUpdated, onCreate, initialStatus = '', advisor = false, clientHref, onLink, welcomeSender }: { companies: AdminCompanyListItem[]; loading: boolean; onUpdated: (company: AdminCompanyListItem) => void; onCreate: () => void; initialStatus?: string; advisor?: boolean; onLink?: () => void; clientHref?: (company: AdminCompanyListItem) => string; welcomeSender?: (companyId: string, email: string) => Promise<CompanyWelcomeResponse> }) {
   const [search, setSearch] = useState('')
   const [plan, setPlan] = useState('')
   const [lifecycle, setLifecycle] = useState('')
@@ -123,8 +125,11 @@ export default function AdminTracking({ companies, loading, onUpdated, onCreate,
             <td data-label="Documentos disponibles" className="tracking__documents"><div className="tracking__balances">{company.integrations.length ? company.integrations.map(item => <span className="tracking__balance-row" key={item.id}>{company.integrations.length > 1 && <small className="tracking__balance-provider">{item.provider}</small>}<strong aria-label={item.provider + ': ' + (item.provider === 'BOLD' ? 'No aplica' : trackingDocumentBalance(item))}>{item.provider === 'BOLD' ? '—' : trackingDocumentBalance(item)}</strong></span>) : <span className="tracking__muted">—</span>}</div></td>
             <td data-label="Periodicidad">{trackingPeriodLabel(company)}</td><td data-label="Creación" className="tracking__date">{dateLabel(colombiaToday(new Date(company.createdAt)))}</td><td data-label="Vencimiento" className="tracking__date">{dateLabel(trackingDueDate(company))}</td>
             <td data-label="Estado"><span className={`tracking__badge tracking__badge--${company.clientStatus && company.clientStatus !== 'ACTIVE' ? 'due_soon' : state.toLowerCase()}`}>{company.clientStatus ? CLIENT_STATUS_LABELS[company.clientStatus] : TRACKING_STATUS_LABELS[state]}</span></td>
-            <td data-label="Acciones">{advisor ? <Link className="btn btn--outline btn--sm" aria-label={`Editar cliente ${company.name}`} to={`${clientHref?.(company) ?? `/asesor/clientes/${encodeURIComponent(company.id)}`}?edit=credentials#editar-cliente`}>Editar</Link> : <div className="tracking__heading-actions">
+            <td data-label="Acciones">{advisor ? <div className="tracking__heading-actions"><Link className="btn btn--outline btn--sm" aria-label={`Editar cliente ${company.name}`} to={`${clientHref?.(company) ?? `/asesor/clientes/${encodeURIComponent(company.id)}`}?edit=credentials#editar-cliente`}>Editar</Link>
+              {welcomeSender && <AdminCompanyWelcome company={company} showEmail={false} sendWelcome={welcomeSender} onSent={email => onUpdated({ ...company, registrationEmail: email })} />}
+            </div> : <div className="tracking__heading-actions">
               <Link className="btn btn--outline btn--sm" aria-label={`Editar cliente ${company.name}`} to={`/admin/clientes/${encodeURIComponent(company.id)}?edit=profile#editar-cliente`}>Editar</Link>
+              {welcomeSender && <AdminCompanyWelcome company={company} showEmail={false} sendWelcome={welcomeSender} onSent={email => onUpdated({ ...company, registrationEmail: email })} />}
               {company.clientStatus === 'VERIFY_PAYMENT' && <Button variant="outline" aria-label={`Confirmar pago de ${company.name}`} onClick={() => { setPaymentCompany(company); setPaymentMessage(''); setPaymentError('') }}>Confirmar pago</Button>}
             </div>}</td>
           </tr> })}

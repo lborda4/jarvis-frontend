@@ -32,6 +32,11 @@ import { cachedQuery, companyQueryKey, invalidateQueryCache } from './queryCache
 
 const ADMIN_COMPANIES_ENDPOINT = '/admin/companies'
 
+export interface CompanyWelcomeResponse {
+  status: 'SENT' | 'FAILED'
+  message: string
+}
+
 export interface AdminPayrollNumberingStatus {
   complete: boolean
   registered?: string[]
@@ -63,8 +68,8 @@ export async function configureAdminBillingEnvironment(companyId: string, enviro
   invalidateQueryCache(companyQueryKey(['jarvis', 'credentials-status']))
   return result
 }
-export async function sendCompanyWelcome(companyId: string, email: string): Promise<{ status: 'SENT' | 'FAILED'; message: string }> {
-  return (await apiClient.post<{ status: 'SENT' | 'FAILED'; message: string }>(`${ADMIN_COMPANIES_ENDPOINT}/${encodeURIComponent(companyId)}/welcome`, { email })).data
+export async function sendCompanyWelcome(companyId: string, email: string): Promise<CompanyWelcomeResponse> {
+  return (await apiClient.post<CompanyWelcomeResponse>(`${ADMIN_COMPANIES_ENDPOINT}/${encodeURIComponent(companyId)}/welcome`, { email })).data
 }
 
 export async function updateCompanyJarvisModules(companyId: string, jarvisModules: import('../types/companyModules').JarvisModule[]): Promise<CreateAdminCompanyResponse> {

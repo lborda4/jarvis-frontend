@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { fetchAdvisorClientDetails, type AdvisorClientDetails } from '../services/advisorService'
+import { fetchAdvisorClientDetails, sendAdvisorCompanyWelcome, type AdvisorClientDetails } from '../services/advisorService'
 import { getApiErrorMessage } from '../services/apiClient'
 import { ClientSummary, PaymentHistory, RechargeHistory } from '../pages/AdminClientDetailPage'
 import { ClientPaymentSummary } from './ClientPaymentCard'
@@ -12,6 +12,7 @@ import Button from './Button'
 import ErrorMessage from './ErrorMessage'
 import SuccessMessage from './SuccessMessage'
 import LoadingIndicator from './LoadingIndicator'
+import AdminCompanyWelcome from './AdminCompanyWelcome'
 
 export default function AdvisorClientDetail({ companyId, advisorId }: { companyId: string; advisorId?: string }) {
   const [params] = useSearchParams()
@@ -44,6 +45,9 @@ export default function AdvisorClientDetail({ companyId, advisorId }: { companyI
     {error && <ErrorMessage inline message={error} />}{success && <SuccessMessage message={success} />}
     {!company ? loading ? <LoadingIndicator message="Cargando cliente…" /> : <Button variant="outline" onClick={() => { setLoading(true); setRevision(value => value + 1) }}>Reintentar</Button> : <>
       <PageHeader title={company.name} description={`NIT ${company.nit}${company.responsible?.name ? ' · Contacto: ' + company.responsible.name : ''}`} actions={<>
+        <AdminCompanyWelcome company={company} showEmail={false}
+          sendWelcome={(companyId, email) => sendAdvisorCompanyWelcome(companyId, email, advisorId)}
+          onSent={email => setDetails(current => current ? { ...current, company: { ...current.company, registrationEmail: email } } : current)} />
         <Button variant="outline" disabled={loading} onClick={() => { setLoading(true); setRevision(value => value + 1) }}>Actualizar</Button>
         <Button variant="outline" onClick={() => setAction('edit')}>Editar cliente</Button>
       </>} />

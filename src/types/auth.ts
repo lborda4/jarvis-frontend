@@ -33,6 +33,7 @@ export interface LoginRequest {
 export interface RegisterRequest {
   advisorRegistration?: boolean
   registrationToken: string
+  email?: string
   password: string
   acceptPrivacyPolicy: boolean
   acceptedIntegrationPolicyId?: string
