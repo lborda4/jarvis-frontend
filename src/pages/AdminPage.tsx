@@ -14,7 +14,6 @@ import Button from '../components/Button'
 import { shouldShowTablePagination } from '../utils/tablePagination'
 import CompanyAiContextFields from '../components/CompanyAiContextFields'
 import CompanyModuleSelect from '../components/CompanyModuleSelect'
-import AdminCompanyWelcome from '../components/AdminCompanyWelcome'
 import CreateCompanyForm from '../components/CreateCompanyForm'
 import { formatAdminPlanOption, isSiigoTokenPlan } from '../utils/adminPlan'
 import CompanyJarvisCommercialEditor from '../components/CompanyJarvisCommercialEditor'
@@ -35,7 +34,6 @@ import {
   fetchAdminCompanies,
   fetchAdminPlans,
   fetchAdminJarvisTopUps,
-  sendCompanyWelcome,
   lookupAdminCompanyName,
   updateCompanyCity,
   updateCompanyDescription,
@@ -544,7 +542,6 @@ function AdminPage() {
       <div id="admin-panel-tracking" role="tabpanel" aria-labelledby="admin-tab-tracking" hidden={activeAdminTab !== 'tracking'}>
         {activeAdminTab === 'tracking' && <AdminTracking key={params.get('status') ?? 'all'} initialStatus={params.get('status') ?? ''} companies={companies} loading={isLoading}
           onUpdated={company => setCompanies(current => current.map(item => item.id === company.id ? company : item))}
-          welcomeSender={sendCompanyWelcome}
           onCreate={openCreate} />}
       </div>
       <div id="admin-panel-jarvis" role="tabpanel" aria-labelledby="admin-tab-jarvis" hidden={activeAdminTab !== 'jarvis'}>
@@ -571,7 +568,7 @@ function AdminPage() {
                 };
                 const cells = [
                   <td>
-                        <AdminCompanyWelcome company={company} onSent={email => setCompanies(current => current.map(item => item.id === company.id ? { ...item, registrationEmail: email } : item))} />
+                        {company.registrationEmail || company.email || 'Sin correo de bienvenida'}
                       </td>,
                   <td>{company.nit}</td>,
                   <td><button type="button" className="admin-page__client-link" onClick={() => navigate(`/admin/clientes/${encodeURIComponent(company.id)}`)}>{company.name}</button></td>,

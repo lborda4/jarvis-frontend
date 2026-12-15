@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import AdminSidebar from '../components/AdminSidebar'
 import AdminDocumentPackages from '../components/AdminDocumentPackages'
 import AdminClientCredentials from '../components/AdminClientCredentials'
+import AdminCompanyWelcome from '../components/AdminCompanyWelcome'
 import CompanySiigoPlanEditor from '../components/CompanySiigoPlanEditor'
 import PageHeader from '../components/PageHeader'
 import Button from '../components/Button'
@@ -12,6 +13,7 @@ import SuccessMessage from '../components/SuccessMessage'
 import CompanyJarvisCommercialEditor from '../components/CompanyJarvisCommercialEditor'
 import { TrackingEditor } from '../components/AdminTracking'
 import ClientPaymentCard from '../components/ClientPaymentCard'
+import AdminServiceInvoiceButton from '../components/AdminServiceInvoiceButton'
 import { useAuth } from '../context/AuthContext'
 import { addAdminCompanyComment, fetchAdminCompanyDetails, fetchAdminJarvisTopUps, fetchAdminPlans, updateAdminCompanyProfile } from '../services/adminService'
 import { getApiErrorMessage } from '../services/apiClient'
@@ -88,25 +90,27 @@ export function RechargeHistory({ company, onRecharge }: { company: AdminCompany
   </section>
 }
 
-export function PaymentHistory({ activity, lastPaidAt }: { activity: AdminCommercialActivity[]; lastPaidAt?: string | null }) {
+export function PaymentHistory({ activity, lastPaidAt, companyId }: { activity: AdminCommercialActivity[]; lastPaidAt?: string | null; companyId?: string }) {
   const [page, setPage] = useState(1)
   const rows = activity.filter(item => item.kind === 'PAYMENT').slice().reverse()
   const pages = Math.max(1, Math.ceil(rows.length / 10))
   const currentPage = Math.min(page, pages)
   return <>
     <div className="client-detail__table"><table><thead><tr><th>Fecha</th><th>Plan</th><th>Valor</th><th>Estado</th></tr></thead><tbody>
-      {rows.slice((currentPage - 1) * 10, currentPage * 10).map(item => <tr key={item.id}><td>{dateLabel(item.createdAt)}</td><td>{item.planName ?? item.provider ?? 'Renovación'}</td><td>{item.amountCop == null ? 'No informado' : formatCop(item.amountCop)}</td><td>Pago registrado</td></tr>)}
+      {rows.slice((currentPage - 1) * 10, currentPage * 10).map(item => <tr key={item.id}><td>{dateLabel(item.createdAt)}</td><td>{item.planName ?? item.provider ?? 'Renovación'}</td><td>{item.amountCop == null ? 'No informado' : formatCop(item.amountCop)}</td><td>Pago registrado {companyId && <AdminServiceInvoiceButton companyId={companyId} source="activity" paymentId={item.id} />}</td></tr>)}
       {!rows.length && <tr><td colSpan={4}>No hay pagos registrados.{lastPaidAt ? ` Último pago informado: ${dateLabel(lastPaidAt)}.` : ''}</td></tr>}
     </tbody></table></div>
     {shouldShowTablePagination(rows.length) && <div className="client-detail__pagination"><Button variant="outline" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Anterior</Button><span>{currentPage} / {pages}</span><Button variant="outline" disabled={currentPage === pages} onClick={() => setPage(currentPage + 1)}>Siguiente</Button></div>}
   </>
 }
 
-export function ProfileEditor({ company, onSaved, onCancel }: { company: AdminCompanyListItem; onSaved: (details: AdminCompanyDetails) => void; onCancel: () => void }) {
+export function ProfileEditor({ company, onSaved, onCancel, onWelcomeSent }: { company: AdminCompanyListItem; onSaved: (details: AdminCompanyDetails) => void; onCancel?: () => void; onWelcomeSent?: (email: string) => void }) {
   const [name, setName] = useState(company.name)
   const [contact, setContact] = useState(company.responsible?.name ?? '')
   const [phone, setPhone] = useState(company.responsible?.phone ?? '')
   const [advisorId, setAdvisorId] = useState(company.advisorId ?? '')
+  const [welcomeEmail, setWelcomeEmail] = useState(company.registrationEmail || company.responsible?.email || company.email || '')
+  const [welcomeBusy, setWelcomeBusy] = useState(false)
   const [advisors, setAdvisors] = useState<AdminAdvisor[]>([])
   const [advisorsLoading, setAdvisorsLoading] = useState(!company.isDemo)
   const [advisorsError, setAdvisorsError] = useState('')
@@ -122,18 +126,19 @@ export function ProfileEditor({ company, onSaved, onCancel }: { company: AdminCo
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const submit = async (event: FormEvent) => {
-    event.preventDefault(); if (busy || advisorsLoading || advisorsError) return
+    event.preventDefault(); if (busy || welcomeBusy || advisorsLoading || advisorsError) return
     setBusy(true); setError('')
-    try { onSaved(await updateAdminCompanyProfile(company.id, { name, responsible: contact.trim() || phone.trim() ? { name: contact, phone, email: company.responsible?.email ?? '' } : null, ...(!company.isDemo ? { advisorId: advisorId || null, expectedAdvisorId: company.advisorId ?? null } : {}) })) }
+    try { onSaved(await updateAdminCompanyProfile(company.id, { name, responsible: contact.trim() || phone.trim() ? { name: contact, phone, email: company.responsible?.email ?? '' } : null, ...(!company.isDemo ? { registrationEmail: welcomeEmail.trim(), advisorId: advisorId || null, expectedAdvisorId: company.advisorId ?? null } : {}) })) }
     catch (failure) { setError(getApiErrorMessage(failure, 'No se pudo guardar el cliente.')) }
     finally { setBusy(false) }
   }
-  return <section className="admin-card"><h2>Editar cliente</h2><form className="admin-form" onSubmit={event => void submit(event)}><div className="admin-form__grid">
+  return <section className="admin-card"><h2>Editar cliente</h2><form className="admin-form" onSubmit={event => void submit(event)}><fieldset disabled={busy || welcomeBusy} className="client-detail__profile-fields"><div className="admin-form__grid">
     <label className="admin-form__field">Razón social<input value={name} onChange={event => setName(event.target.value)} required maxLength={200} disabled={busy} /></label>
     <label className="admin-form__field">Contacto<input value={contact} onChange={event => setContact(event.target.value)} maxLength={200} disabled={busy} /></label>
     <label className="admin-form__field">Teléfono<input value={phone} onChange={event => setPhone(event.target.value)} maxLength={50} disabled={busy} /></label>
     {!company.isDemo && <label className="admin-form__field">Comercial vinculado<select value={advisorId} onChange={event => setAdvisorId(event.target.value)} disabled={busy || advisorsLoading || Boolean(advisorsError)}><option value="">Sin comercial asignado</option>{advisorId && !advisors.some(item => item.id === advisorId) && <option value={advisorId}>{company.commercial || 'Comercial actual'}</option>}{advisors.map(item => <option key={item.id} value={item.id}>{item.name} · {item.email}{!item.active ? ' · Cuenta pendiente o inactiva' : ''}</option>)}</select>{advisorsLoading && <small role="status">Cargando comerciales…</small>}</label>}
-  </div>{advisorsError && <><ErrorMessage inline message={advisorsError} /><Button variant="outline" disabled={busy} onClick={() => { setAdvisorsLoading(true); setAdvisorsError(''); setAdvisorsRevision(value => value + 1) }}>Reintentar comerciales</Button></>}{error && <ErrorMessage inline message={error} />}<div className="client-detail__actions"><Button type="submit" disabled={busy || advisorsLoading || Boolean(advisorsError)}>{busy ? 'Guardando…' : 'Guardar'}</Button><Button variant="outline" disabled={busy} onClick={onCancel}>Cancelar</Button></div></form></section>
+    {!company.isDemo && <AdminCompanyWelcome companyId={company.id} email={welcomeEmail} onEmailChange={setWelcomeEmail} onBusyChange={setWelcomeBusy} disabled={busy} onSent={onWelcomeSent} />}
+  </div>{advisorsError && <><ErrorMessage inline message={advisorsError} /><Button variant="outline" disabled={busy} onClick={() => { setAdvisorsLoading(true); setAdvisorsError(''); setAdvisorsRevision(value => value + 1) }}>Reintentar comerciales</Button></>}{error && <ErrorMessage inline message={error} />}<div className="client-detail__actions"><Button type="submit" disabled={busy || advisorsLoading || Boolean(advisorsError)}>{busy ? 'Guardando…' : 'Guardar'}</Button>{onCancel && <Button variant="outline" disabled={busy} onClick={onCancel}>Cancelar</Button>}</div></fieldset></form></section>
 }
 
 function ClientDetailContent({ companyId }: { companyId?: string }) {
@@ -145,13 +150,13 @@ function ClientDetailContent({ companyId }: { companyId?: string }) {
   const [plans, setPlans] = useState<AdminPlan[]>([])
   const [catalog, setCatalog] = useState<AdminJarvisTopUp[]>([])
   const [catalogLoading, setCatalogLoading] = useState(false)
-  const [tab, setTab] = useState<'topUps' | 'payments' | 'comments' | 'nextpyme' | null>(null)
-  const [editor, setEditor] = useState<'plan' | 'topUps' | 'profile' | 'renew' | null>(() => params.get('edit') === 'profile' ? 'profile' : null)
+  const [tab, setTab] = useState<'profile' | 'topUps' | 'payments' | 'comments' | 'nextpyme'>('profile')
+  const [editor, setEditor] = useState<'plan' | 'topUps' | 'renew' | null>(null)
   const [comment, setComment] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
-  const profileReady = editor === 'profile' && Boolean(details)
+  const profileReady = tab === 'profile' && Boolean(details) && params.get('edit') === 'profile'
   useEffect(() => {
     if (!profileReady) return
     profileRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -200,19 +205,19 @@ function ClientDetailContent({ companyId }: { companyId?: string }) {
     <nav className="client-detail__breadcrumb" aria-label="Ubicación"><Link to="/admin?tab=tracking">← Volver a clientes</Link></nav>
     {error && <ErrorMessage message={error} />}{success && <SuccessMessage message={success} />}
     {!company ? !error && <LoadingIndicator message="Cargando cliente…" /> : <>
-      <PageHeader title={company.name} description={`NIT ${company.nit}${company.responsible?.name ? ` · Contacto: ${company.responsible.name}` : ''}`} actions={<><Button variant="outline" onClick={() => setEditor('profile')}>Editar cliente</Button><Button onClick={() => { setTab('payments'); setEditor(null) }}>Registrar pago / recarga</Button></>} />
+      <PageHeader title={company.name} description={`NIT ${company.nit}${company.responsible?.name ? ` · Contacto: ${company.responsible.name}` : ''}`} actions={<><Button onClick={() => { setTab('payments'); setEditor(null) }}>Registrar pago / recarga</Button></>} />
       <ClientSummary company={company} onRecharge={() => openCatalogEditor('topUps')} onPlan={() => openCatalogEditor('plan')} onRenew={() => setEditor('renew')}
         paymentCard={<ClientPaymentCard company={company} activity={details.activity} onPaid={message => saved(company, message)} />} />
-      {editor === 'profile' && <div id="editar-cliente" ref={profileRef}><ProfileEditor key={company.id} company={company} onCancel={() => setEditor(null)} onSaved={data => { setDetails(data); setEditor(null); setSuccess('Cliente actualizado.') }} /></div>}
       {editor === 'renew' && <TrackingEditor inline company={company} onClose={() => setEditor(null)} onSaved={saved} />}
       {(editor === 'plan' || editor === 'topUps') && jarvis && <section className="admin-card"><div className="client-detail__section-heading"><h2>{editor === 'plan' ? 'Asignar plan' : 'Agregar recarga'}</h2><Button variant="outline" onClick={() => setEditor(null)}>Cerrar</Button></div>{catalogLoading ? <LoadingIndicator message="Cargando planes y recargas…" /> : <CompanyJarvisCommercialEditor key={`${editor}:${jarvis.jarvisDocumentCycle?.id ?? jarvis.id}`} initialMode={editor} company={company} integration={jarvis} plans={plans.filter(item => item.provider === 'JARVIS')} catalog={catalog} onSaved={saved} />}</section>}
-      <div className="client-detail__tabs" role="tablist" aria-label="Detalle del cliente">{([{ id: 'topUps', label: 'Ver recargas' }, { id: 'payments', label: 'Pagos y recargas' }, { id: 'comments', label: 'Comentarios' }, { id: 'nextpyme', label: 'NextPyme' }] as const).map(item => <button id={`client-tab-${item.id}`} aria-controls={`client-panel-${item.id}`} role="tab" aria-selected={tab === item.id} key={item.id} onClick={() => setTab(current => current === item.id ? null : item.id)}>{item.label}</button>)}</div>
-      {tab && <div id={`client-panel-${tab}`} className={tab === 'nextpyme' ? 'client-detail__nextpyme' : undefined} role="tabpanel" aria-labelledby={`client-tab-${tab}`}>
+      <div className="client-detail__tabs" role="tablist" aria-label="Detalle del cliente">{([{ id: 'profile', label: 'Editar cliente' }, { id: 'topUps', label: 'Ver recargas' }, { id: 'payments', label: 'Pagos y recargas' }, { id: 'comments', label: 'Comentarios' }, { id: 'nextpyme', label: 'NextPyme' }] as const).map(item => <button id={`client-tab-${item.id}`} aria-controls={`client-panel-${item.id}`} role="tab" aria-selected={tab === item.id} key={item.id} onClick={() => setTab(item.id)}>{item.label}</button>)}</div>
+      <div id={`client-panel-${tab}`} className={tab === 'nextpyme' ? 'client-detail__nextpyme' : undefined} role="tabpanel" aria-labelledby={`client-tab-${tab}`}>
+        {tab === 'profile' && <div id="editar-cliente" ref={profileRef}><ProfileEditor key={company.id} company={company} onWelcomeSent={email => setDetails(current => current ? { ...current, company: { ...current.company, registrationEmail: email } } : current)} onSaved={data => { setDetails(data); setSuccess('Cliente actualizado.') }} /></div>}
         {tab === 'topUps' && <RechargeHistory company={company} onRecharge={() => openCatalogEditor('topUps')} />}
-        {tab === 'payments' && <><div className="client-detail__actions">{jarvis?.plan && <Button onClick={() => openCatalogEditor('topUps')}>Agregar recarga</Button>}</div><section className="admin-card"><div className="client-detail__section-heading"><h2>Pagos registrados</h2><Button onClick={() => setEditor('renew')}>Renovar plan</Button></div><PaymentHistory activity={details.activity} lastPaidAt={company.trackingLastPaidAt} /></section></>}
+        {tab === 'payments' && <><div className="client-detail__actions">{jarvis?.plan && <Button onClick={() => openCatalogEditor('topUps')}>Agregar recarga</Button>}</div><section className="admin-card"><div className="client-detail__section-heading"><h2>Pagos registrados</h2><Button onClick={() => setEditor('renew')}>Renovar plan</Button></div><PaymentHistory activity={details.activity} companyId={company.id} lastPaidAt={company.trackingLastPaidAt} /></section></>}
         {tab === 'comments' && <section className="admin-card"><h2>Comentarios</h2><form className="admin-form" onSubmit={event => void saveComment(event)}><label className="admin-form__field">Nuevo comentario<textarea value={comment} onChange={event => setComment(event.target.value)} required maxLength={2000} rows={3} disabled={busy} /></label><Button type="submit" disabled={busy || !comment.trim()}>{busy ? 'Guardando…' : 'Guardar comentario'}</Button></form><div className="client-detail__comments">{details.activity.filter(item => item.kind === 'COMMENT').slice().reverse().map(item => <article key={item.id}><small>{dateLabel(item.createdAt)}</small><p>{item.text}</p></article>)}{!details.activity.some(item => item.kind === 'COMMENT') && <p>Sin comentarios.</p>}</div></section>}
         {tab === 'nextpyme' && <><AdminClientCredentials key={`credentials:${company.id}`} company={company} onUpdated={changes => setDetails(current => current ? { ...current, company: { ...current.company, ...changes } } : current)} /><AdminDocumentPackages key={company.id} company={company} /></>}
-      </div>}
+      </div>
       <CompanySiigoPlanEditor key={`siigo-${company.id}`} company={company} onSaved={() => { void fetchAdminCompanyDetails(company.id).then(setDetails).catch(failure => setError(getApiErrorMessage(failure, 'Actualiza la página para consultar los cambios.'))) }} />
     </>}
   </main></div>

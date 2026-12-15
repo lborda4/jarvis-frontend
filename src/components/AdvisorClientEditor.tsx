@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { fetchAdvisorClientCredentials, saveAdvisorClientCredentials } from '../services/advisorService'
+import { fetchAdvisorClientCredentials, saveAdvisorClientCredentials, sendAdvisorCompanyWelcome } from '../services/advisorService'
 import { getApiErrorMessage } from '../services/apiClient'
 import type { AdminCompanyListItem } from '../types/admin'
 import Button from './Button'
 import ErrorMessage from './ErrorMessage'
 import LoadingIndicator from './LoadingIndicator'
+import AdminCompanyWelcome from './AdminCompanyWelcome'
 
 export function AdvisorClientTokenField({ hasToken, hint, value, onChange, disabled, loading }: {
   hasToken: boolean; hint: string | null; value: string; onChange: (value: string) => void; disabled: boolean; loading: boolean
@@ -23,11 +24,14 @@ export function AdvisorClientTokenField({ hasToken, hint, value, onChange, disab
   </div>
 }
 
-export default function AdvisorClientEditor({ company, advisorId, onCancel, onSaved }: {
+export default function AdvisorClientEditor({ company, advisorId, onCancel, onSaved, onWelcomeSent }: {
   company: AdminCompanyListItem; advisorId?: string;
-  onCancel: () => void; onSaved: (message: string) => void
+  onCancel?: () => void; onSaved: (message: string) => void; onWelcomeSent?: (email: string) => void
 }) {
   const [token, setToken] = useState('')
+  const [welcomeEmail, setWelcomeEmail] = useState(company.registrationEmail || company.responsible?.email || company.email || '')
+  const [originalWelcomeEmail, setOriginalWelcomeEmail] = useState(welcomeEmail)
+  const [welcomeBusy, setWelcomeBusy] = useState(false)
   const [software, setSoftware] = useState('')
   const [originalSoftware, setOriginalSoftware] = useState('')
   const [hasToken, setHasToken] = useState(false)
@@ -50,10 +54,10 @@ export default function AdvisorClientEditor({ company, advisorId, onCancel, onSa
   }, [company.id, advisorId, revision])
   const submit = async (event: FormEvent) => {
     event.preventDefault()
-    if (busyRef.current || loading || !loaded) return
+    if (busyRef.current || welcomeBusy || loading || !loaded) return
     busyRef.current = true; setBusy(true); setError('')
     try {
-      const result = await saveAdvisorClientCredentials(company.id, { idSoftware: software.trim() || null, ...(token.trim() ? { nextPymeToken: token.trim() } : {}) }, advisorId)
+      const result = await saveAdvisorClientCredentials(company.id, { idSoftware: software.trim() || null, registrationEmail: welcomeEmail.trim(), ...(token.trim() ? { nextPymeToken: token.trim() } : {}) }, advisorId)
       setToken('')
       onSaved(result.message)
     } catch (failure) { setError(getApiErrorMessage(failure, 'No se pudo guardar la configuración.')) }
@@ -61,19 +65,21 @@ export default function AdvisorClientEditor({ company, advisorId, onCancel, onSa
   }
   return <section className="admin-card" aria-labelledby="advisor-client-edit-title">
     <h2 id="advisor-client-edit-title">Editar cliente</h2>
-    <p>Configura el ID de software y el token de NextPyme de {company.name}.</p>
+    <p>Edita el correo de bienvenida y la configuración de {company.name}.</p>
     {loading && <LoadingIndicator message="Consultando configuración…" />}
     {error && <ErrorMessage inline message={error} />}
     {!loaded && !loading && <Button variant="outline" onClick={() => { setLoading(true); setRevision(value => value + 1) }}>Reintentar</Button>}
-    <form className="admin-form" onSubmit={submit}>
+    <form className="admin-form" onSubmit={submit}><fieldset disabled={busy || welcomeBusy || loading || !loaded} className="client-detail__profile-fields">
+      <AdminCompanyWelcome companyId={company.id} email={welcomeEmail} onEmailChange={setWelcomeEmail} onBusyChange={setWelcomeBusy} disabled={busy || loading || !loaded}
+        sendWelcome={(id, email) => sendAdvisorCompanyWelcome(id, email, advisorId)} onSent={email => { setOriginalWelcomeEmail(email); onWelcomeSent?.(email) }} />
       <AdvisorClientTokenField hasToken={hasToken} hint={tokenHint} value={token} onChange={setToken} disabled={busy || loading || !loaded} loading={loading} />
       <label className="admin-form__field" htmlFor="advisor-client-software">ID de software
         <input id="advisor-client-software" maxLength={255} value={software} disabled={busy || loading || !loaded} onChange={event => setSoftware(event.target.value)} />
       </label>
       <div className="client-detail__actions">
-        <Button variant="secondary" disabled={busy} onClick={onCancel}>Cancelar</Button>
-        <Button type="submit" disabled={busy || loading || !loaded || (!token.trim() && software.trim() === originalSoftware.trim())}>{busy ? 'Guardando…' : 'Guardar'}</Button>
+        {onCancel && <Button variant="secondary" disabled={busy} onClick={onCancel}>Cancelar</Button>}
+        <Button type="submit" disabled={busy || loading || !loaded || (!token.trim() && software.trim() === originalSoftware.trim() && welcomeEmail.trim() === originalWelcomeEmail.trim())}>{busy ? 'Guardando…' : 'Guardar'}</Button>
       </div>
-    </form>
+    </fieldset></form>
   </section>
 }

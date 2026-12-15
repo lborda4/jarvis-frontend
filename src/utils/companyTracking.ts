@@ -42,6 +42,19 @@ export function companyTrackingStatus(company: Pick<AdminCompanyListItem, 'subsc
   if (!Number.isFinite(days)) return 'UNCONFIGURED'
   return days < 0 ? 'OVERDUE' : days === 0 ? 'DUE_TODAY' : days <= 7 ? 'DUE_SOON' : 'CURRENT'
 }
+
+/** Upcoming renewals first; all remaining clients follow newest creation first. */
+export function compareTrackingCompanies(a: AdminCompanyListItem, b: AdminCompanyListItem, today: string): number {
+  const upcoming = (company: AdminCompanyListItem) => ['DUE_TODAY', 'DUE_SOON'].includes(companyTrackingStatus(company, today))
+  const aUpcoming = upcoming(a), bUpcoming = upcoming(b)
+  if (aUpcoming !== bUpcoming) return aUpcoming ? -1 : 1
+  if (aUpcoming && bUpcoming) {
+    const dueOrder = trackingDueDate(a)!.localeCompare(trackingDueDate(b)!)
+    if (dueOrder) return dueOrder
+  }
+  const createdAt = (company: AdminCompanyListItem) => Date.parse(company.createdAt) || 0
+  return createdAt(b) - createdAt(a) || a.id.localeCompare(b.id)
+}
 export function trackingCsvCell(value: string): string {
   const safe = /^[\s]*[=+@-]/.test(value) ? `'${value}` : value
   return `"${safe.replace(/"/g, '""')}"`

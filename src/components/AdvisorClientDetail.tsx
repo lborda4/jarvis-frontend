@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { fetchAdvisorClientDetails, sendAdvisorCompanyWelcome, type AdvisorClientDetails } from '../services/advisorService'
+import { fetchAdvisorClientDetails, type AdvisorClientDetails } from '../services/advisorService'
 import { getApiErrorMessage } from '../services/apiClient'
 import { ClientSummary, PaymentHistory, RechargeHistory } from '../pages/AdminClientDetailPage'
 import { ClientPaymentSummary } from './ClientPaymentCard'
@@ -12,7 +12,6 @@ import Button from './Button'
 import ErrorMessage from './ErrorMessage'
 import SuccessMessage from './SuccessMessage'
 import LoadingIndicator from './LoadingIndicator'
-import AdminCompanyWelcome from './AdminCompanyWelcome'
 
 export default function AdvisorClientDetail({ companyId, advisorId }: { companyId: string; advisorId?: string }) {
   const [params] = useSearchParams()
@@ -22,9 +21,9 @@ export default function AdvisorClientDetail({ companyId, advisorId }: { companyI
   const [success, setSuccess] = useState('')
   const [revision, setRevision] = useState(0)
   const [loading, setLoading] = useState(true)
-  const [tab, setTab] = useState<'topUps' | 'payments' | null>(null)
-  const [action, setAction] = useState<'edit' | 'renew' | null>(() => params.get('edit') === 'credentials' ? 'edit' : null)
-  const editorReady = action === 'edit' && Boolean(details)
+  const [tab, setTab] = useState<'edit' | 'topUps' | 'payments'>('edit')
+  const [action, setAction] = useState<'renew' | null>(null)
+  const editorReady = tab === 'edit' && Boolean(details) && params.get('edit') === 'credentials'
   useEffect(() => {
     if (editorReady) editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }, [editorReady])
@@ -45,20 +44,18 @@ export default function AdvisorClientDetail({ companyId, advisorId }: { companyI
     {error && <ErrorMessage inline message={error} />}{success && <SuccessMessage message={success} />}
     {!company ? loading ? <LoadingIndicator message="Cargando cliente…" /> : <Button variant="outline" onClick={() => { setLoading(true); setRevision(value => value + 1) }}>Reintentar</Button> : <>
       <PageHeader title={company.name} description={`NIT ${company.nit}${company.responsible?.name ? ' · Contacto: ' + company.responsible.name : ''}`} actions={<>
-        <AdminCompanyWelcome company={company} showEmail={false}
-          sendWelcome={(companyId, email) => sendAdvisorCompanyWelcome(companyId, email, advisorId)}
-          onSent={email => setDetails(current => current ? { ...current, company: { ...current.company, registrationEmail: email } } : current)} />
         <Button variant="outline" disabled={loading} onClick={() => { setLoading(true); setRevision(value => value + 1) }}>Actualizar</Button>
-        <Button variant="outline" onClick={() => setAction('edit')}>Editar cliente</Button>
       </>} />
       <ClientSummary company={company} onRenew={canRenewAdvisorClient(company) && !pending ? () => setAction('renew') : undefined}
         paymentCard={<section className="admin-card" aria-label="Pagos del cliente"><ClientPaymentSummary activity={details.activity} pending={details.payments.pending} paid={details.payments.paid} readOnly /></section>} />
-      {action === 'edit' && <div id="editar-cliente" ref={editorRef}><AdvisorClientEditor key={company.id} company={company} advisorId={advisorId}
-        onCancel={() => setAction(null)} onSaved={message => { setAction(null); setSuccess(message); setRevision(value => value + 1) }} /></div>}
-      <div className="client-detail__tabs" role="tablist" aria-label="Detalle del cliente">{([{ id: 'topUps', label: 'Ver recargas' }, { id: 'payments', label: 'Pagos registrados' }] as const).map(item => <button key={item.id} id={'advisor-client-tab-' + item.id} aria-controls={'advisor-client-panel-' + item.id} role="tab" aria-selected={tab === item.id} onClick={() => setTab(value => value === item.id ? null : item.id)}>{item.label}</button>)}</div>
-      {tab && <div id={'advisor-client-panel-' + tab} role="tabpanel" aria-labelledby={'advisor-client-tab-' + tab}>
-        {tab === 'topUps' ? <RechargeHistory company={company} /> : <section className="admin-card"><h2>Pagos registrados</h2><PaymentHistory activity={details.activity} lastPaidAt={company.trackingLastPaidAt} /></section>}
-      </div>}
+      <div className="client-detail__tabs" role="tablist" aria-label="Detalle del cliente">{([{ id: 'edit', label: 'Editar cliente' }, { id: 'topUps', label: 'Ver recargas' }, { id: 'payments', label: 'Pagos registrados' }] as const).map(item => <button key={item.id} id={'advisor-client-tab-' + item.id} aria-controls={'advisor-client-panel-' + item.id} role="tab" aria-selected={tab === item.id} onClick={() => setTab(item.id)}>{item.label}</button>)}</div>
+      <div id={'advisor-client-panel-' + tab} role="tabpanel" aria-labelledby={'advisor-client-tab-' + tab}>
+        {tab === 'edit' && <div id="editar-cliente" ref={editorRef}><AdvisorClientEditor key={company.id} company={company} advisorId={advisorId}
+        onWelcomeSent={email => setDetails(current => current ? { ...current, company: { ...current.company, registrationEmail: email } } : current)}
+        onSaved={message => { setSuccess(message); setRevision(value => value + 1) }} /></div>}
+        {tab === 'topUps' && <RechargeHistory company={company} />}
+        {tab === 'payments' && <section className="admin-card"><h2>Pagos registrados</h2><PaymentHistory activity={details.activity} lastPaidAt={company.trackingLastPaidAt} /></section>}
+      </div>
       {action === 'renew' && <AdvisorClientActions key={company.id} company={company} advisorId={advisorId} pending={pending}
         onClose={() => setAction(null)} onSaved={message => { setAction(null); setSuccess(message); setRevision(value => value + 1) }} />}
     </>}

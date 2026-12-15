@@ -5,6 +5,7 @@ import type { AdvisorSale, CommissionReportData } from '../types/advisor'
 import { formatCop } from '../utils/adminPlan'
 import { shouldShowTablePagination } from '../utils/tablePagination'
 import { commercialSalesCsv, filterCommercialSales } from '../utils/commercialDashboard'
+import { invalidateQueryCache } from '../services/queryCache'
 import Button from './Button'
 import ErrorMessage from './ErrorMessage'
 import LoadingIndicator from './LoadingIndicator'
@@ -13,6 +14,21 @@ import './CommissionReport.css'
 import './BusinessDashboard.css'
 
 const currentMonth = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit' }).format(new Date())
+export function CommissionReportTotals({ paid, pending, pendingCommissionCop = 0, commercial = false }: {
+  paid: AdvisorSale[]; pending: AdvisorSale[]; pendingCommissionCop?: number; commercial?: boolean
+}) {
+  return <div className="commission-report__totals">
+    {commercial ? <>
+      <span>Comisión pendiente de pago del cliente <strong>{formatCop(pending.reduce((sum, sale) => sum + sale.commissionCop, 0))}</strong><small className="commission-report__hint">Se habilita al confirmar el pago del cliente</small></span>
+      <span>Comisión disponible por cobrar <strong>{formatCop(pendingCommissionCop)}</strong><small className="commission-report__hint">Saldo acumulado que Jarvis aún no te ha pagado</small></span>
+      <span>Comisión del mes <strong>{formatCop(paid.reduce((sum, sale) => sum + sale.commissionCop, 0))}</strong><small className="commission-report__hint">Generada en el mes seleccionado; incluye lo ya liquidado</small></span>
+    </> : <>
+      <span>Ventas pagadas <strong>{formatCop(paid.reduce((sum, sale) => sum + sale.priceCop, 0))}</strong></span>
+      <span>Comisión del mes <strong>{formatCop(paid.reduce((sum, sale) => sum + sale.commissionCop, 0))}</strong></span>
+      <span>Pendiente de cobro <strong>{formatCop(pending.reduce((sum, sale) => sum + sale.priceCop, 0))}</strong></span>
+    </>}
+  </div>
+}
 export function CommissionSalesTable({ rows, admin = false, busy = false, onPay }: { rows: AdvisorSale[]; admin?: boolean; busy?: boolean; onPay?: (id: string) => void }) {
   const [page, setPage] = useState(1)
   const pages = Math.max(1, Math.ceil(rows.length / 10)), current = Math.min(page, pages)
@@ -33,7 +49,7 @@ export default function CommissionReport({ admin = false, advisorId, companyId, 
   const [search, setSearch] = useState(''), [provider, setProvider] = useState(''), [kind, setKind] = useState('')
   const [view, setView] = useState<'all' | 'paid' | 'pending'>('all')
   useEffect(() => {
-    const refresh = () => { setError(''); setLoading(true); setRevision(value => value + 1) }
+    const refresh = () => { invalidateQueryCache('advisor:commissions'); setError(''); setLoading(true); setRevision(value => value + 1) }
     window.addEventListener('focus', refresh)
     return () => window.removeEventListener('focus', refresh)
   }, [])
@@ -60,7 +76,7 @@ export default function CommissionReport({ admin = false, advisorId, companyId, 
     {error && <><ErrorMessage inline message={error} /><Button variant="outline" onClick={() => { setError(''); setLoading(true); setRevision(value => value + 1) }}>Reintentar</Button></>}{notice && <SuccessMessage message={notice} />}
     {loading ? <LoadingIndicator message="Cargando comisiones…" /> : data && <>
       <div className="business-filters"><label className="admin-form__field">Buscar venta<input type="search" placeholder="Cliente, NIT, asesor o producto" value={search} onChange={event => setSearch(event.target.value)} /></label><label className="admin-form__field">Integración<select value={provider} onChange={event => setProvider(event.target.value)}><option value="">Todas</option><option value="JARVIS">Jarvis</option><option value="SIIGO">Siigo</option></select></label><label className="admin-form__field">Producto<select value={kind} onChange={event => setKind(event.target.value)}><option value="">Planes y recargas</option><option value="PLAN">Planes</option><option value="TOP_UP">Recargas</option></select></label><Button variant="outline" disabled={!visible.length || busy} onClick={exportCsv}>Exportar Excel (CSV)</Button></div>
-      <><div className="commission-report__totals"><span>Ventas pagadas <strong>{formatCop(paid.reduce((sum, sale) => sum + sale.priceCop, 0))}</strong></span><span>Comisión del mes <strong>{formatCop(paid.reduce((sum, sale) => sum + sale.commissionCop, 0))}</strong></span><span>Pendiente de cobro <strong>{formatCop(pending.reduce((sum, sale) => sum + sale.priceCop, 0))}</strong></span></div>
+      <><CommissionReportTotals paid={paid} pending={pending} pendingCommissionCop={data.pendingCommissionCop} commercial={!admin || Boolean(advisorId)} />
         {admin && !advisorId && !companyId && !search && !provider && !kind && data.summary.length > 0 && <ul className="commission-report__summary">{data.summary.map(item => <li key={item.advisorId}><span>{item.advisorName}</span><strong>{formatCop(item.commissionCop)}</strong></li>)}</ul>}
         <div className="business-actions commission-report__views" aria-label="Estado del pago">{([{ id: 'all', label: 'Todas' }, { id: 'paid', label: `Pagadas (${paid.length})` }, { id: 'pending', label: `Pendientes (${pending.length})` }] as const).map(item => <Button key={item.id} variant={view === item.id ? 'primary' : 'outline'} aria-pressed={view === item.id} onClick={() => setView(item.id)}>{item.label}</Button>)}</div>
         {view !== 'pending' && <><h3>Pagadas en {month}</h3><CommissionSalesTable key={`paid:${month}:${search}:${provider}:${kind}`} rows={paid} /></>}

@@ -62,3 +62,4 @@
 @media (max-width: 1100px) { .client-detail__metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } .client-detail__overview { grid-template-columns: repeat(2, minmax(0, 1fr)); } .client-detail__aside { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 650px) { .client-detail__metrics, .client-detail__footer, .client-detail__data { grid-template-columns: minmax(0, 1fr); } .client-detail__table table { table-layout: auto; } .client-detail__table th, .client-detail__table td { padding: var(--space-2); } }
 @media (max-width: 650px) { .client-detail__overview, .client-detail__aside { display: flex; flex-direction: column; } .client-detail__overview > *, .client-detail__aside > * { width: 100%; box-sizing: border-box; } }
+.client-detail__profile-fields { border: 0; padding: 0; margin: 0; min-width: 0; }

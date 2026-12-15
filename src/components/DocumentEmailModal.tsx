@@ -72,7 +72,11 @@ export default function DocumentEmailModal({ id, number, documentLabel, partyLab
 
   return <Modal isOpen onClose={onClose} busy={saving} labelledBy={success ? 'document-email-success' : 'document-email-title'} className={`document-email${success ? ' document-email--success' : ''}`}>
     {!success && <header className="document-email__header"><span className="document-email__icon"><MailIcon /></span><div><h2 id="document-email-title">Enviar correo</h2><p>Se enviará un ZIP con el PDF y XML de {documentLabel} al correo del {partyLabel.toLowerCase()} y a los correos adicionales que indiques.</p>{attachment && <p>El correo incluirá un botón «Ver archivos adjuntos» para consultar <strong className="document-email__filename">{attachment.name}</strong>.</p>}</div></header>}
-    {success ? <p id="document-email-success" role="status" className="document-email__success">Correo enviado exitosamente</p>
+    {success ? <div role="status" className="document-email__success">
+      <span className="document-email__success-icon" aria-hidden="true"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12 4 4L19 6" /></svg></span>
+      <h2 id="document-email-success">Correo enviado exitosamente</h2>
+      <span className="document-email__success-progress" aria-hidden="true" />
+    </div>
       : loading ? <LoadingIndicator message="Consultando correo registrado..." />
       : <form onSubmit={event => void send(event)}>
         <label className="document-email__field">Correo del {partyLabel.toLowerCase()}<input type="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="Ingresa el correo del destinatario" disabled={saving} /><small>Puedes cambiar el destinatario para este envío sin modificar el tercero.</small></label>

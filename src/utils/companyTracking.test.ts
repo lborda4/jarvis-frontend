@@ -1,8 +1,33 @@
 import { describe, expect, it } from 'vitest'
-import { colombiaToday, companyTrackingStatus, trackingCsvCell, trackingDocumentBalance, trackingBillingMonths, trackingPeriodLabel, trackingDueDate } from './companyTracking'
-import type { AdminIntegrationItem } from '../types/admin'
+import { colombiaToday, companyTrackingStatus, compareTrackingCompanies, trackingCsvCell, trackingDocumentBalance, trackingBillingMonths, trackingPeriodLabel, trackingDueDate } from './companyTracking'
+import type { AdminCompanyListItem, AdminIntegrationItem } from '../types/admin'
 
 describe('seguimiento de empresas', () => {
+  const client = (id: string, createdAt: string, dueDate: string | null, clientStatus = 'ACTIVE') => ({ id, createdAt, subscriptionDueDate: dueDate, clientStatus }) as AdminCompanyListItem
+  const sortedIds = (clients: AdminCompanyListItem[]) => clients.sort((a, b) => compareTrackingCompanies(a, b, '2026-12-14')).map(c => c.id)
+  it('prioriza hoy y los próximos siete días por vencimiento, antes que clientes recientes o pagos pendientes', () => {
+    expect(sortedIds([
+      client('reciente', '2026-12-14T12:00:00Z', null, 'VERIFY_PAYMENT'),
+      client('siete-dias', '2026-01-01T12:00:00Z', '2026-12-21'),
+      client('ocho-dias', '2026-12-13T12:00:00Z', '2026-12-22'),
+      client('hoy', '2026-02-01T12:00:00Z', '2026-12-14'),
+      client('vencido', '2026-12-12T12:00:00Z', '2026-12-13'),
+    ])).toEqual(['hoy', 'siete-dias', 'reciente', 'ocho-dias', 'vencido'])
+  })
+  it('sin próximos vencimientos ordena del más reciente al más antiguo, incluyendo la hora de creación', () => {
+    expect(sortedIds([
+      client('antiguo', '2026-01-01T12:00:00Z', '2026-12-30', 'VERIFY_PAYMENT'),
+      client('mañana', '2026-12-14T12:00:00Z', null),
+      client('tarde', '2026-12-14T18:00:00Z', '2026-01-01'),
+    ])).toEqual(['tarde', 'mañana', 'antiguo'])
+  })
+  it('desempata el mismo vencimiento por creación reciente y deja las fechas inválidas al final', () => {
+    expect(sortedIds([
+      client('invalido', 'invalid', null),
+      client('antiguo', '2026-01-01T12:00:00Z', '2026-12-15'),
+      client('reciente', '2026-12-14T12:00:00Z', '2026-12-15'),
+    ])).toEqual(['reciente', 'antiguo', 'invalido'])
+  })
   it('usa el certificado de Jarvis aunque la fecha calculada de la empresa sea diferente', () => {
     const company = { subscriptionDueDate: '2028-12-01', integrations: [{ provider: 'JARVIS', jarvisCertificateTerm: { startsAt: '2025-11-22T03:00:00Z', endsAt: '2026-11-22T03:00:00Z', checkedAt: '2026-01-01T15:00:00Z' } } as AdminIntegrationItem] }
     expect(trackingDueDate(company)).toBe('2026-11-21')

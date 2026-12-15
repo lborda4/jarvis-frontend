@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import AdminTracking, { TrackingEditor } from './AdminTracking'
 import type { AdminCompanyListItem } from '../types/admin'
 
@@ -9,14 +9,23 @@ const company = (id: string, clientStatus: AdminCompanyListItem['clientStatus'],
   integrations: [{ id: `integration-${id}`, provider: 'JARVIS', active: true, jarvisCertificateTerm: { endsAt }, plan: { id: 'plan', name: 'Plan anual' } }],
 }) as AdminCompanyListItem
 
-it('puts every client awaiting payment before earlier certificate expirations and keeps all records accessible', () => {
-  const companies = [company('Activo', 'ACTIVE', '2020-01-01'), ...Array.from({ length: 10 }, (_, index) => company(`Pendiente-${index}`, 'VERIFY_PAYMENT', '2030-01-01'))]
-  const html = renderToStaticMarkup(<MemoryRouter><AdminTracking companies={companies} loading={false} onUpdated={() => {}} onCreate={() => {}} /></MemoryRouter>)
-  expect(html).toContain('Pendiente-0</strong>')
-  expect(html).not.toContain('Activo</strong>')
-  expect(html).toContain('Confirmar pago de Pendiente-0')
-  expect(html).toContain('href="/admin/clientes/Pendiente-0?edit=profile#editar-cliente"')
-  expect(html).toContain('Siguiente')
+it.each([true, false])('deja solo Editar en las acciones del listado de clientes; comercial=%s', advisor => {
+  const html = renderToStaticMarkup(<MemoryRouter><AdminTracking advisor={advisor} companies={[company('Cliente', 'ACTIVE', '2099-01-01')]} loading={false} onUpdated={() => {}} onCreate={() => {}} /></MemoryRouter>)
+  expect(html).toContain('>Editar</a>')
+  expect(html).not.toContain('Reenviar correo')
+  expect(html).not.toContain('Enviar correo')
+})
+
+it.each([false, true])('ordena próximos vencimientos antes de paginar para admin y comercial=%s', advisor => {
+  vi.useFakeTimers(); vi.setSystemTime(new Date('2026-12-14T17:00:00Z'))
+  try {
+    const recent = { ...company('Reciente', 'VERIFY_PAYMENT', '2030-01-01'), createdAt: '2026-12-14T12:00:00Z' }
+    const companies = [recent, ...Array.from({ length: 10 }, (_, index) => company(`Por-vencer-${index}`, 'ACTIVE', '2026-12-15T12:00:00Z'))]
+    const html = renderToStaticMarkup(<MemoryRouter><AdminTracking advisor={advisor} companies={companies} loading={false} onUpdated={() => {}} onCreate={() => {}} /></MemoryRouter>)
+    expect(html).toContain('Por-vencer-0</strong>')
+    expect(html).not.toContain('Reciente</strong>')
+    expect(html).toContain('Siguiente')
+  } finally { vi.useRealTimers() }
 })
 
 it('offers administrative payment verification in the editor without the removed sales report', () => {

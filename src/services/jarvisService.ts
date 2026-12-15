@@ -141,6 +141,7 @@ export interface CreateJarvisInvoiceItem {
 }
 
 export interface CreateJarvisInvoiceRequest {
+  recipientEmail?: string
   draftId?: string
   customerBranchCode?: number
   includeAttachmentInEmail?: boolean

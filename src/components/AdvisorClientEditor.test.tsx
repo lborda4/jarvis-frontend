@@ -24,9 +24,10 @@ it('mantiene oculta la credencial si el servidor anterior no devuelve terminaciÃ
   expect(html).toContain('value="**"')
 })
 
-it('keeps editing limited to token and software ID without plan or commission details', () => {
+it('permite editar el correo de bienvenida y reenviarlo junto a las credenciales sin alterar planes ni comisiones', () => {
   const html = renderToStaticMarkup(<AdvisorClientEditor company={company('2099-01-01T05:00:00Z')} onCancel={() => {}} onSaved={() => {}} />)
   expect(html).toContain('Token de NextPyme'); expect(html).toContain('ID de software')
+  expect(html).toContain('Correo de bienvenida'); expect(html).toContain('Reenviar correo')
   expect(html).toContain('type="password"')
   expect(html).toContain('<section class="admin-card" aria-labelledby="advisor-client-edit-title">')
   expect(html).not.toContain('role="dialog"')

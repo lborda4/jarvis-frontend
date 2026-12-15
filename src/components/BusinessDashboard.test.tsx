@@ -24,15 +24,16 @@ it('muestra solo ventas pagadas en la comisión del asesor y separa los cobros p
   expect(html).toContain('No tienes ventas pendientes de pago.')
   expect(html).not.toContain('Registrar pago'); expect(html).not.toContain('/admin')
 })
-it('muestra las comisiones por cobrar sobre ventas pendientes sin sumar el valor de las ventas ni las comisiones disponibles', () => {
+it('muestra el saldo por cobrar liquidado por admin sin sumar las ventas pendientes del cliente', () => {
   const data: AdvisorDashboard = { advisor: { id: 'a', name: 'Laura' }, clients: [], commissions: {
-    month: '2026-12', totalSalesCop: 100000, totalCommissionCop: 10000, summary: [],
+    month: '2026-12', totalSalesCop: 100000, totalCommissionCop: 10000, pendingCommissionCop: 25000, summary: [],
     paid: [{ id: 'paid', priceCop: 100000, commissionCop: 10000 } as AdvisorSale],
     pending: [{ id: 'pending-1', priceCop: 139900, commissionCop: 13990 }, { id: 'pending-2', priceCop: 50000, commissionCop: 5000 }] as AdvisorSale[],
   } }
   const html = renderToStaticMarkup(<AdvisorOverview data={data} onClients={() => {}} onCreate={() => {}} onCommissions={() => {}} />)
-  expect(html).toMatch(/Comisiones por cobrar<\/span><strong>\$18\.990 COP<\/strong>/)
+  expect(html).toMatch(/Comisión disponible por cobrar<\/span><strong>\$25\.000 COP<\/strong>/)
+  expect(html).toMatch(/Comisión pendiente de pago del cliente<\/span><strong>\$18\.990 COP<\/strong>/)
   expect(html).toMatch(/Comisión del mes<\/span><strong>\$10\.000 COP<\/strong>/)
-  expect(html).toContain('2 ventas pendientes de pago')
-  expect(html).not.toContain('Ventas por cobrar')
+  expect(html).toContain('Saldo acumulado que Jarvis aún no te ha pagado')
+  expect(html).not.toContain('Ventas pagadas')
 })

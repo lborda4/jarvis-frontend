@@ -11,8 +11,8 @@ it.each([undefined, 'advisor/1'])('consulta y guarda las credenciales de la fich
   expect(apiClient.get).toHaveBeenLastCalledWith(`${base}/companies/client%2F1`)
   await fetchAdvisorClientCredentials('client/1', advisorId)
   expect(apiClient.get).toHaveBeenLastCalledWith(`${base}/companies/client%2F1/credentials`)
-  await saveAdvisorClientCredentials('client/1', { idSoftware: 'software', nextPymeToken: 'new-token' }, advisorId)
-  expect(apiClient.post).toHaveBeenLastCalledWith(`${base}/companies/client%2F1/credentials`, { idSoftware: 'software', nextPymeToken: 'new-token' })
+  await saveAdvisorClientCredentials('client/1', { idSoftware: 'software', nextPymeToken: 'new-token', registrationEmail: 'nuevo@example.com' }, advisorId)
+  expect(apiClient.post).toHaveBeenLastCalledWith(`${base}/companies/client%2F1/credentials`, { idSoftware: 'software', nextPymeToken: 'new-token', registrationEmail: 'nuevo@example.com' })
 })
 it('uses the advisor company endpoint and lets the server assign ownership', async () => {
   const input = { name: 'Cliente', nit: '900', personType: 'LEGAL_ENTITY' as const, integrations: ['SIIGO' as const], siigoPlanId: 'plan' }

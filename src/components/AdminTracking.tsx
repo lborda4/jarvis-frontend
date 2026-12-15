@@ -5,14 +5,12 @@ import type { AdminCompanyListItem } from '../types/admin'
 import { shouldShowTablePagination } from '../utils/tablePagination'
 import { fetchAdminCompanyDetails, updateCompanyTracking } from '../services/adminService'
 import { getApiErrorMessage } from '../services/apiClient'
-import { colombiaToday, companyTrackingStatus, TRACKING_STATUS_LABELS, trackingCsvCell, trackingDocumentBalance, trackingBillingMonths, trackingPeriodLabel, trackingDueDate, type TrackingStatus } from '../utils/companyTracking'
+import { colombiaToday, companyTrackingStatus, compareTrackingCompanies, TRACKING_STATUS_LABELS, trackingCsvCell, trackingDocumentBalance, trackingBillingMonths, trackingPeriodLabel, trackingDueDate, type TrackingStatus } from '../utils/companyTracking'
 import Button from './Button'
 import Modal from './Modal'
 import ErrorMessage from './ErrorMessage'
 import LoadingIndicator from './LoadingIndicator'
 import ClientPaymentCard from './ClientPaymentCard'
-import AdminCompanyWelcome from './AdminCompanyWelcome'
-import type { CompanyWelcomeResponse } from '../services/adminService'
 import './AdminTracking.css'
 
 const dateLabel = (date: string | null | undefined) => date ? new Date(`${date.slice(0, 10)}T12:00:00`).toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '—'
@@ -69,7 +67,7 @@ export function TrackingEditor({ company, onClose, onSaved, inline = false }: { 
   return inline ? <section className="admin-card">{content}</section> : <Modal isOpen size="lg" onClose={onClose} busy={locked} labelledBy="tracking-editor-title">{content}</Modal>
 }
 
-export default function AdminTracking({ companies, loading, onUpdated, onCreate, initialStatus = '', advisor = false, clientHref, onLink, welcomeSender }: { companies: AdminCompanyListItem[]; loading: boolean; onUpdated: (company: AdminCompanyListItem) => void; onCreate: () => void; initialStatus?: string; advisor?: boolean; onLink?: () => void; clientHref?: (company: AdminCompanyListItem) => string; welcomeSender?: (companyId: string, email: string) => Promise<CompanyWelcomeResponse> }) {
+export default function AdminTracking({ companies, loading, onUpdated, onCreate, initialStatus = '', advisor = false, clientHref, onLink }: { companies: AdminCompanyListItem[]; loading: boolean; onUpdated: (company: AdminCompanyListItem) => void; onCreate: () => void; initialStatus?: string; advisor?: boolean; onLink?: () => void; clientHref?: (company: AdminCompanyListItem) => string }) {
   const [search, setSearch] = useState('')
   const [plan, setPlan] = useState('')
   const [lifecycle, setLifecycle] = useState('')
@@ -92,7 +90,7 @@ export default function AdminTracking({ companies, loading, onUpdated, onCreate,
   const filtered = companies.filter(company => {
     const text = `${company.name} ${company.nit} ${company.responsible?.email ?? ''} ${company.commercial ?? ''}`.toLocaleLowerCase()
     return text.includes(search.trim().toLocaleLowerCase()) && (!lifecycle || company.clientStatus === lifecycle) && (!plan || company.integrations.some(item => item.plan?.id === plan)) && (!cycle || trackingBillingMonths(company) === Number(cycle)) && (!status || (status === 'UPCOMING' ? ['DUE_SOON', 'DUE_TODAY'].includes(companyTrackingStatus(company, today)) : companyTrackingStatus(company, today) === status))
-  }).sort((a, b) => Number(b.clientStatus === 'VERIFY_PAYMENT') - Number(a.clientStatus === 'VERIFY_PAYMENT') || (trackingDueDate(a) ?? '9999').localeCompare(trackingDueDate(b) ?? '9999') || a.name.localeCompare(b.name))
+  }).sort((a, b) => compareTrackingCompanies(a, b, today))
   const pages = Math.max(1, Math.ceil(filtered.length / 10))
   const currentPage = Math.min(page, pages)
   const active = companies.filter(company => (!company.clientStatus || company.clientStatus === 'ACTIVE') && company.integrations.some(item => item.active && (!item.subscriptionStatus || item.subscriptionStatus === 'ACTIVE'))).length
@@ -126,10 +124,8 @@ export default function AdminTracking({ companies, loading, onUpdated, onCreate,
             <td data-label="Periodicidad">{trackingPeriodLabel(company)}</td><td data-label="Creación" className="tracking__date">{dateLabel(colombiaToday(new Date(company.createdAt)))}</td><td data-label="Vencimiento" className="tracking__date">{dateLabel(trackingDueDate(company))}</td>
             <td data-label="Estado"><span className={`tracking__badge tracking__badge--${company.clientStatus && company.clientStatus !== 'ACTIVE' ? 'due_soon' : state.toLowerCase()}`}>{company.clientStatus ? CLIENT_STATUS_LABELS[company.clientStatus] : TRACKING_STATUS_LABELS[state]}</span></td>
             <td data-label="Acciones">{advisor ? <div className="tracking__heading-actions"><Link className="btn btn--outline btn--sm" aria-label={`Editar cliente ${company.name}`} to={`${clientHref?.(company) ?? `/asesor/clientes/${encodeURIComponent(company.id)}`}?edit=credentials#editar-cliente`}>Editar</Link>
-              {welcomeSender && <AdminCompanyWelcome company={company} showEmail={false} sendWelcome={welcomeSender} onSent={email => onUpdated({ ...company, registrationEmail: email })} />}
             </div> : <div className="tracking__heading-actions">
               <Link className="btn btn--outline btn--sm" aria-label={`Editar cliente ${company.name}`} to={`/admin/clientes/${encodeURIComponent(company.id)}?edit=profile#editar-cliente`}>Editar</Link>
-              {welcomeSender && <AdminCompanyWelcome company={company} showEmail={false} sendWelcome={welcomeSender} onSent={email => onUpdated({ ...company, registrationEmail: email })} />}
               {company.clientStatus === 'VERIFY_PAYMENT' && <Button variant="outline" aria-label={`Confirmar pago de ${company.name}`} onClick={() => { setPaymentCompany(company); setPaymentMessage(''); setPaymentError('') }}>Confirmar pago</Button>}
             </div>}</td>
           </tr> })}

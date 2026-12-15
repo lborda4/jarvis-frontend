@@ -1,0 +1,11 @@
+.service-invoice { width: min(680px, calc(100vw - 32px)); box-sizing: border-box; }
+.service-invoice--preview { width: min(1100px, calc(100vw - 32px)); }
+.service-invoice h2 { color: var(--jarvis-navy); font-size: var(--text-2xl); font-weight: var(--font-weight-heading); padding-right: 24px; }
+.service-invoice__issuer, .service-invoice__hint { color: var(--jarvis-text-muted); font-size: var(--text-sm); }
+.service-invoice__field { display: flex; flex-direction: column; gap: 8px; margin: 16px 0; font-size: var(--text-sm); font-weight: var(--font-weight-label); }
+.service-invoice__field input, .service-invoice__field select { min-width: 0; width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--jarvis-border); border-radius: var(--r-md); background: var(--jarvis-white); color: var(--jarvis-text); font-family: var(--font-family-base); font-size: var(--text-md); font-weight: var(--font-weight-normal); }
+.service-invoice__field small { color: var(--jarvis-text-muted); font-weight: var(--font-weight-normal); }
+.service-invoice__purchase { min-width: 0; padding: 16px; margin: 16px 0; border: 1px solid var(--jarvis-border); border-radius: var(--r-md); }
+.service-invoice__purchase legend { color: var(--jarvis-navy); font-size: var(--text-sm); font-weight: var(--font-weight-label); }
+.service-invoice__purchase p { font-size: var(--text-md); overflow-wrap: anywhere; }
+.service-invoice__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 24px; }

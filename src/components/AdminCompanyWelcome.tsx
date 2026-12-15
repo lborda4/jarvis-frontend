@@ -1,63 +1,43 @@
-import { useState } from 'react'
-import type { AdminCompanyListItem } from '../types/admin'
+import { useId, useRef, useState } from 'react'
 import { sendCompanyWelcome, type CompanyWelcomeResponse } from '../services/adminService'
 import { getApiErrorMessage } from '../services/apiClient'
 import Button from './Button'
 import ErrorMessage from './ErrorMessage'
 import SuccessMessage from './SuccessMessage'
-import Modal from './Modal'
 
 interface Props {
-  company: AdminCompanyListItem
-  onSent: (email: string) => void
+  companyId: string
+  email: string
+  onEmailChange: (email: string) => void
+  onSent?: (email: string) => void
+  onBusyChange?: (busy: boolean) => void
   sendWelcome?: (companyId: string, email: string) => Promise<CompanyWelcomeResponse>
-  showEmail?: boolean
+  disabled?: boolean
 }
 
-export default function AdminCompanyWelcome({ company, onSent, sendWelcome = sendCompanyWelcome, showEmail = true }: Props) {
-  const [open, setOpen] = useState(false)
-  const [email, setEmail] = useState(company.registrationEmail || company.responsible?.email || company.email || '')
+export default function AdminCompanyWelcome({ companyId, email, onEmailChange, onSent, onBusyChange, sendWelcome = sendCompanyWelcome, disabled = false }: Props) {
+  const id = useId()
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState(false)
-  const savedEmail = company.registrationEmail || company.responsible?.email || company.email || ''
-  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
-  const openDialog = () => {
-    setEmail(savedEmail)
-    setMessage('')
-    setError(false)
-    setOpen(true)
+  const working = useRef(false)
+  const validEmail = email.trim().length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
+  async function resend() {
+    if (working.current || disabled || !validEmail) return
+    working.current = true; setBusy(true); onBusyChange?.(true); setMessage(''); setError(false)
+    const recipient = email.trim().toLowerCase()
+    try {
+      const result = await sendWelcome(companyId, recipient)
+      setMessage(result.message); setError(result.status !== 'SENT')
+      if (result.status === 'SENT') { onEmailChange(recipient); onSent?.(recipient) }
+    } catch (failure) { setError(true); setMessage(getApiErrorMessage(failure, 'No se pudo reenviar el correo de bienvenida.')) }
+    finally { working.current = false; setBusy(false); onBusyChange?.(false) }
   }
-  return <>
-    <div className="admin-nextpyme-token">
-      {showEmail && <span className="admin-nextpyme-token__value">{savedEmail || 'Sin correo de bienvenida'}</span>}
-      <Button variant="outline" size="sm" onClick={openDialog}>{savedEmail ? 'Reenviar correo' : 'Enviar correo'}</Button>
-    </div>
-    <Modal isOpen={open} onClose={() => setOpen(false)} busy={busy} labelledBy={`welcome-email-title-${company.id}`}>
-      <form className="admin-form" onSubmit={async event => {
-        event.preventDefault()
-        if (busy) return
-        setBusy(true); setMessage(''); setError(false)
-        try {
-          const result = await sendWelcome(company.id, email.trim())
-          setMessage(result.message); setError(result.status !== 'SENT')
-          if (result.status === 'SENT') onSent(email.trim().toLowerCase())
-        } catch (error) { setError(true); setMessage(getApiErrorMessage(error, 'No se pudo enviar la bienvenida.')) }
-        finally { setBusy(false) }
-      }}>
-        <h2 id={`welcome-email-title-${company.id}`}>Enviar correo de bienvenida</h2>
-        <p>{company.name}</p>
-        <label className="admin-form__field" htmlFor={`welcome-email-${company.id}`}>Correo del usuario
-          <input id={`welcome-email-${company.id}`} type="email" value={email} onChange={event => setEmail(event.target.value)} disabled={busy} maxLength={254} required autoFocus />
-          <small>Puedes conservar el correo guardado o ingresar uno diferente.</small>
-        </label>
-        <p>El backend validará si el usuario ya existe. Si todavía no tiene acceso, enviará o renovará el enlace de bienvenida.</p>
-        {message && (error ? <ErrorMessage inline message={message} /> : <SuccessMessage message={message} />)}
-        <div className="modal-dialog__actions">
-          <Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>Cerrar</Button>
-          <Button type="submit" writeAction disabled={busy || !validEmail}>{busy ? 'Enviando…' : savedEmail ? 'Reenviar correo' : 'Enviar correo'}</Button>
-        </div>
-      </form>
-    </Modal>
-  </>
+  return <div className="admin-form__field admin-form__field--wide">
+    <label htmlFor={id}>Correo de bienvenida</label>
+    <input id={id} type="email" value={email} onChange={event => { onEmailChange(event.target.value); setMessage('') }} disabled={disabled || busy} maxLength={254} required />
+    <small>Guardar actualiza este correo. Reenviar envía la bienvenida al correo indicado.</small>
+    <div className="client-detail__actions"><Button variant="outline" disabled={disabled || busy || !validEmail} onClick={() => void resend()}>{busy ? 'Enviando…' : 'Reenviar correo'}</Button></div>
+    {message && (error ? <ErrorMessage inline message={message} /> : <SuccessMessage message={message} />)}
+  </div>
 }

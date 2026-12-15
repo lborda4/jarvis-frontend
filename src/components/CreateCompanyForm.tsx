@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import Autocomplete from './Autocomplete'
 import CompanyPlanCards from './CompanyPlanCards'
 import Button from './Button'
@@ -10,6 +10,7 @@ import { formatMunicipalityLabel } from '../utils/jarvisMunicipality'
 import { isSiigoTokenPlan, compatibleTopUpCodes, isTopUpCompatible, isJarvisPortfolioPlan, jarvisPlanAssignment } from '../utils/adminPlan'
 import { JARVIS_MODULES, type JarvisModule } from '../types/companyModules'
 import { getApiErrorMessage } from '../services/apiClient'
+import { companyCreationName, defaultCompanyPersonType, emptyCompanyPersonalNames, type CompanyCreationDocumentType } from '../utils/companyCreationIdentity'
 import { COMPANY_PERSON_TYPE, ELECTRONIC_DOCUMENT_TYPE, INTEGRATION_PROVIDER, type AdminCityOption, type AdminPlan, type AdminJarvisTopUp, type CompanyPersonType, type ElectronicDocumentType, type IntegrationProvider, type JarvisCredentialsSeed, type CreateAdminCompanyRequest, type CreateAdminCompanyResponse } from '../types/admin'
 
 const AVAILABLE_DOCUMENT_TYPES = [{ value: ELECTRONIC_DOCUMENT_TYPE.SUPPORT_DOCUMENT, label: 'Documento soporte' }, { value: ELECTRONIC_DOCUMENT_TYPE.PURCHASE_INVOICE, label: 'Factura de compra' }]
@@ -36,9 +37,13 @@ const [isSubmitting, setIsSubmitting] = useState(false)
 const [registrationEmail, setRegistrationEmail] = useState('')
 const [nit, setNit] = useState('')
 const [name, setName] = useState('')
+const [documentType, setDocumentType] = useState<CompanyCreationDocumentType>('NIT')
+const [personalNames, setPersonalNames] = useState(emptyCompanyPersonalNames)
+const nameLookup = useRef(0)
+const creationName = companyCreationName(documentType, name, personalNames)
 const [description, setDescription] = useState('')
 const [isLookingUpName, setIsLookingUpName] = useState(false)
-const [personType, setPersonType] = useState<CompanyPersonType | ''>('')
+const [personType, setPersonType] = useState<CompanyPersonType>(defaultCompanyPersonType('NIT'))
 const [responsibleName, setResponsibleName] = useState('')
 const [responsiblePhone, setResponsiblePhone] = useState('')
 const [idSoftware, setIdSoftware] = useState('')
@@ -85,22 +90,23 @@ const toggleCreateDocumentType = (documentType: ElectronicDocumentType) => {
 const handleNitBlur = async () => {
     const trimmedNit = nit.trim()
 
-    if (!trimmedNit || name.trim()) {
+    if (documentType !== 'NIT' || !trimmedNit || name.trim()) {
       return
     }
 
+    const lookupId = ++nameLookup.current
     setIsLookingUpName(true)
 
     try {
       const response = await lookupName(trimmedNit)
 
-      if (response.name && !name.trim()) {
+      if (lookupId === nameLookup.current && response.name) {
         setName(response.name)
       }
     } catch {
       // Silencioso: el admin puede llenar el nombre a mano igual que hoy.
     } finally {
-      setIsLookingUpName(false)
+      if (lookupId === nameLookup.current) setIsLookingUpName(false)
     }
   }
 const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -111,6 +117,7 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     setIsSubmitting(true)
 
     try {
+      if (!creationName || creationName.length > 200) throw new Error(documentType === 'CC' ? 'Completa el primer nombre y el primer apellido (máximo 200 caracteres en total).' : 'Indica el nombre de la empresa (máximo 200 caracteres).')
       const includesSiigo = selectedIntegrations.includes(
         INTEGRATION_PROVIDER.SIIGO,
       )
@@ -145,11 +152,11 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         billingMonths: months,
         nit: nit.trim(),
         registrationEmail: registrationEmail.trim(),
-        name: name.trim(),
+        name: creationName,
         ...(includesSiigo && description.trim()
           ? { description: description.trim() }
           : {}),
-        personType: personType as CompanyPersonType,
+        personType: documentType === 'CC' ? COMPANY_PERSON_TYPE.NATURAL_PERSON : personType,
         ...(responsibleName.trim() ||
         responsiblePhone.trim()
           ? {
@@ -196,8 +203,12 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
       setCommercial('')
       setBillingMonths('1')
       setName('')
+      setDocumentType('NIT')
+      setPersonalNames(emptyCompanyPersonalNames())
+      nameLookup.current += 1
+      setIsLookingUpName(false)
       setDescription('')
-      setPersonType('')
+      setPersonType(defaultCompanyPersonType('NIT'))
       setResponsibleName('')
       setResponsiblePhone('')
       setIdSoftware('')
@@ -236,10 +247,18 @@ return <form className="admin-form company-create" onSubmit={handleSubmit}>
   <div className="company-create__columns">
     <section className="admin-card company-create__information"><h2><span className="company-create__step" aria-hidden="true">1</span>Información de la empresa</h2>
       <div className="admin-form__grid">
-        <label className="admin-form__field" htmlFor="admin-company-nit">NIT<input id="admin-company-nit" inputMode="numeric" value={nit} onChange={event => setNit(event.target.value)} onBlur={() => void handleNitBlur()} required disabled={isSubmitting} /></label>
-        <label className="admin-form__field" htmlFor="admin-company-name">Nombre de la empresa<input id="admin-company-name" value={name} onChange={event => setName(event.target.value)} required disabled={isSubmitting} placeholder={isLookingUpName ? 'Buscando empresa…' : undefined} /></label>
+        <label className="admin-form__field" htmlFor="admin-company-document-type">Tipo de documento<select id="admin-company-document-type" value={documentType} disabled={isSubmitting} onChange={event => {
+          const next = event.target.value as CompanyCreationDocumentType
+          setDocumentType(next); setPersonType(defaultCompanyPersonType(next)); nameLookup.current += 1; setIsLookingUpName(false)
+        }}><option value="NIT">NIT</option><option value="CC">Cédula de ciudadanía</option></select></label>
+        <label className="admin-form__field" htmlFor="admin-company-nit">{documentType === 'NIT' ? 'NIT' : 'Número de cédula'}<input id="admin-company-nit" inputMode="numeric" value={nit} onChange={event => { setNit(event.target.value); nameLookup.current += 1; setIsLookingUpName(false) }} onBlur={() => void handleNitBlur()} required disabled={isSubmitting} /></label>
+        {documentType === 'NIT' ? <label className="admin-form__field admin-form__field--wide" htmlFor="admin-company-name">Nombre de la empresa<input id="admin-company-name" value={name} onChange={event => { setName(event.target.value); nameLookup.current += 1; setIsLookingUpName(false) }} maxLength={200} required disabled={isSubmitting} placeholder={isLookingUpName ? 'Buscando empresa…' : undefined} /></label>
+          : <>{([
+            ['firstName', 'Primer nombre', true], ['secondName', 'Segundo nombre (opcional)', false],
+            ['firstSurname', 'Primer apellido', true], ['secondSurname', 'Segundo apellido (opcional)', false],
+          ] as const).map(([key, label, required]) => <label key={key} className="admin-form__field" htmlFor={`admin-company-${key}`}>{label}<input id={`admin-company-${key}`} value={personalNames[key]} required={required} maxLength={50} disabled={isSubmitting} onChange={event => setPersonalNames(current => ({ ...current, [key]: event.target.value }))} /></label>)}</>}
         {!advisor && <label className="admin-form__field" htmlFor="admin-company-commercial">Comercial<input id="admin-company-commercial" value={commercial} onChange={event => setCommercial(event.target.value)} maxLength={120} disabled={isSubmitting} placeholder="Nombre del comercial" /></label>}
-        <label className="admin-form__field" htmlFor="admin-company-person-type">Tipo de persona<select id="admin-company-person-type" value={personType} onChange={event => setPersonType(event.target.value as CompanyPersonType | '')} required disabled={isSubmitting}><option value="">Selecciona una opción</option><option value={COMPANY_PERSON_TYPE.NATURAL_PERSON}>Persona natural</option><option value={COMPANY_PERSON_TYPE.LEGAL_ENTITY}>Persona jurídica</option></select></label>
+        <label className="admin-form__field" htmlFor="admin-company-person-type">Tipo de persona<select id="admin-company-person-type" value={personType} onChange={event => setPersonType(event.target.value as CompanyPersonType)} required disabled={isSubmitting || documentType === 'CC'}><option value={COMPANY_PERSON_TYPE.NATURAL_PERSON}>Persona natural</option><option value={COMPANY_PERSON_TYPE.LEGAL_ENTITY}>Persona jurídica</option></select></label>
         <div className="admin-form__field"><label htmlFor="admin-company-city">Ciudad</label><Autocomplete<AdminCityOption> id="admin-company-city" value={selectedCity} onChange={setSelectedCity} options={cities} disabled={isSubmitting} placeholder="Buscar ciudad…" emptyMessage="No se encontraron ciudades" getOptionKey={city => city.code} getOptionLabel={formatMunicipalityLabel} /></div>
         <label className="admin-form__field admin-form__field--wide" htmlFor="admin-registration-email">Correo de bienvenida<input id="admin-registration-email" type="email" value={registrationEmail} onChange={event => setRegistrationEmail(event.target.value)} required maxLength={254} disabled={isSubmitting} placeholder="usuario@empresa.com" /><small>Recibirá el enlace para crear su acceso.</small></label>
       </div>
@@ -278,6 +297,6 @@ return <form className="admin-form company-create" onSubmit={handleSubmit}>
     <label className="admin-form__field" htmlFor="admin-company-nextpyme-token">Token NextPyme<input id="admin-company-nextpyme-token" type="password" value={companyNextPymeToken} onChange={event => setCompanyNextPymeToken(event.target.value)} placeholder="Usar token global" disabled={isSubmitting} autoComplete="new-password" /></label>
   </div></details>}
   {successMessage && <SuccessMessage message={successMessage} />}{errorMessage && <ErrorMessage message={errorMessage} />}
-  <div className="company-create__actions">{onCancel && <Button variant="outline" disabled={isSubmitting} onClick={onCancel}>Cancelar</Button>}<Button type="submit" disabled={isSubmitting || !selectedIntegrations.length || !nit.trim() || !name.trim() || !personType || !registrationEmail.trim() || (includesSiigo && (!siigoPlanId || (!tokenOnly && !selectedDocumentTypes.length))) || (includesJarvis && (!selectedJarvisPlan || !jarvisModules.length))}>{isSubmitting ? 'Creando empresa…' : 'Crear empresa'}</Button></div>
+  <div className="company-create__actions">{onCancel && <Button variant="outline" disabled={isSubmitting} onClick={onCancel}>Cancelar</Button>}<Button type="submit" disabled={isSubmitting || !selectedIntegrations.length || !nit.trim() || !creationName || creationName.length > 200 || !registrationEmail.trim() || (includesSiigo && (!siigoPlanId || (!tokenOnly && !selectedDocumentTypes.length))) || (includesJarvis && (!selectedJarvisPlan || !jarvisModules.length))}>{isSubmitting ? 'Creando empresa…' : 'Crear empresa'}</Button></div>
 </form>
 }

@@ -8,6 +8,7 @@ export interface AdvisorSale {
 }
 export interface CommissionReportData {
   month: string; paid: AdvisorSale[]; pending: AdvisorSale[]; totalSalesCop: number; totalCommissionCop: number;
+  pendingCommissionCop?: number;
   summary: { advisorId: string; advisorName: string; salesCop: number; commissionCop: number; paidSales: number }[];
 }
 export interface AdvisorDashboard { advisor: { id: string; name: string }; clients: AdvisorClient[]; commissions: CommissionReportData }

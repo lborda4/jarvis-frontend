@@ -7,6 +7,7 @@ import { getApiErrorMessage } from '../services/apiClient'
 import { formatCop } from '../utils/adminPlan'
 import Button from './Button'
 import ErrorMessage from './ErrorMessage'
+import AdminServiceInvoiceButton from './AdminServiceInvoiceButton'
 
 const monthNow = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit' }).format(new Date())
 const dateLabel = (date: string) => new Date(date).toLocaleDateString('es-CO', { timeZone: 'America/Bogota' })
@@ -59,6 +60,8 @@ export default function ClientPaymentCard({ company, activity, onPaid, compact =
   return <section className="admin-card" aria-label="Pagos del cliente">
     <ClientPaymentSummary activity={activity} pending={(data?.pending ?? []).filter(sale => !confirmed.includes(sale.id))} paid={data?.paid} busy={busy} onPay={id => void pay(id)} />
     {loading && <p role="status">Consultando pagos…</p>}
+    {(data?.paid ?? []).map(sale => <div className="client-detail__pending-sale" key={sale.id}><span><strong>{sale.productName}</strong><small>Pagado · {formatCop(sale.priceCop)}</small></span><AdminServiceInvoiceButton companyId={company.id} source="sale" paymentId={sale.id} disabled={busy} /></div>)}
+    {confirmed.filter(id => !data?.paid.some(sale => sale.id === id)).map(id => <AdminServiceInvoiceButton key={id} companyId={company.id} source="sale" paymentId={id} disabled={busy} />)}
     {!compact && <Link className="btn btn--outline btn--sm" to={`/admin?tab=bank-payments&companyId=${encodeURIComponent(company.id)}`}>Ver transferencias reportadas</Link>}
     {compact && !loading && data && !data.pending.length && !confirmed.length && <p>No hay ventas pendientes de confirmación para este cliente.</p>}
     {error && <><ErrorMessage inline message={error} /><Button variant="outline" disabled={busy} onClick={() => { setError(''); setLoading(true); setRevision(value => value + 1) }}>Reintentar</Button></>}

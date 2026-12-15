@@ -59,6 +59,16 @@ const render = () => {
   harness.cursor = 0
   return renderToStaticMarkup(<MemoryRouter initialEntries={['/factura-venta/nueva?borrador=existing-draft']}><SalesInvoicePage /></MemoryRouter>)
 }
+
+it('conserva y muestra el correo alternativo al editar un borrador de facturación admin', async () => {
+  harness.draft.mockResolvedValue({ documentKind: 'ELECTRONIC_INVOICE', state: { ...state, adminServiceInvoice: true, recipientEmail: 'envio@example.com' }, numbering: { prefix: 'FE', number: 5, status: 'RESERVED' } })
+  render()
+  harness.load!()
+  await vi.waitFor(() => expect([...harness.state.values()]).toContain('Cliente guardado'))
+  const html = render()
+  expect(html).toContain('Facturación del servicio pagado')
+  expect(html).toContain('value="envio@example.com"')
+})
 beforeEach(() => {
   harness.state.clear()
   harness.load = undefined

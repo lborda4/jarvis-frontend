@@ -247,6 +247,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
   const [purchaseOrder, setPurchaseOrder] = useState({ prefix: '', consecutive: '', issueDate: '' })
   const [currency, setCurrency] = useState('COP')
   const [notes, setNotes] = useState('')
+  const [serviceInvoice, setServiceInvoice] = useState<{ adminServiceInvoice?: boolean; recipientEmail?: string }>({})
   const [headNote, setHeadNote] = useState('')
   const [footNote, setFootNote] = useState('')
   const [discountIsPercent, setDiscountIsPercent] = useState(false)
@@ -460,6 +461,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
           setIssueDate(state.issueDate); setDueDate(state.dueDate); setCurrency(state.currency)
           setPurchaseOrder(state.purchaseOrder ?? { prefix: '', consecutive: '', issueDate: '' })
           setNotes(state.notes); setHeadNote(state.headNote); setFootNote(state.footNote)
+          setServiceInvoice({ adminServiceInvoice: state.adminServiceInvoice, recipientEmail: state.recipientEmail })
           setDiscountIsPercent(state.discountIsPercent); setGeneralDiscount(state.generalDiscount)
           setLines(state.lines); setPaymentFormId(state.paymentFormId); setPayments(state.paymentEntries)
           setReteIcaId(state.reteIcaId); setReteIvaId(state.reteIvaId)
@@ -573,6 +575,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
   }
 
   const resetForm = useCallback(() => {
+    setServiceInvoice({})
     setDraftSourceInvoiceId(null)
     setGeneralDiscount('0')
     setSourceWarning('')
@@ -782,6 +785,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
     const paymentDueDate = isCreditPayment ? dueDate.trim() || documentDate : documentDate
     return {
       ...(attachmentDraftId ? { attachmentDraftId } : {}),
+      ...(serviceInvoice.recipientEmail ? { recipientEmail: serviceInvoice.recipientEmail } : {}),
       ...(isNote ? {
         billingReference: { number: billingNumber.trim(), uuid: billingUuid.trim(), issueDate: billingDate },
         discrepancyResponseCode: Number(reasonCode), discrepancyResponseDescription: reasonDescription.trim(),
@@ -825,9 +829,10 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
       ...(uniqueRetentions.length > 0 ? { retentions: uniqueRetentions } : {}),
       ...(methodId != null && Number.isFinite(methodId) && methodId > 0 ? { payment: { id: methodId, payment_form_id: Number.isFinite(formId) ? formId : 1, due_date: paymentDueDate } } : {}),
     }
-  }, [automaticIssueDate, currency, discountIsPercent, dueDate, footNote, headNote, isCreditPayment, isMixedPayment, paymentForms, issueDate, lines, notes, paymentFormId, payments, reteIcaId, reteIvaId, selectedCustomer, taxes, partyLabel, paymentMethods, isNote, billingNumber, billingUuid, billingDate, reasonCode, reasonDescription, seze, debitNote, generalDiscount, selectedSellers, supportDocument, purchaseOrder])
+  }, [automaticIssueDate, currency, discountIsPercent, dueDate, footNote, headNote, isCreditPayment, isMixedPayment, paymentForms, issueDate, lines, notes, paymentFormId, payments, reteIcaId, reteIvaId, selectedCustomer, taxes, partyLabel, paymentMethods, isNote, billingNumber, billingUuid, billingDate, reasonCode, reasonDescription, seze, debitNote, generalDiscount, selectedSellers, supportDocument, purchaseOrder, serviceInvoice])
 
   const draftState = (): InvoiceDraftState => ({
+    ...serviceInvoice,
     sourceInvoiceId: isNote ? sourceInvoiceId || draftSourceInvoiceId : null,
     documentTotal, selectedSellers, selectedCustomer, customerQuery, issueDate, dueDate, currency, notes, headNote, footNote,
     ...(!isNote && !supportDocument ? { purchaseOrder } : {}),
@@ -955,6 +960,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
       {sourceWarning && <p role="status" className="credit-note-source-warning">{sourceWarning}</p>}
       <form className="ds-individual__form" onSubmit={onFormSubmit}>
         <fieldset disabled={sourceLoading || Boolean(draftEditingError) || Boolean(draftId && !draftLoaded)} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+        {serviceInvoice.adminServiceInvoice && <section className="ds-individual__section"><h2>Facturación del servicio pagado</h2><label className="ds-individual__field"><span>Correo de envío</span><input type="email" required maxLength={254} value={serviceInvoice.recipientEmail ?? ''} onChange={event => setServiceInvoice(current => ({ ...current, recipientEmail: event.target.value }))} /></label><p>Este correo se usa para la factura y no modifica el tercero.</p></section>}
         {isNote && <section className="ds-individual__section">
           <h2>{adjustmentNote ? 'Documento soporte afectado' : 'Factura afectada'} y motivo de la {documentTitle.toLowerCase()}</h2>
           <div className="ds-individual__info-grid">

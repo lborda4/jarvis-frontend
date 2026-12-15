@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { expect, it } from 'vitest'
-import { ClientSummary, PaymentHistory, RechargeHistory } from './AdminClientDetailPage'
+import { ClientSummary, PaymentHistory, RechargeHistory, ProfileEditor } from './AdminClientDetailPage'
 import { ClientPaymentSummary } from '../components/ClientPaymentCard'
 import AdminTracking from '../components/AdminTracking'
 import type { AdminCommercialActivity, AdminCompanyListItem } from '../types/admin'
@@ -15,6 +15,15 @@ const company = {
     plan: { id: 'plan-a', name: 'Facturación electrónica', commercialTerms: { priceCop: 139900 } },
   }],
 } as AdminCompanyListItem
+
+it('incluye el correo de bienvenida editable y el reenvío dentro de Editar cliente de admin', () => {
+  const html = renderToStaticMarkup(<ProfileEditor company={{ ...company, registrationEmail: 'bienvenida@example.com' }} onSaved={() => {}} onCancel={() => {}} />)
+  expect(html).toContain('Editar cliente')
+  expect(html).toContain('Correo de bienvenida')
+  expect(html).toContain('value="bienvenida@example.com"')
+  expect(html).toContain('Reenviar correo')
+  expect(html).toContain('Guardar')
+})
 
 it('conserva la recarga de 250 del pedido inicial sin cambiar el estado pendiente de pago del cliente', () => {
   const withTopUp = { ...company, clientStatus: 'VERIFY_PAYMENT' as const, integrations: company.integrations.map(item => ({ ...item,

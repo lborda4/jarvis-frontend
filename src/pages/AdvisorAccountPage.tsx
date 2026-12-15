@@ -35,14 +35,13 @@ export { default as AdvisorClients } from '../components/AdvisorClientsPanel'
 
 export function AdvisorOverview({ data, onClients, onCreate, onCommissions }: { data: AdvisorDashboard; onClients: () => void; onCreate: () => void; onCommissions: () => void }) {
   const report = data.commissions
-  const pendingCommission = report.pending.reduce((sum, sale) => sum + sale.commissionCop, 0)
   const month = new Date(`${report.month}-01T12:00:00-05:00`).toLocaleDateString('es-CO', { month: 'long', year: 'numeric', timeZone: 'America/Bogota' })
   return <>
     <BusinessMetrics items={[
       { label: 'Mis clientes', value: data.clients.length, detail: 'Empresas de tu cartera', onClick: onClients },
-      { label: 'Ventas pagadas', value: formatCop(report.totalSalesCop), detail: month, onClick: onCommissions },
-      { label: 'Comisión del mes', value: formatCop(report.totalCommissionCop), detail: 'Disponible sobre pagos autorizados', onClick: onCommissions },
-      { label: 'Comisiones por cobrar', value: formatCop(pendingCommission), detail: `${report.pending.length} ventas pendientes de pago`, tone: 'warning', onClick: onCommissions },
+      { label: 'Comisión pendiente de pago del cliente', value: formatCop(report.pending.reduce((sum, sale) => sum + sale.commissionCop, 0)), detail: 'Se habilita al confirmar el pago del cliente', tone: 'warning', onClick: onCommissions },
+      { label: 'Comisión disponible por cobrar', value: formatCop(report.pendingCommissionCop ?? 0), detail: 'Saldo acumulado que Jarvis aún no te ha pagado', onClick: onCommissions },
+      { label: 'Comisión del mes', value: formatCop(report.totalCommissionCop), detail: month, onClick: onCommissions },
     ]} />
     <section className="business-action-bar"><div><h2>Tu próxima venta empieza aquí</h2><p>Crea una empresa y selecciona su plan.</p></div><Button onClick={onCreate}>+ Crear empresa</Button></section>
     <div className="business-dashboard__columns">
@@ -98,7 +97,7 @@ export default function AdvisorAccountPage({ advisorId, clientId }: { advisorId?
   }, [adminView])
   useEffect(() => {
     if (clientId || !isAuthenticated || !canView || !needsDashboard) return
-    const refresh = () => { setRevision(value => value + 1) }
+    const refresh = () => { invalidateQueryCache('advisor:dashboard'); setRevision(value => value + 1) }
     window.addEventListener('focus', refresh)
     return () => window.removeEventListener('focus', refresh)
   }, [clientId, isAuthenticated, canView, user?.role, needsDashboard])

@@ -69,7 +69,9 @@ export async function configureAdminBillingEnvironment(companyId: string, enviro
   return result
 }
 export async function sendCompanyWelcome(companyId: string, email: string): Promise<CompanyWelcomeResponse> {
-  return (await apiClient.post<CompanyWelcomeResponse>(`${ADMIN_COMPANIES_ENDPOINT}/${encodeURIComponent(companyId)}/welcome`, { email })).data
+  const { data } = await apiClient.post<CompanyWelcomeResponse>(`${ADMIN_COMPANIES_ENDPOINT}/${encodeURIComponent(companyId)}/welcome`, { email })
+  for (const prefix of ['admin:companies', 'admin:company-details', 'advisor:dashboard']) invalidateQueryCache(prefix)
+  return data
 }
 
 export async function updateCompanyJarvisModules(companyId: string, jarvisModules: import('../types/companyModules').JarvisModule[]): Promise<CreateAdminCompanyResponse> {

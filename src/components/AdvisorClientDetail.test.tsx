@@ -18,6 +18,7 @@ it.each([
   expect(html).toContain('>Editar</a>')
   expect(html).not.toContain('role="dialog"')
   expect(html).not.toContain('Configurar seguimiento')
+  expect(html).not.toContain('Reenviar correo')
 })
 it('opens an advisor client route from the same tracking table used by administration', () => {
   const html = renderToStaticMarkup(<MemoryRouter><AdminTracking advisor companies={[company]} loading={false} onUpdated={() => {}} onCreate={() => {}} /></MemoryRouter>)
