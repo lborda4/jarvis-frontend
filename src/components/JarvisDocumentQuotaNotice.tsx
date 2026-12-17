@@ -20,7 +20,8 @@ export default function JarvisDocumentQuotaNotice() {
   useEffect(() => {
     if (!isJarvisCompany) return
 
-    return observeJarvisQuota(force => refreshSetupStatus({ background: true, quotaOnly: true, force }))
+    // Login already supplies the opening balance. Refresh only after operations that can consume it.
+    return observeJarvisQuota(force => refreshSetupStatus({ background: true, quotaOnly: true, force }), { refreshOnMount: false, refreshOnFocus: false, poll: false })
   }, [isJarvisCompany, refreshSetupStatus])
 
   const remaining = documentsRemaining ?? Math.max(0, (documentLimit ?? 0) - documentsUsed)

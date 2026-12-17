@@ -2,6 +2,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { updateCompanyIdSoftware, updateCompanyNextPymeToken } from '../services/adminService'
 import { getApiErrorMessage } from '../services/apiClient'
 import type { AdminCompanyListItem } from '../types/admin'
+import { trackingDueDate } from '../utils/companyTracking'
 import { AdvisorClientTokenField } from './AdvisorClientEditor'
 import Button from './Button'
 import ErrorMessage from './ErrorMessage'
@@ -9,7 +10,7 @@ import SuccessMessage from './SuccessMessage'
 
 export default function AdminClientCredentials({ company, onUpdated }: {
   company: AdminCompanyListItem
-  onUpdated: (changes: Partial<Pick<AdminCompanyListItem, 'idSoftware' | 'nextPymeToken'>>) => void
+  onUpdated: (changes: Partial<Pick<AdminCompanyListItem, 'idSoftware' | 'nextPymeToken' | 'integrations' | 'subscriptionDueDate'>>) => void
 }) {
   const [software, setSoftware] = useState(company.idSoftware ?? '')
   const [token, setToken] = useState('')
@@ -18,6 +19,7 @@ export default function AdminClientCredentials({ company, onUpdated }: {
   const busyRef = useRef(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const certificateDueDate = trackingDueDate(company)
 
   async function save(event: FormEvent, field: 'software' | 'token') {
     event.preventDefault()
@@ -26,12 +28,12 @@ export default function AdminClientCredentials({ company, onUpdated }: {
     try {
       if (field === 'token') {
         const { company: saved } = await updateCompanyNextPymeToken(company.id, { nextPymeToken: token.trim() })
-        onUpdated({ nextPymeToken: saved.nextPymeToken })
+        onUpdated({ nextPymeToken: saved.nextPymeToken, integrations: saved.integrations, subscriptionDueDate: saved.subscriptionDueDate })
         setToken(''); setTokenRevision(value => value + 1)
         setSuccess('Token de NextPyme actualizado.')
       } else {
         const { company: saved } = await updateCompanyIdSoftware(company.id, { idSoftware: software.trim() || null })
-        onUpdated({ idSoftware: saved.idSoftware })
+        onUpdated({ idSoftware: saved.idSoftware, integrations: saved.integrations, subscriptionDueDate: saved.subscriptionDueDate })
         setSoftware(saved.idSoftware ?? '')
         setSuccess('ID de software actualizado.')
       }
@@ -43,6 +45,7 @@ export default function AdminClientCredentials({ company, onUpdated }: {
   return <section className="admin-card" aria-labelledby="admin-client-credentials-title">
     <h2 id="admin-client-credentials-title">Configuración de NextPyme</h2>
     <p>Edita el token de NextPyme y el ID de software de {company.name}.</p>
+    <p>Vencimiento del certificado digital: {certificateDueDate ? new Date(`${certificateDueDate}T12:00:00-05:00`).toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: 'numeric' }) : 'Pendiente de consultar al guardar el token y el ID de software.'}</p>
     <div className="admin-form__grid">
       <form className="admin-form" onSubmit={event => void save(event, 'token')}>
         <AdvisorClientTokenField key={tokenRevision} hasToken={Boolean(company.nextPymeToken)} hint={company.nextPymeToken ? `**${company.nextPymeToken.slice(-4)}` : null} value={token} onChange={setToken} disabled={Boolean(busy)} loading={false} />

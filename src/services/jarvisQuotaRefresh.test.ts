@@ -17,6 +17,17 @@ beforeEach(() => {
 afterEach(() => { stop?.(); stop = undefined; vi.useRealTimers(); vi.unstubAllGlobals() })
 
 describe('actualizaciones de cupo', () => {
+  it('usa el saldo del login sin consultar al abrir, enfocar ni transcurrir el tiempo, y refresca después de emitir', async () => {
+    const refresh = vi.fn().mockResolvedValue(undefined)
+    stop = observeJarvisQuota(refresh, { refreshOnMount: false, refreshOnFocus: false, poll: false })
+    window.dispatchEvent(new Event('focus'))
+    document.dispatchEvent(new Event('visibilitychange'))
+    await vi.advanceTimersByTimeAsync(180_000)
+    expect(refresh).not.toHaveBeenCalled()
+    await apiClient.post('/integrations/jarvis/invoices')
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(refresh).toHaveBeenCalledExactlyOnceWith(true)
+  })
   it('actualiza el cupo al guardar la configuración inicial que habilita los documentos', async () => {
     const refresh = vi.fn().mockResolvedValue(undefined)
     stop = observeJarvisQuota(refresh)

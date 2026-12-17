@@ -9,6 +9,7 @@ import { fetchJarvisInvoicePdfData } from '../services/jarvisService'
 import { loadSalesInvoicePdfRenderer } from '../utils/loadSalesInvoicePdfRenderer'
 import type { InvoiceDraftState } from '../types/invoiceDraft'
 import { formatCop } from '../utils/adminPlan'
+import { invoiceDraftSendBlockReason } from '../utils/invoiceDraftStatus'
 import Button from './Button'
 import Modal from './Modal'
 import ErrorMessage from './ErrorMessage'
@@ -25,7 +26,7 @@ function ServiceInvoiceModal({ reference, onClose }: { reference: ServiceInvoice
   const [email, setEmail] = useState(''), [address, setAddress] = useState(''), [documentType, setDocumentType] = useState('NIT')
   const [municipality, setMunicipality] = useState(''), [method, setMethod] = useState('')
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [emailOpen, setEmailOpen] = useState(false)
-  const [preview, setPreview] = useState<{ url: string; number: string; document: ServiceInvoiceDocument } | null>(null)
+  const [preview, setPreview] = useState<{ url: string; number: string; document: ServiceInvoiceDocument; sendBlockReason: string } | null>(null)
   const working = useRef(false), pdfUrl = useRef<string | null>(null)
   useEffect(() => {
     const controller = new AbortController()
@@ -55,20 +56,24 @@ function ServiceInvoiceModal({ reference, onClose }: { reference: ServiceInvoice
       result.document.issued ? fetchJarvisInvoicePdfData(result.document.id) : fetchInvoiceDraftPreview(result.document.id, 'ELECTRONIC_INVOICE', result.issuer),
       loadSalesInvoicePdfRenderer(),
     ])
+    let sendBlockReason = ''
     if (!result.document.issued) {
       const draft = await fetchInvoiceDraft<InvoiceDraftState>(result.document.id)
       setEmail(draft.state.recipientEmail ?? context.buyer.email)
+      sendBlockReason = invoiceDraftSendBlockReason(draft.numbering?.status)
     }
     const blob = await renderer.generateSalesInvoicePdf(data)
     if (pdfUrl.current) URL.revokeObjectURL(pdfUrl.current)
     pdfUrl.current = URL.createObjectURL(blob)
-    setPreview({ url: pdfUrl.current, number: data.invoiceNumber || 'Borrador', document: result.document })
+    setPreview({ url: pdfUrl.current, number: data.invoiceNumber || 'Borrador', document: result.document, sendBlockReason })
   })
   const continueInJarvis = (emit: boolean) => void run(async () => {
-    if (!context || !preview || preview.document.issued) return
+    if (!context || !preview || preview.document.issued || preview.sendBlockReason) return
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) throw new Error('Revisa el correo de envío.')
     if (user?.company?.id !== context.issuer.id) await switchCompany(context.issuer.id)
     const draft = await fetchInvoiceDraft<InvoiceDraftState>(preview.document.id)
+    const blockReason = invoiceDraftSendBlockReason(draft.numbering?.status)
+    if (blockReason) { setPreview(current => current ? { ...current, sendBlockReason: blockReason } : current); return }
     await saveInvoiceDraft(preview.document.id, 'ELECTRONIC_INVOICE', { ...draft.state, recipientEmail: email.trim(), adminServiceInvoice: true })
     navigate(`/factura-venta/nueva?borrador=${encodeURIComponent(preview.document.id)}`, emit ? { state: { sendDraftToDian: preview.document.id } } : undefined)
     onClose()
@@ -82,7 +87,8 @@ function ServiceInvoiceModal({ reference, onClose }: { reference: ServiceInvoice
         {preview ? <>
           {!preview.document.issued && <label className="service-invoice__field">Correo de envío<input type="email" value={email} disabled={busy} onChange={e => setEmail(e.target.value)} /><small>Puedes cambiarlo para esta factura sin modificar el correo del tercero.</small></label>}
           <InvoicePdfPreview standalone documentLabel={preview.document.issued ? 'Factura' : 'Borrador de factura'} number={preview.number} pdfUrl={preview.url} onClose={onClose} />
-          <div className="service-invoice__actions">{preview.document.issued ? <Button onClick={() => setEmailOpen(true)}>Enviar correo</Button> : <>
+          {preview.sendBlockReason && <p role="status">{preview.sendBlockReason}</p>}
+          <div className="service-invoice__actions">{preview.document.issued ? <Button onClick={() => setEmailOpen(true)}>Enviar correo</Button> : !preview.sendBlockReason && <>
             <Button variant="outline" disabled={busy} onClick={() => continueInJarvis(false)}>Editar en Jarvis</Button>
             <Button disabled={busy} onClick={() => continueInJarvis(true)}>{busy ? 'Preparando…' : 'Emitir y enviar factura'}</Button>
           </>}</div>

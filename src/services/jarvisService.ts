@@ -217,6 +217,7 @@ export async function fetchJarvisInvoiceDetail(id: string): Promise<JarvisInvoic
 }
 
 export interface JarvisSalesInvoice {
+  reservationStatus?: import('./invoiceDraftService').InvoiceDraftNumbering['status'] | null
   id: string
   providerId: string
   prefix: string
@@ -639,21 +640,25 @@ export async function createManualJarvisSupportDocument(
 export async function createJarvisInvoice(
   request: CreateJarvisInvoiceRequest,
 ): Promise<CreateJarvisInvoiceResponse> {
-  const response = await apiClient.post<CreateJarvisInvoiceResponse>(
-    JARVIS_INVOICES_ENDPOINT,
-    request,
-  )
-
-  invalidateQueryCache(companyQueryKey(['jarvis', 'history', 'sales']))
-  invalidateQueryCache(companyQueryKey(['jarvis', 'credentials-status']))
-  return response.data
+  return postIssuedDocument(JARVIS_INVOICES_ENDPOINT, request, 'sales')
 }
 
 export async function createJarvisSupportInvoice(request: CreateJarvisInvoiceRequest): Promise<CreateJarvisInvoiceResponse> {
-  const { data } = await apiClient.post<CreateJarvisInvoiceResponse>(`${JARVIS_SUPPORT_DOCUMENTS_ENDPOINT}/issue`, request)
-  invalidateQueryCache(companyQueryKey(['jarvis', 'history', 'support']))
-  invalidateQueryCache(companyQueryKey(['jarvis', 'credentials-status']))
-  return data
+  return postIssuedDocument(`${JARVIS_SUPPORT_DOCUMENTS_ENDPOINT}/issue`, request, 'support')
+}
+
+async function postIssuedDocument(endpoint: string, request: CreateJarvisInvoiceRequest, historyKind?: 'sales' | 'support'): Promise<CreateJarvisInvoiceResponse> {
+  const historyKey = companyQueryKey(['jarvis', 'history', ...(historyKind ? [historyKind] : [])])
+  const credentialsKey = companyQueryKey(['jarvis', 'credentials-status'])
+  try {
+    // Issuance alone can take 60 seconds; the response also waits for history and email.
+    const { data } = await apiClient.post<CreateJarvisInvoiceResponse>(endpoint, request, { timeout: 120_000 })
+    return data
+  } finally {
+    // A failed HTTP response can still leave an accepted document or a pending reservation.
+    invalidateQueryCache(historyKey)
+    invalidateQueryCache(credentialsKey)
+  }
 }
 
 export function fetchJarvisSupportInvoices(filters: JarvisHistoryFilters, options?: { force?: boolean }): Promise<JarvisSalesInvoiceList> {
@@ -661,20 +666,14 @@ export function fetchJarvisSupportInvoices(filters: JarvisHistoryFilters, option
 }
 
 export async function createJarvisCreditNote(request: CreateJarvisInvoiceRequest): Promise<CreateJarvisInvoiceResponse> {
-  const { data } = await apiClient.post<CreateJarvisInvoiceResponse>('/integrations/jarvis/credit-notes', request, { timeout: 120_000 })
-  invalidateQueryCache(companyQueryKey(['jarvis', 'history']))
-  invalidateQueryCache(companyQueryKey(['jarvis', 'credentials-status']))
-  return data
+  return postIssuedDocument('/integrations/jarvis/credit-notes', request)
 }
 export function fetchJarvisCreditNotes(filters: JarvisHistoryFilters, options?: { force?: boolean }) {
   return fetchJarvisHistory('credit', filters, options)
 }
 
 export async function createJarvisDebitNote(request: CreateJarvisInvoiceRequest): Promise<CreateJarvisInvoiceResponse> {
-  const { data } = await apiClient.post<CreateJarvisInvoiceResponse>('/integrations/jarvis/debit-notes', request, { timeout: 120_000 })
-  invalidateQueryCache(companyQueryKey(['jarvis', 'history']))
-  invalidateQueryCache(companyQueryKey(['jarvis', 'credentials-status']))
-  return data
+  return postIssuedDocument('/integrations/jarvis/debit-notes', request)
 }
 export function fetchJarvisDebitNotes(filters: JarvisHistoryFilters, options?: { force?: boolean }) {
   return fetchJarvisHistory('debit', filters, options)
@@ -686,10 +685,7 @@ export async function fetchJarvisSupportDocumentDetail(id: string): Promise<Jarv
 }
 
 export async function createJarvisSupportCreditNote(request: CreateJarvisInvoiceRequest): Promise<CreateJarvisInvoiceResponse> {
-  const { data } = await apiClient.post<CreateJarvisInvoiceResponse>('/integrations/jarvis/support-credit-notes', request)
-  invalidateQueryCache(companyQueryKey(['jarvis', 'history']))
-  invalidateQueryCache(companyQueryKey(['jarvis', 'credentials-status']))
-  return data
+  return postIssuedDocument('/integrations/jarvis/support-credit-notes', request)
 }
 
 export function fetchJarvisSupportCreditNotes(filters: JarvisHistoryFilters, options?: { force?: boolean }) {

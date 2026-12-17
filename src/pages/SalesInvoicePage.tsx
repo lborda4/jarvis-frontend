@@ -1,5 +1,7 @@
 import { calculateJarvisRetention } from '../utils/jarvisTaxTechnical'
 import { noteDocumentCreditNeedsReview } from '../utils/noteDocumentCredit'
+import { invoiceDraftSendBlockReason } from '../utils/invoiceDraftStatus'
+import { inspectInvoiceSubmissionFailure } from '../services/invoiceSubmissionFailure'
 import MoneyInput from '../components/MoneyInput'
 import InvoiceSellerSelect from '../components/InvoiceSellerSelect'
 import InvoiceAttachmentAction from '../components/InvoiceAttachmentAction'
@@ -450,9 +452,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
           setDraftEditingError(state.importDelivery ? (state.importDelivery.status === 'sent'
             ? 'Este documento ya fue enviado a la DIAN desde la carga masiva. Consúltalo en el historial.'
             : 'Este documento tiene un envío masivo por confirmar. Revisa el historial antes de realizar otro envío.')
-            : draft.numbering && draft.numbering.status !== 'RESERVED'
-              ? 'Este borrador ya fue enviado o tiene un envío por confirmar. Puedes consultar sus datos, pero debes revisar el historial antes de editarlo o enviarlo de nuevo.'
-              : '')
+            : invoiceDraftSendBlockReason(draft.numbering?.status))
           setDraftSourceInvoiceId(state.sourceInvoiceId ?? null)
           setStoredAttachment(state.attachment ?? null); setAttachedFile(null); setAttachmentRemoved(false)
           setStoredAttachmentDraftId(draftId!)
@@ -881,6 +881,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
     if (!validate()) { setErrorMessage(customerCheckDigitError || 'Revisa los campos marcados antes de continuar.'); return }
     setIsSubmitting(true)
     setSubmitMode(mode)
+    let issuanceAttempted = false
     try {
       if (isNote && !adjustmentNote) {
         const reason = await invoiceNoteBlockReasonByCufe(billingUuid.trim())
@@ -888,7 +889,9 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
       }
       setDraftNumbering(await saveInvoiceDraft(draftIdRef.current, documentKind, draftState()))
       const attachment = await persistAttachment(true)
-      const response = await (debitNote ? createJarvisDebitNote : adjustmentNote ? createJarvisSupportCreditNote : isNote ? createJarvisCreditNote : supportDocument ? createJarvisSupportInvoice : createJarvisInvoice)({ ...buildRequest(attachment ? draftIdRef.current : undefined), draftId: draftIdRef.current, includeAttachmentInEmail: Boolean(attachment) })
+      const request = { ...buildRequest(attachment ? draftIdRef.current : undefined), draftId: draftIdRef.current, includeAttachmentInEmail: Boolean(attachment) }
+      issuanceAttempted = true
+      const response = await (debitNote ? createJarvisDebitNote : adjustmentNote ? createJarvisSupportCreditNote : isNote ? createJarvisCreditNote : supportDocument ? createJarvisSupportInvoice : createJarvisInvoice)(request)
       const consecutive = response.invoice?.consecutive || response.invoice?.number
       setSuccessMessage(`${documentTitle} ${isSiigoCompany && creditNote ? consecutive ?? '' : formatJarvisDocumentNumber(response.invoice?.prefix, consecutive)} ${supportDocument ? "enviado" : "enviada"} a DIAN.`)
       const creditPending = noteDocumentCreditNeedsReview(response.noteDocumentCredit)
@@ -914,6 +917,15 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
         navigate(`${listPath}/${encodeURIComponent(response.invoice.historyId)}/visualizar`)
       }
     } catch (error) {
+      if (issuanceAttempted) {
+        const result = await inspectInvoiceSubmissionFailure(draftIdRef.current, error)
+        if (result.numbering) setDraftNumbering(result.numbering)
+        if (result.warning) {
+          setDraftEditingError(result.warning)
+          setWarningMessage(result.warning)
+          return
+        }
+      }
       setErrorMessage(getApiErrorMessage(error, `No se pudo enviar ${documentTitle.toLowerCase()}.`))
     } finally { setIsSubmitting(false); setSubmitMode(null) }
   }
@@ -950,7 +962,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
 
       {(errorMessage || warningMessage || successMessage) && <DocumentNotice
         variant={errorMessage ? 'error' : warningMessage ? 'warning' : 'success'}
-        title={errorMessage ? 'Hay un detalle por revisar' : warningMessage ? 'Documento creado: hay un detalle pendiente' : debitNote ? 'Nota débito enviada correctamente' : adjustmentNote ? 'Nota de ajuste enviada correctamente' : isNote ? 'Nota crédito enviada correctamente' : supportDocument ? 'Documento enviado correctamente' : 'Factura enviada correctamente'}
+        title={errorMessage ? 'Hay un detalle por revisar' : warningMessage ? (successMessage ? 'Documento creado: hay un detalle pendiente' : 'Revisa el estado del envío') : debitNote ? 'Nota débito enviada correctamente' : adjustmentNote ? 'Nota de ajuste enviada correctamente' : isNote ? 'Nota crédito enviada correctamente' : supportDocument ? 'Documento enviado correctamente' : 'Factura enviada correctamente'}
         message={errorMessage || warningMessage || successMessage!}
         onDismiss={() => { setErrorMessage(null); setWarningMessage(null); setSuccessMessage(null) }}
       />}

@@ -8,6 +8,7 @@ import DashboardCreateMenu from '../components/DashboardCreateMenu'
 import PurchaseInvoiceImportBadge from '../components/supportDocument/PurchaseInvoiceImportBadge'
 import JarvisDocumentQuotaNotice from '../components/JarvisDocumentQuotaNotice'
 import SubscriptionExpiryNotice from '../components/SubscriptionExpiryNotice'
+import SessionBillingNotices from '../components/SessionBillingNotices'
 import DianServiceNotice from '../components/DianServiceNotice'
 import { useSubscriptionAccess } from '../context/SubscriptionAccessContext'
 import JarvisBackNavigation from '../components/JarvisBackNavigation'
@@ -45,7 +46,8 @@ function AppLayout() {
       <div className="app-layout__content" ref={contentRef}>
         {integrationMode !== 'purchases' && <GlobalSearch />}
         <DianServiceNotice key={user?.id} />
-        {integrationMode !== 'purchases' && <SubscriptionExpiryNotice key={`${user?.id}:${user?.company?.id}`} provider={isJarvisCompany ? 'JARVIS' : 'SIIGO'} />}
+        <SessionBillingNotices key={`billing:${user?.id}:${user?.company?.id}`} />
+        {integrationMode !== 'purchases' && <SubscriptionExpiryNotice key={`${user?.id}:${user?.company?.id}`} provider={isJarvisCompany ? 'JARVIS' : 'SIIGO'} showNotice={false} />}
         <JarvisDocumentQuotaNotice />
         <JarvisBackNavigation key={user?.company?.id} enabled={isJarvisCompany}>
           {tokenRouteUnavailable ? <Navigate to="/tu-token" replace /> : moduleUnavailable ? <Navigate to="/inicio" replace /> : <Outlet />}

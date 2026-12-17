@@ -8,7 +8,7 @@ export function affectsJarvisQuota(config?: { method?: string; url?: string }): 
 }
 
 /** Also pick up purchases applied by administration in another session. */
-export function observeJarvisQuota(refresh: (force: boolean) => Promise<void>): () => void {
+export function observeJarvisQuota(refresh: (force: boolean) => Promise<void>, options: { refreshOnMount?: boolean; refreshOnFocus?: boolean; poll?: boolean } = {}): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined
   let forceRefresh = false
   const schedule = (force: boolean) => {
@@ -34,12 +34,14 @@ export function observeJarvisQuota(refresh: (force: boolean) => Promise<void>): 
       return Promise.reject(error)
     },
   )
-  window.addEventListener('focus', focus)
-  document.addEventListener('visibilitychange', visible)
-  const polling = window.setInterval(() => {
+  if (options.refreshOnFocus !== false) {
+    window.addEventListener('focus', focus)
+    document.addEventListener('visibilitychange', visible)
+  }
+  const polling = options.poll === false ? undefined : window.setInterval(() => {
     if (document.visibilityState === 'visible') schedule(false)
   }, 60_000)
-  schedule(true)
+  if (options.refreshOnMount !== false) schedule(true)
   return () => {
     clearTimeout(timer)
     window.clearInterval(polling)

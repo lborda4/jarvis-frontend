@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
 vi.mock('./apiClient', () => ({ apiClient: api }))
-import { createJarvisInvoice, fetchJarvisSalesInvoices, fetchJarvisSupportInvoices, jarvisHistoryQueryKey } from './jarvisService'
+import { createJarvisInvoice, createJarvisSupportInvoice, fetchJarvisSalesInvoices, fetchJarvisSupportInvoices, jarvisHistoryQueryKey } from './jarvisService'
 import { invalidateQueryCache, peekCachedQuery, setActiveCompanyId } from './queryCache'
 
 beforeEach(() => {
@@ -29,4 +29,18 @@ it('sending a sale invalidates all its cached pages but preserves support docume
   await createJarvisInvoice({} as never)
   expect(peekCachedQuery(jarvisHistoryQueryKey(false, { page: 2 }))).toBeUndefined()
   expect(peekCachedQuery(jarvisHistoryQueryKey(true))).toBeDefined()
+})
+
+it.each([
+  [createJarvisInvoice, '/integrations/jarvis/invoices', false],
+  [createJarvisSupportInvoice, '/integrations/jarvis/support-documents/issue', true],
+] as const)('espera la emisión y elimina el historial cacheado aunque se pierda la respuesta: %s', async (send, endpoint, support) => {
+  await (support ? fetchJarvisSupportInvoices : fetchJarvisSalesInvoices)({})
+  api.post.mockRejectedValueOnce(new Error('Respuesta perdida'))
+  await expect(send({ draftId: 'same-draft' } as never)).rejects.toThrow('Respuesta perdida')
+  expect(api.post).toHaveBeenCalledWith(endpoint, { draftId: 'same-draft' }, { timeout: 120_000 })
+  expect(peekCachedQuery(jarvisHistoryQueryKey(support))).toBeUndefined()
+  await (support ? fetchJarvisSupportInvoices : fetchJarvisSalesInvoices)({})
+  expect(api.get).toHaveBeenCalledTimes(2)
+  expect(api.post).toHaveBeenCalledTimes(1)
 })

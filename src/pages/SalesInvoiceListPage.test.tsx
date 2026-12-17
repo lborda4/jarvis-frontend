@@ -29,6 +29,20 @@ it('muestra el consecutivo reservado en el listado de borradores', () => {
   expect(html).toContain('Borrador')
 })
 
+it.each([
+  ['SENDING', 'Envío en curso'],
+  ['UNCERTAIN', 'Envío por confirmar'],
+  ['SENT', 'Emitida · historial pendiente'],
+])('distingue la reserva %s de un borrador editable', (reservationStatus, label) => {
+  mocks.cached = { items: [{ id: 'draft', prefix: 'FE', number: '5', status: 'SAVED', reservationStatus, total: '100' }], total: 1, page: 1, pageSize: 20 }
+  const html = renderToStaticMarkup(<MemoryRouter><SalesInvoiceListPage /></MemoryRouter>)
+  expect(html).toContain(label)
+  expect(html).not.toContain('>Borrador</span>')
+  expect(html).toContain('/factura-venta/draft/visualizar?borrador=1')
+  expect(html).not.toContain('aria-label="Editar factura sin enviar"')
+  expect(html).not.toContain('aria-label="Eliminar factura sin enviar"')
+})
+
 it('offers the matching tutorial in sales invoices and credit notes', () => {
   expect(renderToStaticMarkup(<MemoryRouter><SalesInvoiceListPage /></MemoryRouter>)).toContain('Ver tutorial')
   expect(renderToStaticMarkup(<MemoryRouter><SalesInvoiceListPage creditNote /></MemoryRouter>)).toContain('Ver tutorial')

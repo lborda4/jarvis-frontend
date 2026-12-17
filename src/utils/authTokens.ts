@@ -1,5 +1,6 @@
 import type { AuthCompany, AuthSession, AuthTokens, AuthUser } from '../types/auth'
 import { USER_ROLE } from '../constants/userRole'
+import { extractSessionBillingStatus } from './sessionBillingStatus'
 import { JARVIS_MODULES, type JarvisModule } from '../types/companyModules'
 
 function readString(value: unknown): string | null {
@@ -160,6 +161,7 @@ export function extractAuthUser(data: unknown): AuthUser | null {
     email,
     role,
     company,
+    billingStatus: extractSessionBillingStatus(payload.billingStatus, company?.id),
   }
 
   console.log('[Auth] Usuario parseado:', user)

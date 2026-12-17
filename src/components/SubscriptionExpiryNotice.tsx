@@ -6,7 +6,7 @@ import { subscriptionIsReadOnly } from '../services/subscriptionAccessStore'
 import Banner from './Banner'
 import DocumentNotice from './DocumentNotice'
 
-export default function SubscriptionExpiryNotice({ provider }: { provider: 'JARVIS' | 'SIIGO' }) {
+export default function SubscriptionExpiryNotice({ provider, showNotice = true }: { provider: 'JARVIS' | 'SIIGO'; showNotice?: boolean }) {
   const { items } = useSubscriptionAccess()
   const [dismissed, setDismissed] = useState('')
   const { pathname } = useLocation()
@@ -14,7 +14,7 @@ export default function SubscriptionExpiryNotice({ provider }: { provider: 'JARV
   const notice = access ? subscriptionNotice(access) : null
   const key = access && notice ? `${access.provider}:${access.expiresAt}:${notice.variant}:${notice.message}` : ''
   return <>
-    {notice && dismissed !== key && <DocumentNotice key={key} {...notice} action={<Link className="btn btn--outline btn--sm" to="/configuracion/mi-plan-y-pagos?tab=renewal">Renovar plan</Link>} durationMs={40_000} onDismiss={() => setDismissed(key)} />}
+    {showNotice && notice && dismissed !== key && <DocumentNotice key={key} {...notice} action={<Link className="btn btn--outline btn--sm" to="/configuracion/mi-plan-y-pagos?tab=renewal">Renovar plan</Link>} durationMs={40_000} onDismiss={() => setDismissed(key)} />}
     {access && subscriptionIsReadOnly(access) && pathname !== '/configuracion/mi-plan-y-pagos' && <Banner variant="error" message={notice?.variant === 'error' ? notice.message : 'Suscripción inactiva. Solo puedes consultar documentos.'} action={<Link className="btn btn--outline btn--sm" to="/configuracion/mi-plan-y-pagos?tab=renewal">Renovar plan</Link>} />}
   </>
 }

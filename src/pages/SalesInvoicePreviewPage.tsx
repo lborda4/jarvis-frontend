@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import InvoicePdfPreview from '../components/InvoicePdfPreview'
 import Button from '../components/Button'
+import Banner from '../components/Banner'
+import { invoiceDraftSendBlockReason, invoiceDraftStatusLabel } from '../utils/invoiceDraftStatus'
 import LoadingIndicator from '../components/LoadingIndicator'
 import PdfPreviewError from '../components/PdfPreviewError'
 import DocumentPreviewActions from '../components/DocumentPreviewActions'
@@ -36,7 +38,7 @@ export default function SalesInvoicePreviewPage({
   const fallback = jarvisPdfCopy(jarvisPdfKindFromFlags({ supportDocument, creditNote, debitNote, adjustmentNote }))
   const companyId = user?.company?.id
   const [attempt, setAttempt] = useState(0)
-  const [result, setResult] = useState<{ key: string; url: string; number: string; displayNumber: string; documentLabel: string; listPath: string; kind: string; isDemo: boolean; code: string; codeLabel: string; attachment?: InvoiceAttachment; emailDeliveries: DocumentEmailDelivery[] } | null>(null)
+  const [result, setResult] = useState<{ key: string; url: string; number: string; displayNumber: string; documentLabel: string; listPath: string; kind: string; isDemo: boolean; code: string; codeLabel: string; attachment?: InvoiceAttachment; emailDeliveries: DocumentEmailDelivery[]; sendBlockReason: string } | null>(null)
   const [failure, setFailure] = useState<{ key: string; reload: boolean } | null>(null)
   const key = `${companyId}:${id}:${isDraft}:${attempt}`
   useEffect(() => {
@@ -47,11 +49,13 @@ export default function SalesInvoicePreviewPage({
       try {
         if (isDraft && !company) return
         const expectedKind = jarvisPdfKindFromFlags({ supportDocument, creditNote, debitNote, adjustmentNote })
-        const [data, renderer] = await Promise.all([
-          isDraft ? fetchInvoiceDraftPreview(id, expectedKind, company!) : fetchJarvisInvoicePdfData(id),
+        const [draftPreview, issuedData, renderer] = await Promise.all([
+          isDraft ? fetchInvoiceDraftPreview(id, expectedKind, company!) : Promise.resolve(null),
+          isDraft ? Promise.resolve(null) : fetchJarvisInvoicePdfData(id),
           loadSalesInvoicePdfRenderer(),
         ])
         if (!active) return
+        const data = draftPreview ?? issuedData!
         stage = 'generación del PDF'
         const blob = await renderer.generateSalesInvoicePdf(data)
         if (!active) return
@@ -59,7 +63,8 @@ export default function SalesInvoicePreviewPage({
         url = URL.createObjectURL(blob)
         const kind = data.documentKind ?? jarvisPdfKindFromFlags({ supportDocument, creditNote, debitNote, adjustmentNote })
         const copy = { ...jarvisPdfCopy(kind), ...(data.isDemo ? { uniqueCode: 'Código de simulación' } : {}) }
-        setResult({ key, url, number: data.invoiceNumber || id, displayNumber: isDraft || !data.invoiceNumber ? data.invoiceNumber || id : formatJarvisDocumentNumber(data.prefix, data.invoiceNumber), documentLabel: isDraft ? `${copy.shortTitle} · Borrador` : copy.shortTitle, listPath: copy.listPath, kind, isDemo: data.isDemo === true, code: data.cufe ?? '', codeLabel: copy.uniqueCode, attachment: data.attachment, emailDeliveries: data.emailDeliveries ?? [] })
+        const reservationStatus = draftPreview?.draftNumbering?.status
+        setResult({ key, url, number: data.invoiceNumber || id, displayNumber: isDraft || !data.invoiceNumber ? data.invoiceNumber || id : formatJarvisDocumentNumber(data.prefix, data.invoiceNumber), documentLabel: isDraft ? `${copy.shortTitle} · ${invoiceDraftStatusLabel(reservationStatus)}` : copy.shortTitle, listPath: copy.listPath, kind, isDemo: data.isDemo === true, code: data.cufe ?? '', codeLabel: copy.uniqueCode, attachment: data.attachment, emailDeliveries: data.emailDeliveries ?? [], sendBlockReason: isDraft ? invoiceDraftSendBlockReason(reservationStatus) : '' })
       } catch (error) {
         if (active) {
           console.error('[Jarvis PDF] Falló la preparación de la factura.', { documentId: id, stage }, error)
@@ -76,13 +81,14 @@ export default function SalesInvoicePreviewPage({
   const editPath = `${listPath}/${supportDocument ? 'nuevo' : 'nueva'}?borrador=${encodeURIComponent(id)}`
   return <main className="integration-page sales-invoice-preview">
     <Link to={listPath}>← Volver a la lista</Link>
+    {current?.sendBlockReason && <Banner variant="warning" message={current.sendBlockReason} />}
     {error ? <PdfPreviewError onRetry={() => {
       if (failure?.reload) window.location.reload()
       else setAttempt(value => value + 1)
     }} />
       : current ? <InvoicePdfPreview standalone number={current.number} displayNumber={current.displayNumber} documentLabel={current.documentLabel} documentCode={current.code} codeLabel={current.codeLabel} pdfUrl={current.url} onClose={() => navigate(listPath)}
         footer={!isDraft && <DocumentEmailHistory deliveries={current.emailDeliveries} />}
-        actions={<>{isDraft ? <><Link className="invoice-pdf__download" to={editPath}>Editar</Link><Button writeAction onClick={() => navigate(editPath, { state: { sendDraftToDian: id } })}>Enviar a la DIAN</Button></> : <DocumentPreviewActions key={`${companyId}:${id}`} id={id} number={current.number} kind={current.kind} isDemo={current.isDemo || company?.isDemo === true} onEmailSent={delivery => setResult(previous => previous?.key === key ? { ...previous, emailDeliveries: [...previous.emailDeliveries, delivery] } : previous)} />}{current.attachment && <InvoiceAttachmentAction key={`attachment:${companyId}:${id}`} id={id} draft={isDraft} attachment={current.attachment} />}</>} />
+        actions={<>{isDraft ? !current.sendBlockReason && <><Link className="invoice-pdf__download" to={editPath}>Editar</Link><Button writeAction onClick={() => navigate(editPath, { state: { sendDraftToDian: id } })}>Enviar a la DIAN</Button></> : <DocumentPreviewActions key={`${companyId}:${id}`} id={id} number={current.number} kind={current.kind} isDemo={current.isDemo || company?.isDemo === true} onEmailSent={delivery => setResult(previous => previous?.key === key ? { ...previous, emailDeliveries: [...previous.emailDeliveries, delivery] } : previous)} />}{current.attachment && <InvoiceAttachmentAction key={`attachment:${companyId}:${id}`} id={id} draft={isDraft} attachment={current.attachment} />}</>} />
       : <LoadingIndicator message={`Preparando el PDF de ${fallback.shortTitle.toLowerCase()}…`} />}
   </main>
 }

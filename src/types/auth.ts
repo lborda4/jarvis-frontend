@@ -7,6 +7,7 @@ export interface AuthCompany {
 }
 
 export interface AuthUser {
+  billingStatus?: import('./sessionBillingStatus').SessionBillingStatus | null
   id: string
   name: string
   email: string
