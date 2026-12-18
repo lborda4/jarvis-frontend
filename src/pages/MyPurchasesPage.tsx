@@ -275,7 +275,7 @@ function PurchasesContent({ companyNit }: { companyNit: string }) {
     </Modal>
     {(activeJob || busy) && typeof document !== 'undefined' && createPortal(<ImportLoadingOverlay
       title={activeJob ? 'Consultando tus facturas' : busy}
-      tips={activeJob ? ['Las consultas se distribuyen para respetar el límite de 100 por minuto.', 'Los CUFEs con fallos temporales se reintentan al final del recorrido.'] : ['Estamos preparando todo para ti.']}
+      tips={activeJob ? ['Consultamos una factura a la vez, con un máximo de 200 peticiones por minuto.', 'Los CUFEs con fallos temporales se reintentan al final del recorrido.'] : ['Estamos preparando todo para ti.']}
       progress={importProgress ? { processed: importProgress.processed, total: importProgress.total, label: 'facturas procesadas' } : operationProgress ?? undefined}
       hint={progressUnavailable ? 'Estamos intentando actualizar el avance. La carga continúa en el servidor.' : importProgress?.retrying ? `${importProgress.retrying} CUFEs pendientes de reintento automático. Las pausas por límite son normales; la carga continúa en el servidor.` : activeJob ? 'El avance se actualiza automáticamente. Las pausas permiten respetar el límite de consultas.' : 'Espera un momento mientras terminamos.'}
     />, document.body)}
