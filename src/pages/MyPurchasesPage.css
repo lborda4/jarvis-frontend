@@ -15,5 +15,6 @@
 .my-purchases__table th, .my-purchases__table td { text-align: left; padding: var(--space-3) var(--space-2); border-bottom: 1px solid var(--jarvis-border); }
 .my-purchases__table th { background: var(--jarvis-input-bg); font-weight: var(--font-weight-label); }
 .my-purchases__table small { display: block; color: var(--jarvis-text-muted); font-size: var(--text-xs); margin-top: var(--space-1); }
+.my-purchases__cufe { display: block; width: 26rem; max-width: 70vw; overflow-wrap: anywhere; font-family: var(--font-family-mono); font-size: var(--text-xs); user-select: text; }
 .my-purchases input[type=checkbox] { accent-color: var(--jarvis-primary); }
 @media (max-width: 650px) { .my-purchases { padding: var(--space-3); } .my-purchases__filters { grid-template-columns: minmax(0, 1fr); } .my-purchases__account { flex-direction: column; } }

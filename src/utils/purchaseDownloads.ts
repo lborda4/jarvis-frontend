@@ -3,21 +3,15 @@ import * as CFB from 'cfb'
 import type { PurchaseInvoiceDownload } from '../types/electronicDocument'
 import type { UnitMeasure } from '../services/productService'
 import reportLogo from '../assets/purchase-report-logo.base64?raw'
+import { isNumericDianTaxCode } from '../constants/dianTaxCodes'
 
 const REPORT_HEADER_ROW = 7 // A8, como en el diseño de referencia.
 const REPORT_COLORS = { navy: '0B1530', teal: '1AB8B2', white: 'FFFFFF', muted: '6B7280' }
 
-const SEPARATE_ITEM_TAXES = new Set([
-  'IVA', 'INC', '01', '04',
-  'IMPUESTO SOBRE LAS VENTAS', 'IMPUESTO NACIONAL AL CONSUMO',
-  'IMPUESTO NACIONAL DE CONSUMO', 'IMPUESTO AL CONSUMO',
-])
-
-function isOtherItemTax(type: string, dianTaxCode?: string) {
+function isOtherItemTax(dianTaxCode?: string) {
   // El código del XML prevalece sobre nombres libres o abreviados del emisor.
-  if (dianTaxCode?.trim()) return !['01', '04'].includes(dianTaxCode.trim())
-  const normalized = type.normalize('NFD').replace(/\p{M}/gu, '').trim().replace(/\s+/g, ' ').toUpperCase()
-  return !SEPARATE_ITEM_TAXES.has(normalized)
+  const code = dianTaxCode?.trim()
+  return isNumericDianTaxCode(code) && code !== '01' && code !== '04'
 }
 
 function excelIssueDate(value: string | null): XLSX.CellObject | string | null {
@@ -48,13 +42,14 @@ export function buildDetailedPurchasesWorkbook(documents: PurchaseInvoiceDownloa
     const code = value?.trim().toUpperCase()
     return code ? unitNames.get(code) || `Unidad no identificada (${code})` : null
   }
-  const otherTaxes = (item: PurchaseInvoiceDownload['items'][number]) => item.taxes?.filter(tax => isOtherItemTax(tax.type, tax.dianTaxCode)) ?? []
+  const otherTaxes = (item: PurchaseInvoiceDownload['items'][number]) => item.taxes?.filter(tax => isOtherItemTax(tax.dianTaxCode)) ?? []
+  const globalWithholdings = (doc: PurchaseInvoiceDownload) => doc.withholdings.filter(tax => isNumericDianTaxCode(tax.dianTaxCode))
   const otherTaxCount = documents.reduce((count, doc) => doc.items.reduce((max, item) => Math.max(max, otherTaxes(item).length), count), 1)
   const otherTaxHeaders = Array.from({ length: otherTaxCount }, (_, index) => {
     const suffix = index ? ` ${index + 1}` : ''
     return [`Nombre del otro impuesto${suffix}`, `Porcentaje del otro impuesto${suffix} (%)`, `Valor del otro impuesto${suffix}`]
   }).flat()
-  const withholdingCount = documents.reduce((count, doc) => Math.max(count, doc.withholdings.length), 1)
+  const withholdingCount = documents.reduce((count, doc) => Math.max(count, globalWithholdings(doc).length), 1)
   const withholdingHeaders = Array.from({ length: withholdingCount }, (_, index) => {
     const suffix = index ? ` ${index + 1}` : ''
     return [`Nombre retención${suffix} factura (global)`, `Valor retención${suffix} factura (global)`]
@@ -68,9 +63,10 @@ export function buildDetailedPurchasesWorkbook(documents: PurchaseInvoiceDownloa
   for (const doc of documents) {
     if (!doc.items.length) throw new Error(`La factura ${doc.invoiceNumber ?? doc.cufe} no tiene detalle de ítems en el XML.`)
     const { prefix, consecutive } = purchaseInvoiceParts(doc)
+    const validWithholdings = globalWithholdings(doc)
     for (const [index, item] of doc.items.entries()) {
       const taxes = otherTaxes(item)
-      const withholdings = index === doc.items.length - 1 ? doc.withholdings : []
+      const withholdings = index === doc.items.length - 1 ? validWithholdings : []
       const excelRow = REPORT_HEADER_ROW + rows.length + 1
       const totalWithIva: XLSX.CellObject = { t: 'n', v: item.total + (item.ivaAmount ?? 0),
         f: `${XLSX.utils.encode_col(rows[0].indexOf('Subtotal ítem'))}${excelRow}+${XLSX.utils.encode_col(rows[0].indexOf('IVA ítem (valor)'))}${excelRow}` }
@@ -122,15 +118,12 @@ export function buildDetailedPurchasesWorkbook(documents: PurchaseInvoiceDownloa
     }
   }
   for (let row = 1; row < rows.length; row++) {
-    let lines = 1
     for (let column = 0; column < rows[0].length; column++) {
       const cell = sheet[XLSX.utils.encode_cell({ r: row + REPORT_HEADER_ROW, c: column })]
       if (!cell) continue
-      const wrapText = cell.t === 's' && !['CUFE', 'Prefijo', 'Consecutivo', 'Fecha emisión'].includes(String(rows[0][column]))
-      cell.s = { font: { name: 'Arial', sz: 10 }, alignment: { vertical: 'center', horizontal: cell.t === 'n' ? 'right' : 'left', wrapText } }
-      if (wrapText) lines = Math.max(lines, String(cell.v).split('\n').reduce((count, line) => count + Math.max(1, Math.ceil(line.length / (sheet['!cols']![column].wch! - 2))), 0))
+      cell.s = { font: { name: 'Arial', sz: 10 }, alignment: { vertical: 'center', horizontal: cell.t === 'n' ? 'right' : 'left', wrapText: false } }
     }
-    sheet['!rows'][row + REPORT_HEADER_ROW] = { hpt: lines * 15 }
+    sheet['!rows'][row + REPORT_HEADER_ROW] = { hpt: 15 }
   }
   sheet['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length + REPORT_HEADER_ROW - 1, c: rows[0].length - 1 } })
   const book = XLSX.utils.book_new()

@@ -13,6 +13,31 @@ const invoice = {
   ], subtotal: 250, iva: 38, total: 288, withholdings: [],
 } as unknown as PurchaseInvoiceDownload
 describe('descargas de Tu token', () => {
+  it('omite códigos inválidos de impuestos y retenciones sin crear columnas adicionales ni modificar los datos originales', () => {
+    const invalidCodes = ['ZZ', '99', '', undefined]
+    const doc = { ...invoice,
+      items: [{ ...invoice.items[0], taxes: [
+        ...invalidCodes.map(dianTaxCode => ({ type: `Impuesto omitido ${dianTaxCode}`, dianTaxCode, percentage: 10, amount: 1000 })),
+        { type: 'ICUI', dianTaxCode: '35', percentage: 20, amount: 40 },
+      ] }],
+      withholdings: [
+        ...invalidCodes.map(dianTaxCode => ({ name: `Retención omitida ${dianTaxCode}`, dianTaxCode, percentage: 10, amount: 1000 })),
+        { name: 'ReteIVA', dianTaxCode: '05', percentage: 15, amount: 5 },
+      ] as PurchaseInvoiceDownload['withholdings'],
+    }
+    const original = structuredClone(doc)
+    const sheet = XLSX.read(writeDetailedPurchasesWorkbook(buildDetailedPurchasesWorkbook([doc])), { type: 'array', cellNF: true }).Sheets['Detalle de compras']
+    const rows = XLSX.utils.sheet_to_json<(string | number | null)[]>(sheet, { header: 1, range: 7, defval: null })
+    const headers = rows[0]
+    const taxColumn = headers.indexOf('Nombre del otro impuesto')
+    const retentionColumn = headers.indexOf('Nombre retención factura (global)')
+    expect(rows[1].slice(taxColumn, taxColumn + 3)).toEqual(['ICUI', 20, 40])
+    expect(rows[1].slice(retentionColumn, retentionColumn + 2)).toEqual(['ReteIVA', 5])
+    expect(headers).not.toContain('Nombre del otro impuesto 2')
+    expect(headers).not.toContain('Nombre retención 2 factura (global)')
+    expect(JSON.stringify(rows)).not.toContain('omitid')
+    expect(doc).toEqual(original)
+  })
   it('separa el subtotal del XML y el total con IVA de cada ítem con fórmulas y formato de moneda', () => {
     const doc = { ...invoice, items: [
       { ...invoice.items[0], total: 100, ivaAmount: 19, incAmount: 8 },
@@ -36,9 +61,9 @@ describe('descargas de Tu token', () => {
   })
   it('separa todas las retenciones globales en pares de nombre y valor numérico con formato de moneda', () => {
     const withholdings = [
-      { name: 'ReteIVA', amount: 35739 },
-      { name: 'ReteFuente', amount: 49084.03 },
-      { name: 'ReteICA', amount: 0 },
+      { name: 'ReteIVA', dianTaxCode: '05', amount: 35739 },
+      { name: 'ReteFuente', dianTaxCode: '06', amount: 49084.03 },
+      { name: 'ReteICA', dianTaxCode: '07', amount: 0 },
     ] as PurchaseInvoiceDownload['withholdings']
     const book = buildDetailedPurchasesWorkbook([invoice, { ...invoice, withholdings, currency: 'USD' }])
     const sheet = XLSX.read(writeDetailedPurchasesWorkbook(book), { type: 'array', cellNF: true }).Sheets['Detalle de compras']
@@ -56,7 +81,7 @@ describe('descargas de Tu token', () => {
     expect(headers).not.toContain('Retenciones factura (global)')
   })
   it('deja vacío el importe de una retención sin valor, conservando su nombre', () => {
-    const withholdings = [{ name: 'Retención XML', amount: null }] as PurchaseInvoiceDownload['withholdings']
+    const withholdings = [{ name: 'Retención XML', dianTaxCode: '06', amount: null }] as PurchaseInvoiceDownload['withholdings']
     const book = buildDetailedPurchasesWorkbook([{ ...invoice, withholdings }])
     const sheet = XLSX.read(writeDetailedPurchasesWorkbook(book), { type: 'array' }).Sheets['Detalle de compras']
     const rows = XLSX.utils.sheet_to_json<(string | number | null)[]>(sheet, { header: 1, range: 7, defval: null })
@@ -65,7 +90,7 @@ describe('descargas de Tu token', () => {
     expect(rows[2].slice(column, column + 2)).toEqual(['Retención XML', null])
   })
   it('ubica las retenciones una sola vez al final de cada factura, incluso si tiene un solo ítem', () => {
-    const withholding = (amount: number) => [{ name: 'ReteIVA', amount }] as PurchaseInvoiceDownload['withholdings']
+    const withholding = (amount: number) => [{ name: 'ReteIVA', dianTaxCode: '05', amount }] as PurchaseInvoiceDownload['withholdings']
     const book = buildDetailedPurchasesWorkbook([
       { ...invoice, items: [...invoice.items, invoice.items[0]], withholdings: withholding(17) },
       { ...invoice, invoiceNumber: 'FV-2', items: [invoice.items[0]], withholdings: withholding(5) },
@@ -127,7 +152,7 @@ describe('descargas de Tu token', () => {
   })
   it('da formato de moneda a importes y totales sin redondear los datos ni formatear cantidades y porcentajes como dinero', () => {
     const doc = { ...invoice, items: [{ ...invoice.items[0], unitValue: 12345.6789, discount: -1000.25, surcharge: 0,
-      incPercentage: 8, incAmount: 16, taxes: [{ type: 'ICUI', percentage: 20, amount: 2634.4526 }],
+      incPercentage: 8, incAmount: 16, taxes: [{ type: 'ICUI', dianTaxCode: '35', percentage: 20, amount: 2634.4526 }],
     }] }
     const book = XLSX.read(writeDetailedPurchasesWorkbook(buildDetailedPurchasesWorkbook([doc])), { type: 'array', cellNF: true })
     const sheet = book.Sheets['Detalle de compras']
@@ -187,7 +212,7 @@ describe('descargas de Tu token', () => {
   })
   it('separa IVA e INC de los otros impuestos del ítem sin modificar sus valores', () => {
     const book = buildDetailedPurchasesWorkbook([{ ...invoice, items: [{ ...invoice.items[0], ivaAmount: 38, incPercentage: 8, incAmount: 16,
-      taxes: [{ type: 'IVA', amount: 38 }, { type: 'INC', amount: 16 }, { type: 'IBUA', amount: 10 }, { type: 'ICUI', percentage: 20, amount: 20 }],
+      taxes: [{ type: 'IVA', dianTaxCode: '01', amount: 38 }, { type: 'INC', dianTaxCode: '04', amount: 16 }, { type: 'IBUA', dianTaxCode: '34', amount: 10 }, { type: 'ICUI', dianTaxCode: '35', percentage: 20, amount: 20 }],
     }] }])
     const exported = XLSX.read(XLSX.write(book, { type: 'array', bookType: 'xlsx' }), { type: 'array' })
     const sheet = exported.Sheets['Detalle de compras']
@@ -215,9 +240,9 @@ describe('descargas de Tu token', () => {
   })
   it('crea todos los grupos adicionales aunque los impuestos aparezcan en la última factura', () => {
     const taxes = [
-      { type: 'ICUI', percentage: 20, amount: 40 },
-      { type: 'IBUA', percentage: null, amount: 5.1256 },
-      { type: 'Otra tasa XML', percentage: 2.5, amount: 5 },
+      { type: 'ICUI', dianTaxCode: '35', percentage: 20, amount: 40 },
+      { type: 'IBUA', dianTaxCode: '34', percentage: null, amount: 5.1256 },
+      { type: 'Otra tasa XML', dianTaxCode: '02', percentage: 2.5, amount: 5 },
     ]
     const data = writeDetailedPurchasesWorkbook(buildDetailedPurchasesWorkbook([
       invoice,
@@ -239,7 +264,7 @@ describe('descargas de Tu token', () => {
     expect(rows[3][headers.indexOf('Subtotal ítem')]).toBe(invoice.items[0].total)
   })
   it('conserva un solo grupo de columnas con un valor numérico cuando hay un único impuesto adicional', () => {
-    const book = buildDetailedPurchasesWorkbook([{ ...invoice, items: [{ ...invoice.items[0], taxes: [{ type: 'ICUI', percentage: 0, amount: 0 }] }] }])
+    const book = buildDetailedPurchasesWorkbook([{ ...invoice, items: [{ ...invoice.items[0], taxes: [{ type: 'ICUI', dianTaxCode: '35', percentage: 0, amount: 0 }] }] }])
     const sheet = book.Sheets['Detalle de compras']
     expect(sheet.T9.v).toBe('ICUI')
     expect(sheet.U9).toMatchObject({ t: 'n', v: 0 })
@@ -247,15 +272,15 @@ describe('descargas de Tu token', () => {
     expect(sheet.W8.v).toBe('Subtotal ítem')
     expect(sheet.W9.v).toBe(invoice.items[0].total)
   })
-  it('homologa por código antes que por nombre y conserva nombres desconocidos sin inventar tarifas', () => {
+  it('no exporta ZZ aunque su nombre diga IVA y mantiene separados los códigos 01 y 04', () => {
     const book = buildDetailedPurchasesWorkbook([{ ...invoice, items: [{ ...invoice.items[0], taxes: [
       { type: 'Nombre libre de consumo', dianTaxCode: '04', percentage: 8, amount: 8 },
       { type: 'IVA', dianTaxCode: 'ZZ', amount: 4.125 },
     ] }] }])
     const sheet = book.Sheets['Detalle de compras']
-    expect(sheet.T9.v).toBe('IVA')
+    expect(sheet.T9).toBeUndefined()
     expect(sheet.U9).toBeUndefined()
-    expect(sheet.V9.v).toBe(4.125)
+    expect(sheet.V9).toBeUndefined()
     expect(sheet.W8.v).toBe('Subtotal ítem')
   })
   it('exporta el nombre del catálogo de unidades en lugar del código del XML', () => {
