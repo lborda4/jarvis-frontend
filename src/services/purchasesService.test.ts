@@ -1,9 +1,29 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { apiClient } from './apiClient'
-import { allPurchaseIds, listPurchases, listPurchaseImports, purchaseImportDetails } from './purchasesService'
+import { allPurchaseIds, deletePurchases, listPurchases, listPurchaseImports, purchaseImportDetails, retryPurchaseImport } from './purchasesService'
 
-vi.mock('./apiClient', () => ({ apiClient: { get: vi.fn() } }))
+vi.mock('./apiClient', () => ({ apiClient: { get: vi.fn(), delete: vi.fn(), post: vi.fn() } }))
 beforeEach(() => vi.clearAllMocks())
+
+it('reintenta la importación elegida y deja la elección de las filas fallidas al servidor', async () => {
+  vi.mocked(apiClient.post).mockResolvedValue({ data: { id: 'batch' } })
+  expect(await retryPurchaseImport('batch/id')).toEqual({ id: 'batch' })
+  expect(apiClient.post).toHaveBeenCalledExactlyOnceWith('/purchases/imports/batch%2Fid/retry')
+})
+
+it('elimina únicamente los IDs confirmados y devuelve el número de registros eliminados', async () => {
+  const ids = ['document-a', 'document-b']
+  vi.mocked(apiClient.delete).mockResolvedValue({ data: { deleted: 2 } })
+  expect(await deletePurchases(ids)).toEqual({ deleted: 2 })
+  expect(apiClient.delete).toHaveBeenCalledExactlyOnceWith('/purchases', { data: { ids } })
+  expect(apiClient.get).not.toHaveBeenCalled()
+})
+
+it('propaga el rechazo del servidor para conservar la selección y permitir reintentar', async () => {
+  const failure = new Error('Espera a que termine la carga')
+  vi.mocked(apiClient.delete).mockRejectedValue(failure)
+  await expect(deletePurchases(['document-a'])).rejects.toBe(failure)
+})
 
 it('conserva la importación al listar y seleccionar todos sus documentos para descargar', async () => {
   const filters = { search: '', from: '', to: '', importId: 'batch-id' }

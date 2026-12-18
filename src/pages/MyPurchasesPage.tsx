@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useIntegrationSetup } from '../context/IntegrationSetupContext'
 import { useAuth } from '../context/AuthContext'
-import { purchasesStatus, listPurchases, allPurchaseIds, purchaseJobs, purchaseDocument, previewPurchases, importPurchases, type PurchaseAccount, type PurchaseRow, type PurchaseJob, type PurchasePreviewRow, type PurchaseFilters, type PurchaseImportDetail } from '../services/purchasesService'
+import { purchasesStatus, listPurchases, deletePurchases, allPurchaseIds, purchaseJobs, purchaseDocument, previewPurchases, importPurchases, purchaseImportDetails, retryPurchaseImport, type PurchaseAccount, type PurchaseRow, type PurchaseJob, type PurchasePreviewRow, type PurchaseFilters, type PurchaseImportDetail } from '../services/purchasesService'
 import { getApiErrorMessage } from '../services/apiClient'
 import { shouldShowTablePagination } from '../utils/tablePagination'
 import { buildDetailedPurchasesWorkbook, writeDetailedPurchasesWorkbook, buildPurchasesZip, purchaseArchiveName } from '../utils/purchaseDownloads'
@@ -11,6 +11,7 @@ import { purchaseJobProgress } from '../utils/purchaseJobProgress'
 import { emptyPurchaseSelection, isPurchaseSelected, purchaseSelectionCount, changePurchaseSelection } from '../utils/purchaseSelection'
 import { generatePurchaseInvoicePdfBlob } from '../utils/purchaseInvoicePdf'
 import { purchaseImportDate, purchaseImportName } from '../utils/purchaseImport'
+import { buildPurchaseImportResults } from '../utils/purchaseImportResults'
 import PurchaseImportHistory from '../components/PurchaseImportHistory'
 import { fetchUnitMeasures } from '../services/productService'
 import Button from '../components/Button'
@@ -54,6 +55,8 @@ function PurchasesContent({ companyNit }: { companyNit: string }) {
   const [filters, setFilters] = useState<PurchaseFilters>({ search: '', from: '', to: '' })
   const [search, setSearch] = useState(''), [revision, refresh] = useState(0)
   const [selected, setSelected] = useState(emptyPurchaseSelection)
+  const [deleteIds, setDeleteIds] = useState<string[] | null>(null)
+  const [notice, setNotice] = useState('')
   const [view, setView] = useState<'documents' | 'imports'>('documents')
   const [activeImport, setActiveImport] = useState<PurchaseImportDetail | null>(null)
   const [jobs, setJobs] = useState<PurchaseJob[]>([])
@@ -84,9 +87,10 @@ function PurchasesContent({ companyNit }: { companyNit: string }) {
     Promise.resolve().then(async () => {
       if (!active) return
       setLoading(true)
-      const [status, result, currentJobs] = await Promise.all([purchasesStatus(), listPurchases(filters, page), purchaseJobs()])
+      const [status, result, currentJobs, currentImport] = await Promise.all([purchasesStatus(), listPurchases(filters, page), purchaseJobs(), filters.importId ? purchaseImportDetails(filters.importId) : null])
       if (!active) return
       setAccount(status); setRows(result.items); setTotal(result.total); setPage(result.page); setJobs(currentJobs)
+      if (currentImport) setActiveImport(currentImport)
     }).catch(failure => { if (active) setError(getApiErrorMessage(failure, 'No se pudieron cargar las compras.')) })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
@@ -115,7 +119,7 @@ function PurchasesContent({ companyNit }: { companyNit: string }) {
   useEffect(() => { if (header.current) header.current.indeterminate = pageSelected > 0 && pageSelected < rows.length }, [pageSelected, rows.length])
   const run = async (label: string, work: () => Promise<void>, progress?: { total: number; label: string }) => {
     if (busyRef.current) return
-    busyRef.current = true; setBusy(label); setError('')
+    busyRef.current = true; setBusy(label); setError(''); setNotice('')
     setOperationProgress(progress ? { processed: 0, ...progress } : null)
     try { await allowLoadingPaint(); if (mounted.current) await work() } catch (failure) { if (mounted.current) setError(getApiErrorMessage(failure, 'No se pudo completar la operación.')) }
     finally { busyRef.current = false; if (mounted.current) { setBusy(''); setOperationProgress(null) } }
@@ -130,6 +134,31 @@ function PurchasesContent({ companyNit }: { companyNit: string }) {
     if (!mounted.current) return
     setPreview({ file, rows: result }); setPreviewSelected(new Set(result.filter(row => !row.errors.length).map(row => row.rowIndex)))
   }) }
+  const prepareDelete = () => void run('Preparando selección…', async () => {
+    const ids = selected.all ? (await allPurchaseIds(filters)).filter(id => !selected.ids.has(id)) : [...selected.ids]
+    if (!ids.length) throw new Error('No hay registros seleccionados para eliminar. Actualiza el listado.')
+    if (ids.length > 10000) throw new Error('Selecciona hasta 10000 registros por eliminación.')
+    if (mounted.current) setDeleteIds(ids)
+  })
+  const confirmDelete = () => void run('Eliminando registros…', async () => {
+    if (!deleteIds?.length) return
+    const result = await deletePurchases(deleteIds)
+    if (!mounted.current) return
+    setDeleteIds(null); setSelected(emptyPurchaseSelection()); setRows([]); setLoading(true)
+    setNotice(result.deleted ? `Se eliminaron ${result.deleted} registros del listado.` : 'Los registros seleccionados ya estaban eliminados.')
+    refresh(value => value + 1)
+  })
+  const retryFailed = (job: PurchaseJob) => void run('Preparando reintentos…', async () => {
+    await retryPurchaseImport(job.id)
+    if (!mounted.current) return
+    setDismissedCompletionId(null)
+    setJobs(current => [{ ...job, status: 'PENDING', rows: job.rows.map(row => row.status === 'ERROR' ? { ...row, status: undefined, error: undefined, attempts: 0 } : row) }, ...current.filter(item => item.id !== job.id)])
+    setProgressUnavailable(false)
+  })
+  const exportResults = (job: PurchaseJob) => void run('Preparando resultado de la carga…', async () => {
+    const data = buildPurchaseImportResults(job.rows)
+    triggerBrowserDownload(new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'resultado-carga.xlsx')
+  })
   const download = (format: 'excel' | 'xml' | 'pdf' | 'both') => void run(downloadLabels[format], async () => {
     if (!selectedCount) throw new Error('Selecciona al menos una compra.')
     const ids = selected.all ? (await allPurchaseIds(filters)).filter(id => !selected.ids.has(id)) : [...selected.ids]
@@ -186,8 +215,9 @@ function PurchasesContent({ companyNit }: { companyNit: string }) {
     <PageHeader title="Tu token" description="Consulta tus facturas y descarga su detalle en Excel o sus archivos en un ZIP." actions={<Button disabled={Boolean(busy) || loading || !account?.configured || account.expired || jobs.some(job => job.status !== 'DONE')} onClick={() => fileInput.current?.click()}>Cargar Excel</Button>} />
     <input ref={fileInput} type="file" accept=".xls,.xlsx" hidden onChange={event => { chooseFile(event.target.files?.[0]); event.target.value = '' }} />
     {error && <ErrorMessage message={error} />}
+    {notice && <Banner variant="success" message={notice} />}
     {completedProgress && completedJobId !== dismissedCompletionId && <Banner variant={completedProgress.errors ? 'warning' : 'success'} message={`Carga finalizada: ${completedProgress.processed} de ${completedProgress.total} facturas procesadas · ${completedProgress.imported} nuevas · ${completedProgress.reused} ya guardadas${completedProgress.errors ? ` · ${completedProgress.errors} por revisar` : ''}`} />}
-    {completedJob && completedProgress && completedProgress.errors > 0 && <details className="my-purchases__notice"><summary>Ver facturas por revisar ({completedProgress.errors})</summary>{completedJob.rows.filter(row => row.status === 'ERROR').map(row => <p key={row.rowIndex}>Registro {row.rowIndex}: {row.issuerName || row.cufe} — {getApiErrorMessage(new Error(row.error ?? ''), 'No se pudo consultar esta factura. Inténtalo de nuevo.')}</p>)}</details>}
+    {completedJob && completedProgress && completedProgress.errors > 0 && <details className="my-purchases__notice"><summary>Ver facturas por revisar ({completedProgress.errors})</summary><p>Estos registros siguen pendientes después de los reintentos automáticos. El Excel detallado contiene los documentos cargados; descarga el resultado de la carga para revisar todos los CUFEs.</p><div className="my-purchases__actions"><Button writeAction disabled={Boolean(busy) || !account || account.expired} onClick={() => retryFailed(completedJob)}>Reintentar pendientes</Button><Button variant="outline" disabled={Boolean(busy)} onClick={() => exportResults(completedJob)}>Excel de resultados</Button></div>{completedJob.rows.filter(row => row.status === 'ERROR').map(row => <p key={row.rowIndex}>Registro {row.rowIndex}: {row.cufe} — {getApiErrorMessage(new Error(row.error ?? ''), 'No se pudo consultar esta factura. Inténtalo de nuevo.')}</p>)}</details>}
     {account?.expired && <p className="my-purchases__notice" role="status">Tu plan está vencido. Puedes consultar y descargar tus compras; renueva para cargar nuevas facturas.</p>}
     {account && !account.configured && <p className="my-purchases__notice">Administración debe configurar el token de NextPyme de la empresa para consultar las facturas.</p>}
     <nav className="my-purchases__actions" aria-label="Vista de documentos">
@@ -198,6 +228,7 @@ function PurchasesContent({ companyNit }: { companyNit: string }) {
       {activeImport && <>
         <div className="my-purchases__actions"><Button variant="outline" disabled={Boolean(busy)} onClick={() => setView('imports')}>Volver a importaciones</Button><h2>{purchaseImportName(activeImport.fileName)}</h2></div>
         <p className="my-purchases__help">Cargado el {purchaseImportDate(activeImport.createdAt)} · {activeImport.totalRows} registros · {activeImport.importedRows} nuevos · {activeImport.reusedRows} ya guardados</p>
+        <div className="my-purchases__actions"><Button variant="outline" disabled={Boolean(busy)} onClick={() => exportResults(activeImport)}>Excel de resultados</Button>{activeImport.status === 'DONE' && activeImport.errorRows > 0 && <Button writeAction disabled={Boolean(busy) || !account || account.expired} onClick={() => retryFailed(activeImport)}>Reintentar pendientes ({activeImport.errorRows})</Button>}</div>
         {activeImport.errorRows > 0 && <details className="my-purchases__notice"><summary>Registros por revisar ({activeImport.errorRows})</summary>{activeImport.rows.filter(row => row.status === 'ERROR').map(row => <p key={row.rowIndex}>{row.issuerName || row.cufe} — {getApiErrorMessage(new Error(row.error ?? ''), 'No se pudo consultar este documento.')}</p>)}</details>}
       </>}
       <form className="my-purchases__filters" onSubmit={event => event.preventDefault()}>
@@ -213,6 +244,7 @@ function PurchasesContent({ companyNit }: { companyNit: string }) {
         <Button variant="outline" disabled={!selectedCount || Boolean(busy)} onClick={() => download('pdf')}>PDF</Button>
         <Button variant="outline" disabled={!selectedCount || Boolean(busy)} onClick={() => download('xml')}>XML</Button>
         <Button variant="outline" disabled={!selectedCount || Boolean(busy)} onClick={() => download('both')}>PDF + XML</Button>
+        <Button variant="outline-danger" writeAction disabled={!selectedCount || Boolean(busy) || loading || Boolean(activeJob) || !account || account.expired || search !== filters.search} onClick={prepareDelete}>Eliminar seleccionados ({selectedCount})</Button>
       </div>
       {loading && !rows.length ? <LoadingIndicator message="Cargando compras…" /> : <div className="my-purchases__table"><table><thead><tr><th><input ref={header} type="checkbox" aria-label="Seleccionar todas las facturas de esta página" disabled={!rows.length || Boolean(busy)} checked={rows.length > 0 && pageSelected === rows.length} onChange={event => setSelected(changePurchaseSelection(selected, rows.map(row => row.id), event.target.checked))} /></th><th>Factura</th><th>CUFE</th><th>Proveedor</th><th>Fecha</th><th>Total factura</th></tr></thead><tbody>
         {rows.map(row => <tr key={row.id}><td><input type="checkbox" aria-label={`Seleccionar factura ${row.invoice_number ?? row.cufe}`} checked={isPurchaseSelected(selected, row.id)} disabled={Boolean(busy)} onChange={event => setSelected(changePurchaseSelection(selected, [row.id], event.target.checked))} /></td><td>{row.invoice_number || 'Sin número'}</td><td><span className="my-purchases__cufe">{row.cufe}</span></td><td>{row.supplier_name}<small>NIT {row.supplier_nit}</small></td><td>{row.issue_date?.slice(0, 10) || '—'}</td><td>${Number(row.total).toLocaleString('es-CO')} {row.currency || 'COP'}</td></tr>)}
@@ -221,6 +253,16 @@ function PurchasesContent({ companyNit }: { companyNit: string }) {
       {shouldShowTablePagination(total, 20) && <div className="my-purchases__pagination"><Button variant="outline" disabled={page === 1 || loading || Boolean(busy)} onClick={() => setPage(value => value - 1)}>Anterior</Button><span>{page} / {Math.ceil(total / 20)}</span><Button variant="outline" disabled={page * 20 >= total || loading || Boolean(busy)} onClick={() => setPage(value => value + 1)}>Siguiente</Button></div>}
       <p className="my-purchases__help">Puedes cargar el Excel de la DIAN o un archivo .xls o .xlsx con CUFEs en la primera columna, con o sin título. El filtro usa el grupo del Excel: los documentos sin grupo se incluyen en todas las opciones. Se omiten las celdas inválidas y los CUFEs repetidos. El Excel de descarga contiene una fila por ítem del XML. Volver a descargar un documento no consume cupo.</p>
     </section>}
+    <Modal isOpen={deleteIds !== null} onClose={() => setDeleteIds(null)} busy={Boolean(busy)} labelledBy="purchases-delete-title" size="sm">
+      <h2 id="purchases-delete-title">Eliminar registros</h2>
+      <p>Vas a eliminar {deleteIds?.length ?? 0} registros de tus listados, incluidos los de cada importación.</p>
+      <p>El cupo consumido se mantiene. Puedes recuperar estos documentos volviendo a cargar sus CUFEs.</p>
+      {error && <ErrorMessage message={error} />}
+      <div className="my-purchases__actions">
+        <Button variant="outline" disabled={Boolean(busy)} onClick={() => setDeleteIds(null)}>Cancelar</Button>
+        <Button variant="danger" writeAction disabled={Boolean(busy) || !deleteIds?.length || !account || account.expired} onClick={confirmDelete}>Eliminar {deleteIds?.length ?? 0} registros</Button>
+      </div>
+    </Modal>
     <Modal isOpen={Boolean(preview)} onClose={() => setPreview(null)} busy={Boolean(busy)} labelledBy="purchases-preview-title" size="lg">
       <h2 id="purchases-preview-title">Revisar compras para cargar</h2>
       {preview && error && <ErrorMessage message={error} />}
@@ -233,9 +275,9 @@ function PurchasesContent({ companyNit }: { companyNit: string }) {
     </Modal>
     {(activeJob || busy) && typeof document !== 'undefined' && createPortal(<ImportLoadingOverlay
       title={activeJob ? 'Consultando tus facturas' : busy}
-      tips={activeJob ? ['Estamos preparando tus compras para que puedas descargarlas.'] : ['Estamos preparando todo para ti.']}
+      tips={activeJob ? ['Las consultas se distribuyen para respetar el límite de 100 por minuto.', 'Los CUFEs con fallos temporales se reintentan al final del recorrido.'] : ['Estamos preparando todo para ti.']}
       progress={importProgress ? { processed: importProgress.processed, total: importProgress.total, label: 'facturas procesadas' } : operationProgress ?? undefined}
-      hint={progressUnavailable ? 'Estamos intentando actualizar el avance. La carga continúa en el servidor.' : activeJob ? 'El avance se actualiza automáticamente.' : 'Espera un momento mientras terminamos.'}
+      hint={progressUnavailable ? 'Estamos intentando actualizar el avance. La carga continúa en el servidor.' : importProgress?.retrying ? `${importProgress.retrying} CUFEs pendientes de reintento automático. Las pausas por límite son normales; la carga continúa en el servidor.` : activeJob ? 'El avance se actualiza automáticamente. Las pausas permiten respetar el límite de consultas.' : 'Espera un momento mientras terminamos.'}
     />, document.body)}
   </main>
 }
