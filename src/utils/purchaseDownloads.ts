@@ -4,15 +4,10 @@ import type { PurchaseInvoiceDownload } from '../types/electronicDocument'
 import type { UnitMeasure } from '../services/productService'
 import reportLogo from '../assets/purchase-report-logo.base64?raw'
 import { isNumericDianTaxCode } from '../constants/dianTaxCodes'
+import { purchaseReportOtherTaxes } from './purchaseReportTaxes'
 
 const REPORT_HEADER_ROW = 7 // A8, como en el diseño de referencia.
 const REPORT_COLORS = { navy: '0B1530', teal: '1AB8B2', white: 'FFFFFF', muted: '6B7280' }
-
-function isOtherItemTax(dianTaxCode?: string) {
-  // El código del XML prevalece sobre nombres libres o abreviados del emisor.
-  const code = dianTaxCode?.trim()
-  return isNumericDianTaxCode(code) && code !== '01' && code !== '04'
-}
 
 function excelIssueDate(value: string | null): XLSX.CellObject | string | null {
   const parts = value?.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|T)/)
@@ -42,9 +37,9 @@ export function buildDetailedPurchasesWorkbook(documents: PurchaseInvoiceDownloa
     const code = value?.trim().toUpperCase()
     return code ? unitNames.get(code) || `Unidad no identificada (${code})` : null
   }
-  const otherTaxes = (item: PurchaseInvoiceDownload['items'][number]) => item.taxes?.filter(tax => isOtherItemTax(tax.dianTaxCode)) ?? []
+  const reportTaxes = new Map(documents.map(doc => [doc, purchaseReportOtherTaxes(doc)]))
   const globalWithholdings = (doc: PurchaseInvoiceDownload) => doc.withholdings.filter(tax => isNumericDianTaxCode(tax.dianTaxCode))
-  const otherTaxCount = documents.reduce((count, doc) => doc.items.reduce((max, item) => Math.max(max, otherTaxes(item).length), count), 1)
+  const otherTaxCount = documents.reduce((count, doc) => reportTaxes.get(doc)!.reduce((max, taxes) => Math.max(max, taxes.length), count), 1)
   const otherTaxHeaders = Array.from({ length: otherTaxCount }, (_, index) => {
     const suffix = index ? ` ${index + 1}` : ''
     return [`Nombre del otro impuesto${suffix}`, `Porcentaje del otro impuesto${suffix} (%)`, `Valor del otro impuesto${suffix}`]
@@ -57,7 +52,7 @@ export function buildDetailedPurchasesWorkbook(documents: PurchaseInvoiceDownloa
   const rows: (string | number | null | XLSX.CellObject)[][] = [[
     'CUFE', 'Prefijo', 'Consecutivo', 'Fecha emisión', 'NIT proveedor', 'Proveedor', 'Moneda',
     'Ítem', 'Código', 'Descripción', 'Unidad', 'Cantidad', 'Valor unitario', 'Descuento ítem', 'Recargo ítem',
-    'IVA ítem (%)', 'IVA ítem (valor)', 'INC ítem (%)', 'INC ítem (valor)', ...otherTaxHeaders, 'Subtotal ítem', 'Total ítem con IVA',
+    'IVA ítem (%)', 'IVA ítem (valor)', 'INC ítem (%)', 'INC ítem (valor)', ...otherTaxHeaders, 'Subtotal ítem', 'Total ítem',
     ...withholdingHeaders,
   ]]
   for (const doc of documents) {
@@ -65,16 +60,17 @@ export function buildDetailedPurchasesWorkbook(documents: PurchaseInvoiceDownloa
     const { prefix, consecutive } = purchaseInvoiceParts(doc)
     const validWithholdings = globalWithholdings(doc)
     for (const [index, item] of doc.items.entries()) {
-      const taxes = otherTaxes(item)
+      const taxes = reportTaxes.get(doc)![index]
       const withholdings = index === doc.items.length - 1 ? validWithholdings : []
       const excelRow = REPORT_HEADER_ROW + rows.length + 1
-      const totalWithIva: XLSX.CellObject = { t: 'n', v: item.total + (item.ivaAmount ?? 0),
-        f: `${XLSX.utils.encode_col(rows[0].indexOf('Subtotal ítem'))}${excelRow}+${XLSX.utils.encode_col(rows[0].indexOf('IVA ítem (valor)'))}${excelRow}` }
+      const totalColumns = ['Subtotal ítem', 'IVA ítem (valor)', 'INC ítem (valor)', ...otherTaxHeaders.filter(header => header.startsWith('Valor del otro impuesto'))]
+      const itemTotal: XLSX.CellObject = { t: 'n', v: item.total + (item.ivaAmount ?? 0) + (item.incAmount ?? 0) + taxes.reduce((sum, tax) => sum + (tax.amount ?? 0), 0),
+        f: totalColumns.map(header => `${XLSX.utils.encode_col(rows[0].indexOf(header))}${excelRow}`).join('+') }
       rows.push([
         doc.cufe, prefix, consecutive, excelIssueDate(doc.issueDate), doc.issuer.documentNumber, doc.issuer.name, doc.currency,
         index + 1, item.code, item.description, unitName(item.unitCode), item.quantity, item.unitValue, item.discount,
         item.surcharge ?? null, item.ivaPercentage, item.ivaAmount ?? null, item.incPercentage ?? null, item.incAmount ?? null,
-        ...Array.from({ length: otherTaxCount }, (_, taxIndex) => [taxes[taxIndex]?.type ?? null, taxes[taxIndex]?.percentage ?? null, taxes[taxIndex]?.amount ?? null]).flat(), item.total, totalWithIva,
+        ...Array.from({ length: otherTaxCount }, (_, taxIndex) => [taxes[taxIndex]?.type ?? null, taxes[taxIndex]?.percentage ?? null, taxes[taxIndex]?.amount ?? null]).flat(), item.total, itemTotal,
         ...Array.from({ length: withholdingCount }, (_, taxIndex) => [withholdings[taxIndex]?.name ?? null, withholdings[taxIndex]?.percentage ?? null, withholdings[taxIndex]?.amount ?? null]).flat(),
       ])
     }
@@ -83,7 +79,7 @@ export function buildDetailedPurchasesWorkbook(documents: PurchaseInvoiceDownloa
   XLSX.utils.sheet_add_aoa(sheet, rows, { origin: { r: REPORT_HEADER_ROW, c: 0 } })
   const moneyHeaders = new Set([
     'Valor unitario', 'Descuento ítem', 'Recargo ítem', 'IVA ítem (valor)', 'INC ítem (valor)',
-    'Subtotal ítem', 'Total ítem con IVA',
+    'Subtotal ítem', 'Total ítem',
   ])
   const moneyColumns = rows[0].flatMap((header, column) => typeof header === 'string'
     && (moneyHeaders.has(header) || header.startsWith('Valor del otro impuesto') || header.startsWith('Valor retención')) ? [column] : [])

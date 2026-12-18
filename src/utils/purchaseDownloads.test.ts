@@ -38,23 +38,30 @@ describe('descargas de Tu token', () => {
     expect(JSON.stringify(rows)).not.toContain('omitid')
     expect(doc).toEqual(original)
   })
-  it('separa el subtotal del XML y el total con IVA de cada ítem con fórmulas y formato de moneda', () => {
+  it('suma subtotal, IVA, INC y todos los otros impuestos en Total ítem con fórmulas y formato de moneda', () => {
     const doc = { ...invoice, items: [
-      { ...invoice.items[0], total: 100, ivaAmount: 19, incAmount: 8 },
-      { ...invoice.items[1], total: 50.25, ivaAmount: null },
+      { ...invoice.items[0], total: 100, ivaAmount: 19, incAmount: 8, taxes: [
+        { type: 'ICUI', dianTaxCode: '35', percentage: 20, amount: 20 },
+        { type: 'IBUA', dianTaxCode: '34', percentage: 5, amount: 5 },
+        { type: 'No válido', dianTaxCode: 'ZZ', percentage: 50, amount: 50 },
+      ] },
+      { ...invoice.items[1], total: 50.25, ivaAmount: null, incAmount: null, taxes: [] },
     ] }
     const sheet = XLSX.read(writeDetailedPurchasesWorkbook(buildDetailedPurchasesWorkbook([doc])), { type: 'array', cellNF: true }).Sheets['Detalle de compras']
     const headers = XLSX.utils.sheet_to_json<string[]>(sheet, { header: 1, range: 7 })[0]
     expect(headers).not.toContain('Total ítem (según XML)')
     const subtotal = headers.indexOf('Subtotal ítem')
-    const total = headers.indexOf('Total ítem con IVA')
+    const total = headers.indexOf('Total ítem')
+    expect(headers).not.toContain('Total ítem con IVA')
     const iva = headers.indexOf('IVA ítem (valor)')
-    for (const [index, expected] of [119, 50.25].entries()) {
+    const inc = headers.indexOf('INC ítem (valor)')
+    const otherTaxValues = ['Valor del otro impuesto', 'Valor del otro impuesto 2'].map(header => headers.indexOf(header))
+    for (const [index, expected] of [152, 50.25].entries()) {
       const row = index + 8
       const subtotalCell = sheet[XLSX.utils.encode_cell({ r: row, c: subtotal })]
       const totalCell = sheet[XLSX.utils.encode_cell({ r: row, c: total })]
       expect(subtotalCell.v).toBe(doc.items[index].total)
-      expect(totalCell).toMatchObject({ t: 'n', v: expected, f: `${XLSX.utils.encode_col(subtotal)}${row + 1}+${XLSX.utils.encode_col(iva)}${row + 1}` })
+      expect(totalCell).toMatchObject({ t: 'n', v: expected, f: [subtotal, iva, inc, ...otherTaxValues].map(column => `${XLSX.utils.encode_col(column)}${row + 1}`).join('+') })
       expect(totalCell.z).toBe(subtotalCell.z)
       expect(totalCell.z).toContain('"$"')
     }
