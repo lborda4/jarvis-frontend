@@ -8,6 +8,7 @@ import { shouldShowTablePagination } from '../utils/tablePagination'
 import { buildDetailedPurchasesWorkbook, writeDetailedPurchasesWorkbook, buildPurchasesZip, purchaseArchiveName } from '../utils/purchaseDownloads'
 import { triggerBrowserDownload } from '../utils/downloadFile'
 import { purchaseJobProgress } from '../utils/purchaseJobProgress'
+import { emptyPurchaseSelection, isPurchaseSelected, purchaseSelectionCount, changePurchaseSelection } from '../utils/purchaseSelection'
 import { fetchUnitMeasures } from '../services/productService'
 import Button from '../components/Button'
 import Modal from '../components/Modal'
@@ -49,7 +50,7 @@ function PurchasesContent({ companyNit }: { companyNit: string }) {
   const [rows, setRows] = useState<PurchaseRow[]>([]), [total, setTotal] = useState(0), [page, setPage] = useState(1)
   const [filters, setFilters] = useState<PurchaseFilters>({ search: '', from: '', to: '' })
   const [search, setSearch] = useState(''), [revision, refresh] = useState(0)
-  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [selected, setSelected] = useState(emptyPurchaseSelection)
   const [jobs, setJobs] = useState<PurchaseJob[]>([])
   const [dismissedCompletionId, setDismissedCompletionId] = useState<string | null>(null)
   const [error, setError] = useState(''), [loading, setLoading] = useState(true), [busy, setBusy] = useState('')
@@ -104,7 +105,8 @@ function PurchasesContent({ companyNit }: { companyNit: string }) {
     timer = setTimeout(poll, 1000)
     return () => { active = false; clearTimeout(timer) }
   }, [activeJobId])
-  const pageSelected = rows.filter(row => selected.has(row.id)).length
+  const selectedCount = purchaseSelectionCount(selected, total)
+  const pageSelected = rows.filter(row => isPurchaseSelected(selected, row.id)).length
   useEffect(() => { if (header.current) header.current.indeterminate = pageSelected > 0 && pageSelected < rows.length }, [pageSelected, rows.length])
   const run = async (label: string, work: () => Promise<void>, progress?: { total: number; label: string }) => {
     if (busyRef.current) return
@@ -113,23 +115,26 @@ function PurchasesContent({ companyNit }: { companyNit: string }) {
     try { await allowLoadingPaint(); if (mounted.current) await work() } catch (failure) { if (mounted.current) setError(getApiErrorMessage(failure, 'No se pudo completar la operación.')) }
     finally { busyRef.current = false; if (mounted.current) { setBusy(''); setOperationProgress(null) } }
   }
-  const changeFilters = (next: PurchaseFilters) => { setFilters(next); setPage(1); setSelected(new Set()) }
+  const changeFilters = (next: PurchaseFilters) => { setFilters(next); setPage(1); setSelected(emptyPurchaseSelection()) }
   const chooseFile = (file?: File) => { if (!file) return; void run('Validando Excel…', async () => {
     const result = await previewPurchases(file)
     if (!mounted.current) return
     setPreview({ file, rows: result }); setPreviewSelected(new Set(result.filter(row => !row.errors.length).map(row => row.rowIndex)))
   }) }
   const download = (format: 'excel' | 'xml' | 'pdf' | 'both') => void run(downloadLabels[format], async () => {
-    if (!selected.size) throw new Error('Selecciona al menos una compra.')
+    if (!selectedCount) throw new Error('Selecciona al menos una compra.')
+    const ids = selected.all ? (await allPurchaseIds(filters)).filter(id => !selected.ids.has(id)) : [...selected.ids]
+    if (!mounted.current) return
+    if (!ids.length) throw new Error('No hay compras seleccionadas con los filtros actuales.')
     if (format === 'excel') {
       const units = await fetchUnitMeasures()
       const documents = []
-      for (const id of selected) {
+      for (const id of ids) {
         if (!mounted.current) return
         const document = await purchaseDocument(id, false)
         if (!mounted.current) return
         documents.push(document.detail)
-        setOperationProgress({ processed: documents.length, total: selected.size, label: 'facturas preparadas' })
+        setOperationProgress({ processed: documents.length, total: ids.length, label: 'facturas preparadas' })
         await allowLoadingPaint()
       }
       if (!mounted.current) return
@@ -150,7 +155,7 @@ function PurchasesContent({ companyNit }: { companyNit: string }) {
     }
     const renderer = format !== 'xml' ? await import('../utils/purchaseInvoicePdf') : null
     let processed = 0
-    for (const id of selected) {
+    for (const id of ids) {
       if (!mounted.current) return
       const document = await purchaseDocument(id, format !== 'pdf')
       if (!mounted.current) return
@@ -160,14 +165,14 @@ function PurchasesContent({ companyNit }: { companyNit: string }) {
         addFile(`${name}.xml`, new TextEncoder().encode(document.xml))
       }
       if (renderer) addFile(`${name}.pdf`, new Uint8Array(await (await renderer.generatePurchaseInvoicePdfBlob(document.detail)).arrayBuffer()))
-      if (mounted.current) setOperationProgress({ processed: ++processed, total: selected.size, label: 'facturas preparadas' })
+      if (mounted.current) setOperationProgress({ processed: ++processed, total: ids.length, label: 'facturas preparadas' })
       await allowLoadingPaint()
     }
     if (!mounted.current) return
     setBusy('Generando tu archivo ZIP…')
     await allowLoadingPaint()
     if (mounted.current) triggerBrowserDownload(buildPurchasesZip(files), 'compras.zip')
-  }, { total: selected.size, label: 'facturas preparadas' })
+  }, { total: selectedCount, label: 'facturas preparadas' })
   if (!enabled) return <main className="my-purchases"><PageHeader title="Tu token" /><ErrorMessage message="Esta empresa no tiene habilitado Tu token. Solicita a administración que asigne el plan." /></main>
   return <main className="my-purchases" inert={Boolean(activeJob || busy)}>
     <PageHeader title="Tu token" description="Consulta tus facturas y descarga su detalle en Excel o sus archivos en un ZIP." actions={<Button disabled={Boolean(busy) || loading || !account?.configured || account.expired || jobs.some(job => job.status !== 'DONE')} onClick={() => fileInput.current?.click()}>Cargar Excel DIAN</Button>} />
@@ -179,25 +184,20 @@ function PurchasesContent({ companyNit }: { companyNit: string }) {
     {account && !account.configured && <p className="my-purchases__notice">Administración debe configurar el token de NextPyme de la empresa para consultar las facturas.</p>}
     <section className="my-purchases__card">
       <form className="my-purchases__filters" onSubmit={event => event.preventDefault()}>
-        <label>Buscar factura o proveedor<input value={search} disabled={Boolean(busy)} onChange={event => { setSearch(event.target.value); setSelected(new Set()); setPage(1) }} placeholder="Número, nombre o NIT" /></label>
+        <label>Buscar factura o proveedor<input value={search} disabled={Boolean(busy)} onChange={event => { setSearch(event.target.value); setSelected(emptyPurchaseSelection()); setPage(1) }} placeholder="Número, nombre o NIT" /></label>
         <label>Desde<input type="date" value={filters.from} disabled={Boolean(busy)} onChange={event => changeFilters({ ...filters, from: event.target.value })} /></label>
         <label>Hasta<input type="date" value={filters.to} disabled={Boolean(busy)} onChange={event => changeFilters({ ...filters, to: event.target.value })} /></label>
       </form>
-      <div className="my-purchases__actions"><span>{total} facturas · {selected.size} seleccionadas</span>
-        <Button variant="outline" disabled={Boolean(busy) || loading || !total || search !== filters.search} onClick={() => void run('Seleccionando todas las facturas…', async () => {
-          const ids = await allPurchaseIds(filters, (processed, count) => {
-            if (mounted.current) setOperationProgress({ processed, total: count, label: 'facturas seleccionadas' })
-          }, () => mounted.current)
-          if (mounted.current) setSelected(ids)
-        })}>Seleccionar todas ({total})</Button>
-        {selected.size > 0 && <Button variant="outline" disabled={Boolean(busy)} onClick={() => setSelected(new Set())}>Quitar selección</Button>}
-        <Button disabled={!selected.size || Boolean(busy)} onClick={() => download('excel')}>Excel detallado</Button>
-        <Button variant="outline" disabled={!selected.size || Boolean(busy)} onClick={() => download('pdf')}>PDF</Button>
-        <Button variant="outline" disabled={!selected.size || Boolean(busy)} onClick={() => download('xml')}>XML</Button>
-        <Button variant="outline" disabled={!selected.size || Boolean(busy)} onClick={() => download('both')}>PDF + XML</Button>
+      <div className="my-purchases__actions"><span>{total} facturas · {selectedCount} seleccionadas</span>
+        <Button variant="outline" disabled={Boolean(busy) || loading || !total || search !== filters.search} onClick={() => setSelected({ all: true, ids: new Set() })}>Seleccionar todas ({total})</Button>
+        {selectedCount > 0 && <Button variant="outline" disabled={Boolean(busy)} onClick={() => setSelected(emptyPurchaseSelection())}>Quitar selección</Button>}
+        <Button disabled={!selectedCount || Boolean(busy)} onClick={() => download('excel')}>Excel detallado</Button>
+        <Button variant="outline" disabled={!selectedCount || Boolean(busy)} onClick={() => download('pdf')}>PDF</Button>
+        <Button variant="outline" disabled={!selectedCount || Boolean(busy)} onClick={() => download('xml')}>XML</Button>
+        <Button variant="outline" disabled={!selectedCount || Boolean(busy)} onClick={() => download('both')}>PDF + XML</Button>
       </div>
-      {loading && !rows.length ? <LoadingIndicator message="Cargando compras…" /> : <div className="my-purchases__table"><table><thead><tr><th><input ref={header} type="checkbox" aria-label="Seleccionar todas las facturas de esta página" disabled={!rows.length || Boolean(busy)} checked={rows.length > 0 && pageSelected === rows.length} onChange={event => { const next = new Set(selected); rows.forEach(row => event.target.checked ? next.add(row.id) : next.delete(row.id)); setSelected(next) }} /></th><th>Factura</th><th>Proveedor</th><th>Fecha</th><th>Total factura</th></tr></thead><tbody>
-        {rows.map(row => <tr key={row.id}><td><input type="checkbox" aria-label={`Seleccionar factura ${row.invoice_number ?? row.cufe}`} checked={selected.has(row.id)} disabled={Boolean(busy)} onChange={event => { const next = new Set(selected); if (event.target.checked) next.add(row.id); else next.delete(row.id); setSelected(next) }} /></td><td>{row.invoice_number || 'Sin número'}</td><td>{row.supplier_name}<small>NIT {row.supplier_nit}</small></td><td>{row.issue_date?.slice(0, 10) || '—'}</td><td>${Number(row.total).toLocaleString('es-CO')} {row.currency || 'COP'}</td></tr>)}
+      {loading && !rows.length ? <LoadingIndicator message="Cargando compras…" /> : <div className="my-purchases__table"><table><thead><tr><th><input ref={header} type="checkbox" aria-label="Seleccionar todas las facturas de esta página" disabled={!rows.length || Boolean(busy)} checked={rows.length > 0 && pageSelected === rows.length} onChange={event => setSelected(changePurchaseSelection(selected, rows.map(row => row.id), event.target.checked))} /></th><th>Factura</th><th>Proveedor</th><th>Fecha</th><th>Total factura</th></tr></thead><tbody>
+        {rows.map(row => <tr key={row.id}><td><input type="checkbox" aria-label={`Seleccionar factura ${row.invoice_number ?? row.cufe}`} checked={isPurchaseSelected(selected, row.id)} disabled={Boolean(busy)} onChange={event => setSelected(changePurchaseSelection(selected, [row.id], event.target.checked))} /></td><td>{row.invoice_number || 'Sin número'}</td><td>{row.supplier_name}<small>NIT {row.supplier_nit}</small></td><td>{row.issue_date?.slice(0, 10) || '—'}</td><td>${Number(row.total).toLocaleString('es-CO')} {row.currency || 'COP'}</td></tr>)}
         {!rows.length && <tr><td colSpan={5}>No hay compras con estos filtros. Carga el Excel de facturas recibidas de la DIAN para empezar.</td></tr>}
       </tbody></table></div>}
       {shouldShowTablePagination(total, 20) && <div className="my-purchases__pagination"><Button variant="outline" disabled={page === 1 || loading || Boolean(busy)} onClick={() => setPage(value => value - 1)}>Anterior</Button><span>{page} / {Math.ceil(total / 20)}</span><Button variant="outline" disabled={page * 20 >= total || loading || Boolean(busy)} onClick={() => setPage(value => value + 1)}>Siguiente</Button></div>}

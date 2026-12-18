@@ -7,20 +7,8 @@ export interface PurchasePreviewRow { rowIndex: number; cufe: string; issuerName
 export interface PurchaseJob { id: string; status: 'PENDING' | 'RUNNING' | 'DONE'; rows: PurchasePreviewRow[] }
 export const purchasesStatus = async () => (await apiClient.get<PurchaseAccount>('/purchases/status')).data
 export const listPurchases = async (filters: PurchaseFilters, page = 1) => (await apiClient.get<{ items: PurchaseRow[]; total: number; page: number; limit: number }>('/purchases', { params: { ...filters, page } })).data
-/** Recorre todo el resultado filtrado, sin limitarlo al tamaño de página ni al lote de importación. */
-export async function allPurchaseIds(filters: PurchaseFilters, onProgress?: (selected: number, total: number) => void, isActive = () => true) {
-  const ids = new Set<string>()
-  for (let page = 1; isActive(); page++) {
-    const result = await listPurchases(filters, page)
-    if (!isActive()) return ids
-    const previousSize = ids.size
-    result.items.forEach(row => ids.add(row.id))
-    onProgress?.(ids.size, result.total)
-    if (result.page * result.limit >= result.total) return ids
-    if (result.page !== page || !result.items.length || ids.size === previousSize) throw new Error('La lista de compras cambió. Actualiza e intenta seleccionar todas de nuevo.')
-  }
-  return ids
-}
+/** Solo al descargar: resolver todos los IDs filtrados en una petición. */
+export const allPurchaseIds = async (filters: PurchaseFilters) => (await apiClient.get<{ ids: string[] }>('/purchases/ids', { params: filters })).data.ids
 export const purchaseJobs = async () => (await apiClient.get<PurchaseJob[]>('/purchases/jobs')).data
 export const purchaseDocument = async (id: string, includeXml = true) => (await apiClient.get<{ id: string; detail: PurchaseInvoiceDownload; xml: string | null }>(`/purchases/${encodeURIComponent(id)}`, { params: { includeXml } })).data
 export async function previewPurchases(file: File) {

@@ -96,7 +96,32 @@ describe('descargas de Tu token', () => {
     expect(book.Sheets['Detalle de compras'].T2).toBeUndefined()
     expect(book.Sheets['Detalle de compras'].U2).toBeUndefined()
   })
-  it('conserva un solo par de columnas con un valor numérico cuando hay un único impuesto adicional', () => {
+  it('crea todos los grupos adicionales aunque los impuestos aparezcan en la última factura', () => {
+    const taxes = [
+      { type: 'ICUI', percentage: 20, amount: 40 },
+      { type: 'IBUA', percentage: null, amount: 5.1256 },
+      { type: 'Otra tasa XML', percentage: 2.5, amount: 5 },
+    ]
+    const data = writeDetailedPurchasesWorkbook(buildDetailedPurchasesWorkbook([
+      invoice,
+      { ...invoice, invoiceNumber: 'FV-2', items: [{ ...invoice.items[0], taxes }] },
+    ]))
+    const sheet = XLSX.read(data, { type: 'array', cellNF: true }).Sheets['Detalle de compras']
+    const rows = XLSX.utils.sheet_to_json<(string | number | null)[]>(sheet, { header: 1, defval: null })
+    const headers = rows[0]
+    taxes.forEach((tax, index) => {
+      const suffix = index ? ` ${index + 1}` : ''
+      const column = headers.indexOf(`Nombre del otro impuesto${suffix}`)
+      expect(headers.slice(column, column + 3)).toEqual([
+        `Nombre del otro impuesto${suffix}`, `Porcentaje del otro impuesto${suffix} (%)`, `Valor del otro impuesto${suffix}`,
+      ])
+      expect(rows[3].slice(column, column + 3)).toEqual([tax.type, tax.percentage, tax.amount])
+      expect(rows[1].slice(column, column + 3)).toEqual([null, null, null])
+      expect(sheet[XLSX.utils.encode_cell({ r: 3, c: column + 2 })].z).toContain('"$"')
+    })
+    expect(rows[3][headers.indexOf('Total factura (global)')]).toBe(invoice.total)
+  })
+  it('conserva un solo grupo de columnas con un valor numérico cuando hay un único impuesto adicional', () => {
     const book = buildDetailedPurchasesWorkbook([{ ...invoice, items: [{ ...invoice.items[0], taxes: [{ type: 'ICUI', percentage: 0, amount: 0 }] }] }])
     const sheet = book.Sheets['Detalle de compras']
     expect(sheet.S2.v).toBe('ICUI')
