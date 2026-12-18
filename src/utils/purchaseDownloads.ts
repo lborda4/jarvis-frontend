@@ -9,7 +9,9 @@ const SEPARATE_ITEM_TAXES = new Set([
   'IMPUESTO NACIONAL DE CONSUMO', 'IMPUESTO AL CONSUMO',
 ])
 
-function isOtherItemTax(type: string) {
+function isOtherItemTax(type: string, dianTaxCode?: string) {
+  // El código del XML prevalece sobre nombres libres o abreviados del emisor.
+  if (dianTaxCode?.trim()) return !['01', '04'].includes(dianTaxCode.trim())
   const normalized = type.normalize('NFD').replace(/\p{M}/gu, '').trim().replace(/\s+/g, ' ').toUpperCase()
   return !SEPARATE_ITEM_TAXES.has(normalized)
 }
@@ -32,16 +34,16 @@ export function buildDetailedPurchasesWorkbook(documents: PurchaseInvoiceDownloa
     const code = value?.trim().toUpperCase()
     return code ? unitNames.get(code) || `Unidad no identificada (${code})` : null
   }
-  const otherTaxes = (item: PurchaseInvoiceDownload['items'][number]) => item.taxes?.filter(tax => isOtherItemTax(tax.type)) ?? []
+  const otherTaxes = (item: PurchaseInvoiceDownload['items'][number]) => item.taxes?.filter(tax => isOtherItemTax(tax.type, tax.dianTaxCode)) ?? []
   const otherTaxCount = documents.reduce((count, doc) => doc.items.reduce((max, item) => Math.max(max, otherTaxes(item).length), count), 1)
   const otherTaxHeaders = Array.from({ length: otherTaxCount }, (_, index) => {
     const suffix = index ? ` ${index + 1}` : ''
-    return [`Nombre del otro impuesto${suffix}`, `Valor del otro impuesto${suffix}`]
+    return [`Nombre del otro impuesto${suffix}`, `Porcentaje del otro impuesto${suffix} (%)`, `Valor del otro impuesto${suffix}`]
   }).flat()
   const rows: (string | number | null | XLSX.CellObject)[][] = [[
     'CUFE', 'Factura', 'Fecha emisión', 'NIT proveedor', 'Proveedor', 'Moneda',
     'Ítem', 'Código', 'Descripción', 'Unidad', 'Cantidad', 'Valor unitario', 'Descuento ítem', 'Recargo ítem',
-    'IVA ítem (%)', 'IVA ítem (valor)', 'INC ítem (valor)', ...otherTaxHeaders, 'Total ítem (según XML)',
+    'IVA ítem (%)', 'IVA ítem (valor)', 'INC ítem (%)', 'INC ítem (valor)', ...otherTaxHeaders, 'Total ítem (según XML)',
     'Subtotal factura (global)', 'IVA factura (global)', 'Retenciones factura (global)', 'Total factura (global)',
   ]]
   for (const doc of documents) {
@@ -51,20 +53,47 @@ export function buildDetailedPurchasesWorkbook(documents: PurchaseInvoiceDownloa
       rows.push([
         doc.cufe, doc.invoiceNumber, excelIssueDate(doc.issueDate), doc.issuer.documentNumber, doc.issuer.name, doc.currency,
         index + 1, item.code, item.description, unitName(item.unitCode), item.quantity, item.unitValue, item.discount,
-        item.surcharge ?? null, item.ivaPercentage, item.ivaAmount ?? null, item.incAmount ?? null,
-        ...Array.from({ length: otherTaxCount }, (_, taxIndex) => [taxes[taxIndex]?.type ?? null, taxes[taxIndex]?.amount ?? null]).flat(), item.total,
+        item.surcharge ?? null, item.ivaPercentage, item.ivaAmount ?? null, item.incPercentage ?? null, item.incAmount ?? null,
+        ...Array.from({ length: otherTaxCount }, (_, taxIndex) => [taxes[taxIndex]?.type ?? null, taxes[taxIndex]?.percentage ?? null, taxes[taxIndex]?.amount ?? null]).flat(), item.total,
         doc.subtotal, doc.iva, doc.withholdings.map(tax => `${tax.name}: ${tax.amount ?? ''}`).join('; '), doc.total,
       ])
     }
   }
   const sheet = XLSX.utils.aoa_to_sheet(rows)
+  const moneyHeaders = new Set([
+    'Valor unitario', 'Descuento ítem', 'Recargo ítem', 'IVA ítem (valor)', 'INC ítem (valor)',
+    'Total ítem (según XML)', 'Subtotal factura (global)', 'IVA factura (global)', 'Total factura (global)',
+  ])
+  const moneyColumns = rows[0].flatMap((header, column) => typeof header === 'string'
+    && (moneyHeaders.has(header) || header.startsWith('Valor del otro impuesto')) ? [column] : [])
+  for (let row = 1; row < rows.length; row++) {
+    const currency = String(rows[row][5] ?? '').trim().toUpperCase()
+    const symbol = currency === 'COP' ? '$' : /^[A-Z]{3}$/.test(currency) ? currency : '$'
+    for (const column of moneyColumns) {
+      const cell = sheet[XLSX.utils.encode_cell({ r: row, c: column })]
+      // Solo presentación: conservar el importe original, incluso si trae más de dos decimales.
+      if (cell?.t === 'n') cell.z = `"${symbol}" #,##0.00;-"${symbol}" #,##0.00`
+    }
+  }
   sheet['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length - 1, c: rows[0].length - 1 } }) }
   sheet['!cols'] = rows[0].map(header => ({ wch: typeof header === 'string' && (['CUFE', 'Descripción', 'Retenciones factura (global)'].includes(header) || header.startsWith('Nombre del otro impuesto')) ? 44 : 22 }))
-  const notes = XLSX.utils.aoa_to_sheet([['Detalle de compras'], ['Cada fila corresponde a un ítem del XML original.'], ['Los campos globales se repiten para identificar la factura: no deben sumarse por ítem.'], ['Los valores se conservan en la moneda y con la precisión del XML.']])
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, sheet, 'Detalle de compras')
-  XLSX.utils.book_append_sheet(book, notes, 'Cómo leer el detalle')
   return book
+}
+
+/** xlsx-js-style no serializa paneles inmovilizados: añadirlos al XML del archivo final. */
+export function writeDetailedPurchasesWorkbook(book: XLSX.WorkBook): ArrayBuffer {
+  const archive = CFB.read(new Uint8Array(XLSX.write(book, { type: 'array', bookType: 'xlsx' })), { type: 'buffer' })
+  const path = '/xl/worksheets/sheet1.xml'
+  const entry = CFB.find(archive, path)
+  if (!entry?.content) throw new Error('No se encontró la hoja de detalle de compras.')
+  const xml = new TextDecoder().decode(new Uint8Array(entry.content))
+  const views = /<sheetViews\b[^>]*>[\s\S]*?<\/sheetViews>/
+  if (!views.test(xml)) throw new Error('No se pudo inmovilizar la fila de encabezados.')
+  const frozenViews = '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews>'
+  CFB.utils.cfb_add(archive, path, new TextEncoder().encode(xml.replace(views, frozenViews)))
+  return new Uint8Array(CFB.write(archive, { type: 'buffer', fileType: 'zip', compression: true })).buffer
 }
 export function purchaseArchiveName(
   document: Pick<PurchaseInvoiceDownload, 'invoiceNumber' | 'prefix' | 'issuer' | 'buyer'>,

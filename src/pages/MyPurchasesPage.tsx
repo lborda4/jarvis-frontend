@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useIntegrationSetup } from '../context/IntegrationSetupContext'
 import { useAuth } from '../context/AuthContext'
-import { purchasesStatus, listPurchases, purchaseJobs, purchaseDocument, previewPurchases, importPurchases, type PurchaseAccount, type PurchaseRow, type PurchaseJob, type PurchasePreviewRow, type PurchaseFilters } from '../services/purchasesService'
+import { purchasesStatus, listPurchases, allPurchaseIds, purchaseJobs, purchaseDocument, previewPurchases, importPurchases, type PurchaseAccount, type PurchaseRow, type PurchaseJob, type PurchasePreviewRow, type PurchaseFilters } from '../services/purchasesService'
 import { getApiErrorMessage } from '../services/apiClient'
 import { shouldShowTablePagination } from '../utils/tablePagination'
-import { buildDetailedPurchasesWorkbook, buildPurchasesZip, purchaseArchiveName } from '../utils/purchaseDownloads'
+import { buildDetailedPurchasesWorkbook, writeDetailedPurchasesWorkbook, buildPurchasesZip, purchaseArchiveName } from '../utils/purchaseDownloads'
 import { triggerBrowserDownload } from '../utils/downloadFile'
 import { purchaseJobProgress } from '../utils/purchaseJobProgress'
 import { fetchUnitMeasures } from '../services/productService'
@@ -121,7 +121,6 @@ function PurchasesContent({ companyNit }: { companyNit: string }) {
   }) }
   const download = (format: 'excel' | 'xml' | 'pdf' | 'both') => void run(downloadLabels[format], async () => {
     if (!selected.size) throw new Error('Selecciona al menos una compra.')
-    if (selected.size > 200) throw new Error('Puedes descargar hasta 200 compras por lote. Ajusta los filtros o la selección.')
     if (format === 'excel') {
       const units = await fetchUnitMeasures()
       const documents = []
@@ -133,12 +132,11 @@ function PurchasesContent({ companyNit }: { companyNit: string }) {
         setOperationProgress({ processed: documents.length, total: selected.size, label: 'facturas preparadas' })
         await allowLoadingPaint()
       }
-      const XLSX = (await import('xlsx-js-style')).default
       if (!mounted.current) return
       setBusy('Generando tu archivo Excel…')
       await allowLoadingPaint()
       if (!mounted.current) return
-      const data = XLSX.write(buildDetailedPurchasesWorkbook(documents, units), { type: 'array', bookType: 'xlsx' })
+      const data = writeDetailedPurchasesWorkbook(buildDetailedPurchasesWorkbook(documents, units))
       triggerBrowserDownload(new Blob([data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'detalle-compras.xlsx')
       return
     }
@@ -186,11 +184,13 @@ function PurchasesContent({ companyNit }: { companyNit: string }) {
         <label>Hasta<input type="date" value={filters.to} disabled={Boolean(busy)} onChange={event => changeFilters({ ...filters, to: event.target.value })} /></label>
       </form>
       <div className="my-purchases__actions"><span>{total} facturas · {selected.size} seleccionadas</span>
-        <Button variant="outline" disabled={Boolean(busy) || loading || !total || total > 200} onClick={() => void run('Seleccionando…', async () => {
-          const ids = new Set<string>(); let current = 1
-          do { const result = await listPurchases(filters, current); result.items.forEach(row => ids.add(row.id)); if (current * result.limit >= result.total) break; current++ } while (current <= 10)
+        <Button variant="outline" disabled={Boolean(busy) || loading || !total || search !== filters.search} onClick={() => void run('Seleccionando todas las facturas…', async () => {
+          const ids = await allPurchaseIds(filters, (processed, count) => {
+            if (mounted.current) setOperationProgress({ processed, total: count, label: 'facturas seleccionadas' })
+          }, () => mounted.current)
           if (mounted.current) setSelected(ids)
-        })}>Seleccionar todas{total > 200 ? ' (máx. 200)' : ''}</Button>
+        })}>Seleccionar todas ({total})</Button>
+        {selected.size > 0 && <Button variant="outline" disabled={Boolean(busy)} onClick={() => setSelected(new Set())}>Quitar selección</Button>}
         <Button disabled={!selected.size || Boolean(busy)} onClick={() => download('excel')}>Excel detallado</Button>
         <Button variant="outline" disabled={!selected.size || Boolean(busy)} onClick={() => download('pdf')}>PDF</Button>
         <Button variant="outline" disabled={!selected.size || Boolean(busy)} onClick={() => download('xml')}>XML</Button>

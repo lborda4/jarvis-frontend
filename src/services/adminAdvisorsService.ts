@@ -19,6 +19,6 @@ export async function sendAdvisorAccess(id: string): Promise<AdvisorAccessDelive
 export async function assignAdvisorClient(id: string, companyId: string, remove = false, expectedAdvisorId?: string | null): Promise<{ advisor: AdminAdvisor }> {
   const path = `${endpoint}/${encodeURIComponent(id)}/clients/${encodeURIComponent(companyId)}`
   const response = remove ? await apiClient.delete(path) : await apiClient.post(path, { expectedAdvisorId })
-  for (const prefix of ['admin:advisors', 'admin:companies', 'admin:company-details', 'advisor:dashboard']) invalidateQueryCache(prefix)
+  for (const prefix of ['admin:advisors', 'admin:companies', 'admin:company-details', 'advisor:dashboard', 'advisor:commissions']) invalidateQueryCache(prefix)
   return response.data
 }

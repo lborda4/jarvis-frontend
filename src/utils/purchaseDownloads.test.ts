@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import XLSX from 'xlsx-js-style'
 import * as CFB from 'cfb'
-import { buildDetailedPurchasesWorkbook, buildPurchasesZip, purchaseArchiveName } from './purchaseDownloads'
+import { buildDetailedPurchasesWorkbook, writeDetailedPurchasesWorkbook, buildPurchasesZip, purchaseArchiveName } from './purchaseDownloads'
 import type { PurchaseInvoiceDownload } from '../types/electronicDocument'
 const invoice = {
   cufe: 'a'.repeat(96), invoiceNumber: 'FV-1', issueDate: '2026-12-01', currency: 'COP',
@@ -13,10 +13,50 @@ const invoice = {
   ], subtotal: 250, iva: 38, total: 288, withholdings: [],
 } as unknown as PurchaseInvoiceDownload
 describe('descargas de Tu token', () => {
+  it('da formato de moneda a importes y totales sin redondear los datos ni formatear cantidades y porcentajes como dinero', () => {
+    const doc = { ...invoice, items: [{ ...invoice.items[0], unitValue: 12345.6789, discount: -1000.25, surcharge: 0,
+      incPercentage: 8, incAmount: 16, taxes: [{ type: 'ICUI', percentage: 20, amount: 2634.4526 }],
+    }] }
+    const book = XLSX.read(writeDetailedPurchasesWorkbook(buildDetailedPurchasesWorkbook([doc])), { type: 'array', cellNF: true })
+    const sheet = book.Sheets['Detalle de compras']
+    const headers = XLSX.utils.sheet_to_json<string[]>(sheet, { header: 1 })[0]
+    for (const header of ['Valor unitario', 'Descuento ítem', 'Recargo ítem', 'IVA ítem (valor)', 'INC ítem (valor)',
+      'Valor del otro impuesto', 'Total ítem (según XML)', 'Subtotal factura (global)', 'IVA factura (global)', 'Total factura (global)']) {
+      const cell = sheet[XLSX.utils.encode_cell({ r: 1, c: headers.indexOf(header) })]
+      expect(cell.t).toBe('n')
+      expect(cell.z).toBe('"$" #,##0.00;-"$" #,##0.00')
+    }
+    expect(sheet.L2.v).toBe(12345.6789)
+    expect(sheet.L2.w).toBe('$ 12,345.68')
+    expect(sheet.M2.w).toBe('-$ 1,000.25')
+    expect(sheet.N2.w).toBe('$ 0.00')
+    expect(sheet.U2.v).toBe(2634.4526)
+    for (const address of ['G2', 'K2', 'O2', 'Q2', 'T2']) expect(sheet[address].z).not.toContain('$')
+    expect(sheet.C2.z).toBe('dd/mm/yyyy')
+  })
+  it('identifica la moneda original de las facturas extranjeras en el formato de los importes', () => {
+    const sheet = buildDetailedPurchasesWorkbook([{ ...invoice, currency: 'USD' }]).Sheets['Detalle de compras']
+    expect(sheet.L2.z).toBe('"USD" #,##0.00;-"USD" #,##0.00')
+  })
+  it('inmoviliza solo la primera fila en el archivo final y conserva datos, fechas y filtros', () => {
+    const data = writeDetailedPurchasesWorkbook(buildDetailedPurchasesWorkbook([invoice]))
+    const archive = CFB.read(new Uint8Array(data), { type: 'buffer' })
+    const xml = new TextDecoder().decode(new Uint8Array(CFB.find(archive, '/xl/worksheets/sheet1.xml')!.content!))
+    expect(xml).toContain('<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>')
+    expect(xml).not.toContain('xSplit=')
+    expect(xml).toContain('<selection pane="bottomLeft" activeCell="A2" sqref="A2"/>')
+    const book = XLSX.read(data, { type: 'array', cellNF: true })
+    expect(book.SheetNames).toEqual(['Detalle de compras'])
+    const sheet = book.Sheets['Detalle de compras']
+    expect(sheet.I2.v).toBe('Producto A')
+    expect(sheet.K2).toMatchObject({ t: 'n', v: 2 })
+    expect(sheet.C2.z).toBe('dd/mm/yyyy')
+    expect(sheet['!autofilter']?.ref).toBeDefined()
+  })
   it('genera un Excel real con todos los ítems, importes numéricos y campos globales diferenciados', () => {
     const original = buildDetailedPurchasesWorkbook([invoice])
     const book = XLSX.read(XLSX.write(original, { type: 'array', bookType: 'xlsx' }), { type: 'array' })
-    expect(book.SheetNames).toEqual(['Detalle de compras', 'Cómo leer el detalle'])
+    expect(book.SheetNames).toEqual(['Detalle de compras'])
     const rows = XLSX.utils.sheet_to_json<(string | number)[]>(book.Sheets['Detalle de compras'], { header: 1 })
     expect(rows).toHaveLength(3)
     expect(rows[0]).toContain('Total factura (global)')
@@ -29,34 +69,52 @@ describe('descargas de Tu token', () => {
     expect(() => buildDetailedPurchasesWorkbook([{ ...invoice, items: [] }])).toThrow('no tiene detalle')
   })
   it('separa IVA e INC de los otros impuestos del ítem sin modificar sus valores', () => {
-    const book = buildDetailedPurchasesWorkbook([{ ...invoice, items: [{ ...invoice.items[0], ivaAmount: 38, incAmount: 16,
-      taxes: [{ type: 'IVA', amount: 38 }, { type: 'INC', amount: 16 }, { type: 'IBUA', amount: 10 }, { type: 'ICUI', amount: 20 }],
+    const book = buildDetailedPurchasesWorkbook([{ ...invoice, items: [{ ...invoice.items[0], ivaAmount: 38, incPercentage: 8, incAmount: 16,
+      taxes: [{ type: 'IVA', amount: 38 }, { type: 'INC', amount: 16 }, { type: 'IBUA', amount: 10 }, { type: 'ICUI', percentage: 20, amount: 20 }],
     }] }])
     const exported = XLSX.read(XLSX.write(book, { type: 'array', bookType: 'xlsx' }), { type: 'array' })
     const sheet = exported.Sheets['Detalle de compras']
     expect(sheet.P2.v).toBe(38)
-    expect(sheet.Q2.v).toBe(16)
-    expect(sheet.R1.v).toBe('Nombre del otro impuesto')
-    expect(sheet.S1.v).toBe('Valor del otro impuesto')
-    expect(sheet.R2.v).toBe('IBUA')
-    expect(sheet.S2).toMatchObject({ t: 'n', v: 10 })
-    expect(sheet.T2.v).toBe('ICUI')
-    expect(sheet.U2).toMatchObject({ t: 'n', v: 20 })
-    expect(sheet.V2.v).toBe(invoice.items[0].total)
+    expect(sheet.Q1.v).toBe('INC ítem (%)')
+    expect(sheet.Q2).toMatchObject({ t: 'n', v: 8 })
+    expect(sheet.R2.v).toBe(16)
+    expect(sheet.S1.v).toBe('Nombre del otro impuesto')
+    expect(sheet.T1.v).toBe('Porcentaje del otro impuesto (%)')
+    expect(sheet.U1.v).toBe('Valor del otro impuesto')
+    expect(sheet.S2.v).toBe('IBUA')
+    expect(sheet.T2).toBeUndefined()
+    expect(sheet.U2).toMatchObject({ t: 'n', v: 10 })
+    expect(sheet.V2.v).toBe('ICUI')
+    expect(sheet.W2).toMatchObject({ t: 'n', v: 20 })
+    expect(sheet.X2).toMatchObject({ t: 'n', v: 20 })
+    expect(sheet.Y2.v).toBe(invoice.items[0].total)
     expect(XLSX.utils.sheet_to_json(sheet)).toHaveLength(1)
   })
   it.each(['IVA', ' inc ', '01', '04', 'Impuesto sobre las ventas', 'Impuesto nacional al consumo'])('deja Otros impuestos vacío cuando el XML solo trae %s', type => {
     const book = buildDetailedPurchasesWorkbook([{ ...invoice, items: [{ ...invoice.items[0], taxes: [{ type, amount: 0 }] }] }])
-    expect(book.Sheets['Detalle de compras'].R2).toBeUndefined()
     expect(book.Sheets['Detalle de compras'].S2).toBeUndefined()
+    expect(book.Sheets['Detalle de compras'].T2).toBeUndefined()
+    expect(book.Sheets['Detalle de compras'].U2).toBeUndefined()
   })
   it('conserva un solo par de columnas con un valor numérico cuando hay un único impuesto adicional', () => {
-    const book = buildDetailedPurchasesWorkbook([{ ...invoice, items: [{ ...invoice.items[0], taxes: [{ type: 'ICUI', amount: 0 }] }] }])
+    const book = buildDetailedPurchasesWorkbook([{ ...invoice, items: [{ ...invoice.items[0], taxes: [{ type: 'ICUI', percentage: 0, amount: 0 }] }] }])
     const sheet = book.Sheets['Detalle de compras']
-    expect(sheet.R2.v).toBe('ICUI')
-    expect(sheet.S2).toMatchObject({ t: 'n', v: 0 })
-    expect(sheet.T1.v).toBe('Total ítem (según XML)')
-    expect(sheet.T2.v).toBe(invoice.items[0].total)
+    expect(sheet.S2.v).toBe('ICUI')
+    expect(sheet.T2).toMatchObject({ t: 'n', v: 0 })
+    expect(sheet.U2).toMatchObject({ t: 'n', v: 0 })
+    expect(sheet.V1.v).toBe('Total ítem (según XML)')
+    expect(sheet.V2.v).toBe(invoice.items[0].total)
+  })
+  it('homologa por código antes que por nombre y conserva nombres desconocidos sin inventar tarifas', () => {
+    const book = buildDetailedPurchasesWorkbook([{ ...invoice, items: [{ ...invoice.items[0], taxes: [
+      { type: 'Nombre libre de consumo', dianTaxCode: '04', percentage: 8, amount: 8 },
+      { type: 'IVA', dianTaxCode: 'ZZ', amount: 4.125 },
+    ] }] }])
+    const sheet = book.Sheets['Detalle de compras']
+    expect(sheet.S2.v).toBe('IVA')
+    expect(sheet.T2).toBeUndefined()
+    expect(sheet.U2.v).toBe(4.125)
+    expect(sheet.V1.v).toBe('Total ítem (según XML)')
   })
   it('exporta el nombre del catálogo de unidades en lugar del código del XML', () => {
     const units = [

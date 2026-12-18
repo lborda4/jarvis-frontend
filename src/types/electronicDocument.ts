@@ -316,6 +316,8 @@ export interface PurchaseInvoiceDownloadItem {
 }
 
 export interface PurchaseInvoiceDownloadTax {
+  dianTaxCode?: string
+  percentage?: number | null
   type: string
   amount: number
 }

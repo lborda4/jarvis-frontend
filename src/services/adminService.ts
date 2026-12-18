@@ -112,7 +112,7 @@ export async function addAdminCompanyComment(companyId: string, text: string): P
 
 export async function updateAdminCompanyProfile(companyId: string, request: { name: string; responsible: import('../types/admin').AdminCompanyResponsible | null; commercial?: string | null; advisorId?: string | null; expectedAdvisorId?: string | null; registrationEmail?: string }): Promise<import('../types/admin').AdminCompanyDetails> {
   const response = await apiClient.patch<import('../types/admin').AdminCompanyDetails>(`${ADMIN_COMPANIES_ENDPOINT}/${encodeURIComponent(companyId)}/profile`, request)
-  for (const prefix of ['admin:advisors', 'admin:companies', 'admin:company-details', 'advisor:dashboard']) invalidateQueryCache(prefix)
+  for (const prefix of ['admin:advisors', 'admin:companies', 'admin:company-details', 'advisor:dashboard', 'advisor:commissions']) invalidateQueryCache(prefix)
   return response.data
 }
 
