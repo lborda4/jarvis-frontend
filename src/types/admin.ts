@@ -39,7 +39,8 @@ export interface AdminCompanyResponsible {
 }
 
 export interface AdminPlan {
-  commissionClass?: 'BASIC' | 'PLUS' | 'PRO' | null
+  commissionClass?: 'BASIC' | 'PLUS' | 'PRO' | 'CUSTOM' | null
+  commissionPercentage?: number | null
   salePriceCop?: number | null
   commercialTerms?: {
     priceCop: number
@@ -55,6 +56,17 @@ export interface AdminPlan {
   provider: IntegrationProvider
   documentLimit: number | null
   includedDocumentTypes: ElectronicDocumentType[]
+}
+
+export interface CreateAdminPlanRequest {
+  name: string
+  product: 'JARVIS' | 'SIIGO' | 'PURCHASE_DOWNLOADS'
+  documentLimit: number | null
+  salePriceCop: number
+  commissionClass: 'BASIC' | 'PLUS' | 'PRO' | 'CUSTOM'
+  commissionPercentage?: number | null
+  includedDocumentTypes?: ElectronicDocumentType[]
+  jarvis?: Omit<NonNullable<AdminPlan['commercialTerms']>, 'priceCop'>
 }
 
 export interface AdminIntegrationItem {

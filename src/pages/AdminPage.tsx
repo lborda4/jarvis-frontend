@@ -531,10 +531,11 @@ function AdminPage() {
         {activeAdminTab === 'advisors' && <AdminAdvisors companies={companies} onCompanyAssigned={(companyId, advisorId, name) => setCompanies(current => current.map(company => company.id === companyId ? { ...company, advisorId, commercial: name } : company))} />}
       </div>
       <div id="admin-panel-plans" role="tabpanel" aria-labelledby="admin-tab-plans" hidden={activeAdminTab !== 'plans'}>
-        {activeAdminTab === 'plans' && <AdminPlans plans={plans} topUps={topUpCatalog} loading={isLoading} onUpdated={plan => {
-          setPlans(current => current.map(item => item.id === plan.id ? plan : item))
+        {/* Keep unsaved plan forms mounted when switching sections or refreshing on focus. */}
+        <AdminPlans plans={plans} topUps={topUpCatalog} loading={isLoading} onDeleted={id => setPlans(current => current.filter(plan => plan.id !== id))} onUpdated={plan => {
+          setPlans(current => current.some(item => item.id === plan.id) ? current.map(item => item.id === plan.id ? plan : item) : [...current, plan])
           setCompanies(current => current.map(company => ({ ...company, integrations: company.integrations.map(integration => integration.plan?.id === plan.id ? { ...integration, plan } : integration) })))
-        }} />}
+        }} />
       </div>
       <div id="admin-panel-bold" role="tabpanel" aria-labelledby="admin-tab-bold" hidden={activeAdminTab !== 'bold'}>
         {activeAdminTab === 'bold' && <AdminBoldSettings companies={companies} loading={isLoading} />}

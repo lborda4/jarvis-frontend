@@ -1,4 +1,5 @@
 import type {
+  CreateAdminPlanRequest,
   AdminPlan,
   AdminJarvisTopUp,
   AdminBoldCredentialsStatus,
@@ -121,10 +122,21 @@ export async function updateCompanyTracking(companyId: string, request: { commer
   return data.company
 }
 const ADMIN_PLANS_ENDPOINT = '/admin/plans'
+
+export async function deleteAdminPlan(planId: string): Promise<void> {
+  await apiClient.delete(`${ADMIN_PLANS_ENDPOINT}/${encodeURIComponent(planId)}`)
+  invalidateQueryCache('admin:plans')
+  invalidateQueryCache('advisor:catalog')
+}
+
+export async function createAdminPlan(request: CreateAdminPlanRequest): Promise<AdminPlan> {
+  const { data } = await apiClient.post<{ plan: AdminPlan }>(ADMIN_PLANS_ENDPOINT, request)
+  return data.plan
+}
 export async function fetchAdminJarvisTopUps(): Promise<{ items: AdminJarvisTopUp[] }> {
   return (await apiClient.get<{ items: AdminJarvisTopUp[] }>('/admin/jarvis/top-ups')).data
 }
-export async function updateAdminPlan(planId: string, request: { name: string; documentLimit: number | null; commissionClass?: AdminPlan['commissionClass']; salePriceCop?: number | null }): Promise<AdminPlan> {
+export async function updateAdminPlan(planId: string, request: { name: string; documentLimit: number | null; commissionClass?: AdminPlan['commissionClass']; commissionPercentage?: number | null; salePriceCop?: number | null }): Promise<AdminPlan> {
   const { data } = await apiClient.patch<{ plan: AdminPlan }>(`${ADMIN_PLANS_ENDPOINT}/${encodeURIComponent(planId)}`, request)
   return data.plan
 }

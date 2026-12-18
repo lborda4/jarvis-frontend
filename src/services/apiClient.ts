@@ -1,4 +1,5 @@
 import { invalidateBusinessReads } from './businessCacheInvalidation'
+import { isSiigoTokenPlanCode } from '../types/integration'
 import { isPanelPath } from '../utils/panelScope'
 import { radianVerificationError } from '../utils/radianVerificationError'
 import { dianRejectionError } from '../utils/dianRejectionError'
@@ -99,7 +100,7 @@ apiClient.interceptors.request.use((config) => {
     const integration = peekCachedQuery<{ providers: string[]; siigoPlanCode?: string | null }>(
       companyQueryKey(['integrations', 'providers']),
     )
-    if (integration?.siigoPlanCode === 'PURCHASE_DOWNLOADS') {
+    if (isSiigoTokenPlanCode(integration?.siigoPlanCode)) {
       throw new axios.CanceledError('Tu token no incluye causación ni conexión contable con Siigo.')
     }
     if (!getActiveCompanyId() || !integration?.providers.includes('SIIGO')) {

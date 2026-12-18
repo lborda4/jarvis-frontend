@@ -11,4 +11,9 @@ describe('modalidades de Siigo', () => {
     expect(resolveIntegrationMode(['SIIGO'])).toBe('siigo')
     expect(resolveIntegrationMode(['JARVIS'])).toBe('jarvis')
   })
+  it('reconoce los nuevos planes de Tu token sin confundir otros planes', () => {
+    expect(resolveIntegrationMode(['SIIGO'], 'PURCHASE_DOWNLOADS_CUSTOM_123')).toBe('purchases')
+    expect(resolveIntegrationMode(['SIIGO'], 'SIIGO_CUSTOM_123')).toBe('siigo')
+    expect(resolveIntegrationMode(['SIIGO'], 'PURCHASE_DOWNLOADSINVALID')).toBe('siigo')
+  })
 })

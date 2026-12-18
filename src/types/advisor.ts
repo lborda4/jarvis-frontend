@@ -3,7 +3,7 @@ export type CommissionClass = 'BASIC' | 'PLUS' | 'PRO'
 export interface AdvisorClient { tracking?: import('./admin').AdminCompanyListItem; id: string; name: string; nit: string; createdAt: string; clientStatus?: import('../utils/clientLifecycle').ClientStatus | null; paymentStatus?: 'PAID' | 'PENDING'; plans: { name: string; provider: string }[] }
 export interface AdvisorSale {
   id: string; advisorId: string; advisorName: string; companyId: string; companyName: string; companyNit: string;
-  provider: string; kind: 'PLAN' | 'TOP_UP'; productName: string; priceCop: number; commissionClass: CommissionClass;
+  provider: string; kind: 'PLAN' | 'TOP_UP'; productName: string; priceCop: number; commissionClass: CommissionClass | 'CUSTOM';
   commissionRate: number; commissionStage?: 'INITIAL' | 'RENEWAL'; commissionCop: number; createdAt: string; paidAt: string | null;
 }
 export interface CommissionReportData {

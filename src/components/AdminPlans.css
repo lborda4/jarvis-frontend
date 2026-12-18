@@ -1,5 +1,10 @@
 ﻿.admin-plans { display: grid; gap: var(--space-5); }
 .admin-plans__toolbar { display: grid; gap: var(--space-5); }
+.admin-plan-create h2 { margin-top: 0; color: var(--jarvis-navy); font-size: var(--text-2xl); font-weight: var(--font-weight-heading); }
+.admin-plan-create__fields { border: 0; padding: 0; margin: 0; display: grid; gap: var(--space-4); min-width: 0; }
+.admin-plan-create__options { border: 1px solid var(--jarvis-border); border-radius: var(--r-md); padding: var(--space-3); display: grid; gap: var(--space-2); }
+.admin-plan-create__options legend { color: var(--jarvis-navy); font-size: var(--text-sm); font-weight: var(--font-weight-label); }
+@media (max-width: 600px) { .admin-plan-create .admin-form__grid { grid-template-columns: minmax(0, 1fr); } }
 .admin-plans__heading, .admin-plans__result, .admin-plan-editor__footer { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
 .admin-plans__heading h2, .admin-plans__result h2 { margin: 0; color: var(--jarvis-navy); font-size: var(--text-2xl); font-weight: var(--font-weight-heading); }
 .admin-plans__heading p { margin: var(--space-2) 0 0; color: var(--jarvis-text-muted); font-size: var(--text-sm); }

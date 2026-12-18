@@ -1,7 +1,8 @@
 import { INTEGRATION_PROVIDER, type AdminJarvisTopUp, type AdminPlan, type CreateAdminCompanyRequest } from '../types/admin'
+import { isSiigoTokenPlanCode } from '../types/integration'
 
 export function isSiigoTokenPlan(plan?: Pick<AdminPlan, 'provider' | 'code'> | null): boolean {
-  return plan?.provider === 'SIIGO' && plan.code === 'PURCHASE_DOWNLOADS'
+  return plan?.provider === 'SIIGO' && isSiigoTokenPlanCode(plan.code)
 }
 
 export function isJarvisPortfolioPlan(plan: AdminPlan): boolean {

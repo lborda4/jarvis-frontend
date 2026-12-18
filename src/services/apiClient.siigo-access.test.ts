@@ -40,8 +40,8 @@ describe('peticiones SIIGO por empresa activa', () => {
     await apiClient.get('/integrations/providers', { adapter })
     expect(adapter).toHaveBeenCalledTimes(2)
   })
-  it('Tu token permite descargas y bloquea peticiones de causación con SIIGO activo', async () => {
-    setCachedQuery(companyQueryKey(['integrations', 'providers']), { providers: ['SIIGO'], siigoPlanCode: 'PURCHASE_DOWNLOADS' })
+  it.each(['PURCHASE_DOWNLOADS', 'PURCHASE_DOWNLOADS_CUSTOM_123'])('Tu token permite descargas y bloquea peticiones de causación con SIIGO activo (%s)', async siigoPlanCode => {
+    setCachedQuery(companyQueryKey(['integrations', 'providers']), { providers: ['SIIGO'], siigoPlanCode })
     await expect(apiClient.get('/integrations/siigo/accounts', { adapter })).rejects.toMatchObject({ code: 'ERR_CANCELED' })
     expect(adapter).not.toHaveBeenCalled()
     await apiClient.get('/purchases/status', { adapter })

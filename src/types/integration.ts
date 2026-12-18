@@ -8,12 +8,16 @@ export type IntegrationProvider =
 
 export type IntegrationMode = 'siigo' | 'jarvis' | 'purchases' | 'unknown'
 
+export function isSiigoTokenPlanCode(code?: string | null): boolean {
+  return code === 'PURCHASE_DOWNLOADS' || Boolean(code?.startsWith('PURCHASE_DOWNLOADS_'))
+}
+
 export function resolveIntegrationMode(
   providers: IntegrationProvider[],
   siigoPlanCode?: string | null,
 ): IntegrationMode {
   if (providers.includes(INTEGRATION_PROVIDER.SIIGO)) {
-    return siigoPlanCode === 'PURCHASE_DOWNLOADS' ? 'purchases' : 'siigo'
+    return isSiigoTokenPlanCode(siigoPlanCode) ? 'purchases' : 'siigo'
   }
 
   if (providers.includes(INTEGRATION_PROVIDER.JARVIS)) {
