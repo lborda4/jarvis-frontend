@@ -1,11 +1,12 @@
 import * as XLSX from 'xlsx'
 import type { PurchasePreviewRow } from '../services/purchasesService'
+import { isNotSalesInvoiceMessage, NOT_SALES_INVOICE_MESSAGE } from './purchaseImportRetry'
 
 export function buildPurchaseImportResults(rows: PurchasePreviewRow[]): ArrayBuffer {
   const status: Record<string, string> = { IMPORTED: 'Cargado', REUSED: 'Ya guardado', ERROR: 'Por revisar', RETRY: 'Reintento pendiente' }
   const data = [['Fila del Excel', 'CUFE', 'Proveedor', 'Resultado', 'Intentos', 'Detalle'], ...rows.map(row => [
     row.rowIndex, row.cufe, row.issuerName, status[row.status ?? ''] ?? 'Pendiente', row.attempts ?? 0,
-    row.error ?? row.errors.join(' '),
+    isNotSalesInvoiceMessage(row.error) ? NOT_SALES_INVOICE_MESSAGE : row.error ?? row.errors.join(' '),
   ])]
   const book = XLSX.utils.book_new()
   const sheet = XLSX.utils.aoa_to_sheet(data)

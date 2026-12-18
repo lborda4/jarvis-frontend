@@ -5,6 +5,10 @@
 .my-purchases__account strong, .my-purchases__card h2 { font-size: var(--text-xl); font-weight: var(--font-weight-heading); color: var(--jarvis-navy); }
 .my-purchases__account span, .my-purchases__help { font-size: var(--text-sm); color: var(--jarvis-text-muted); }
 .my-purchases__notice { padding: var(--space-3); border-radius: var(--r-md); color: var(--jarvis-warning); background: var(--jarvis-warning-soft); }
+.my-purchases__notice--dismissible { position: relative; }
+.my-purchases__notice--dismissible > summary { padding-right: calc(var(--space-6) + var(--space-3)); }
+.my-purchases__notice-close { position: absolute; top: var(--space-2); right: var(--space-2); width: var(--space-6); height: var(--space-6); padding: var(--space-1); }
+.my-purchases__notice-close svg { width: 100%; height: 100%; }
 .my-purchases__filters { display: grid; grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
 .my-purchases__filters label { display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--text-sm); font-weight: var(--font-weight-label); }
 .my-purchases__filters input, .my-purchases__filters select { min-width: 0; width: 100%; box-sizing: border-box; min-height: var(--control-height); padding: var(--space-2) var(--space-3); border: 1px solid var(--jarvis-border); border-radius: var(--r-control); font: inherit; color: var(--jarvis-text); background: var(--jarvis-card-bg); }
