@@ -32,7 +32,7 @@ describe('descargas de Tu token', () => {
     const taxColumn = headers.indexOf('Nombre del otro impuesto')
     const retentionColumn = headers.indexOf('Nombre retención factura (global)')
     expect(rows[1].slice(taxColumn, taxColumn + 3)).toEqual(['ICUI', 20, 40])
-    expect(rows[1].slice(retentionColumn, retentionColumn + 2)).toEqual(['ReteIVA', 5])
+    expect(rows[1].slice(retentionColumn, retentionColumn + 3)).toEqual(['ReteIVA', 15, 5])
     expect(headers).not.toContain('Nombre del otro impuesto 2')
     expect(headers).not.toContain('Nombre retención 2 factura (global)')
     expect(JSON.stringify(rows)).not.toContain('omitid')
@@ -59,11 +59,11 @@ describe('descargas de Tu token', () => {
       expect(totalCell.z).toContain('"$"')
     }
   })
-  it('separa todas las retenciones globales en pares de nombre y valor numérico con formato de moneda', () => {
+  it('crea un grupo de nombre, porcentaje y valor por cada retención global, incluso en la última factura', () => {
     const withholdings = [
-      { name: 'ReteIVA', dianTaxCode: '05', amount: 35739 },
-      { name: 'ReteFuente', dianTaxCode: '06', amount: 49084.03 },
-      { name: 'ReteICA', dianTaxCode: '07', amount: 0 },
+      { name: 'ReteIVA', dianTaxCode: '05', percentage: 15, amount: 35739 },
+      { name: 'ReteFuente', dianTaxCode: '06', percentage: 11, amount: 49084.03 },
+      { name: 'ReteICA', dianTaxCode: '07', percentage: 0, amount: 0 },
     ] as PurchaseInvoiceDownload['withholdings']
     const book = buildDetailedPurchasesWorkbook([invoice, { ...invoice, withholdings, currency: 'USD' }])
     const sheet = XLSX.read(writeDetailedPurchasesWorkbook(book), { type: 'array', cellNF: true }).Sheets['Detalle de compras']
@@ -72,22 +72,25 @@ describe('descargas de Tu token', () => {
     withholdings.forEach((tax, index) => {
       const suffix = index ? ` ${index + 1}` : ''
       const column = headers.indexOf(`Nombre retención${suffix} factura (global)`)
-      expect(headers[column + 1]).toBe(`Valor retención${suffix} factura (global)`)
-      expect(rows[1].slice(column, column + 2)).toEqual([null, null])
-      expect(rows[3].slice(column, column + 2)).toEqual([null, null])
-      expect(rows[4].slice(column, column + 2)).toEqual([tax.name, tax.amount])
-      expect(sheet[XLSX.utils.encode_cell({ r: 11, c: column + 1 })]).toMatchObject({ t: 'n', v: tax.amount, z: '"USD" #,##0.00;-"USD" #,##0.00' })
+      expect(headers.slice(column, column + 3)).toEqual([`Nombre retención${suffix} factura (global)`, `Porcentaje retención${suffix} (%)`, `Valor retención${suffix} factura (global)`])
+      expect(rows[1].slice(column, column + 3)).toEqual([null, null, null])
+      expect(rows[3].slice(column, column + 3)).toEqual([null, null, null])
+      expect(rows[4].slice(column, column + 3)).toEqual([tax.name, tax.percentage, tax.amount])
+      const percentage = sheet[XLSX.utils.encode_cell({ r: 11, c: column + 1 })]
+      expect(percentage).toMatchObject({ t: 'n', v: tax.percentage })
+      expect(percentage.z).not.toContain('$')
+      expect(sheet[XLSX.utils.encode_cell({ r: 11, c: column + 2 })]).toMatchObject({ t: 'n', v: tax.amount, z: '"USD" #,##0.00;-"USD" #,##0.00' })
     })
     expect(headers).not.toContain('Retenciones factura (global)')
   })
   it('deja vacío el importe de una retención sin valor, conservando su nombre', () => {
-    const withholdings = [{ name: 'Retención XML', dianTaxCode: '06', amount: null }] as PurchaseInvoiceDownload['withholdings']
+    const withholdings = [{ name: 'Retención XML', dianTaxCode: '06', percentage: 2.5, amount: null }] as PurchaseInvoiceDownload['withholdings']
     const book = buildDetailedPurchasesWorkbook([{ ...invoice, withholdings }])
     const sheet = XLSX.read(writeDetailedPurchasesWorkbook(book), { type: 'array' }).Sheets['Detalle de compras']
     const rows = XLSX.utils.sheet_to_json<(string | number | null)[]>(sheet, { header: 1, range: 7, defval: null })
     const column = rows[0].indexOf('Nombre retención factura (global)')
-    expect(rows[1].slice(column, column + 2)).toEqual([null, null])
-    expect(rows[2].slice(column, column + 2)).toEqual(['Retención XML', null])
+    expect(rows[1].slice(column, column + 3)).toEqual([null, null, null])
+    expect(rows[2].slice(column, column + 3)).toEqual(['Retención XML', 2.5, null])
   })
   it('ubica las retenciones una sola vez al final de cada factura, incluso si tiene un solo ítem', () => {
     const withholding = (amount: number) => [{ name: 'ReteIVA', dianTaxCode: '05', amount }] as PurchaseInvoiceDownload['withholdings']
@@ -98,10 +101,10 @@ describe('descargas de Tu token', () => {
     const sheet = XLSX.read(writeDetailedPurchasesWorkbook(book), { type: 'array' }).Sheets['Detalle de compras']
     const rows = XLSX.utils.sheet_to_json<(string | number | null)[]>(sheet, { header: 1, range: 7, defval: null })
     const column = rows[0].indexOf('Nombre retención factura (global)')
-    expect(rows.slice(1).map(row => row.slice(column, column + 2))).toEqual([
-      [null, null], [null, null], ['ReteIVA', 17], ['ReteIVA', 5],
+    expect(rows.slice(1).map(row => row.slice(column, column + 3))).toEqual([
+      [null, null, null], [null, null, null], ['ReteIVA', null, 17], ['ReteIVA', null, 5],
     ])
-    expect(rows.slice(1).reduce((sum, row) => sum + Number(row[column + 1] ?? 0), 0)).toBe(22)
+    expect(rows.slice(1).reduce((sum, row) => sum + Number(row[column + 2] ?? 0), 0)).toBe(22)
   })
   it('muestra el CUFE completo en una sola línea y conserva sus 96 caracteres como texto', () => {
     const original = buildDetailedPurchasesWorkbook([invoice])
@@ -137,7 +140,7 @@ describe('descargas de Tu token', () => {
     expect(sheet['!merges']).toEqual([XLSX.utils.decode_range('B2:E3'), XLSX.utils.decode_range('B4:E4')])
     expect(sheet.A8.s).toMatchObject({ font: { color: { rgb: 'FFFFFF' }, bold: true }, fill: { fgColor: { rgb: '0B1530' } }, alignment: { wrapText: true } })
     expect(sheet.W6.s.fill.fgColor.rgb).toBe('1AB8B2')
-    expect(sheet['!autofilter']?.ref).toBe('A8:Z10')
+    expect(sheet['!autofilter']?.ref).toBe('A8:AA10')
     const archive = CFB.read(new Uint8Array(writeDetailedPurchasesWorkbook(original)), { type: 'buffer' })
     const xml = (path: string) => new TextDecoder().decode(new Uint8Array(CFB.find(archive, path)!.content!))
     const worksheet = xml('/xl/worksheets/sheet1.xml')
@@ -201,6 +204,7 @@ describe('descargas de Tu token', () => {
     }
     expect(rows[0]).not.toContain('Retenciones factura (global)')
     expect(rows[0]).toContain('Nombre retención factura (global)')
+    expect(rows[0]).toContain('Porcentaje retención (%)')
     expect(rows[0]).toContain('Valor retención factura (global)')
     expect(rows[1][9]).toBe('Producto A')
     expect(rows[1][11]).toBe(2)

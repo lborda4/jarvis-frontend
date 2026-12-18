@@ -52,7 +52,7 @@ export function buildDetailedPurchasesWorkbook(documents: PurchaseInvoiceDownloa
   const withholdingCount = documents.reduce((count, doc) => Math.max(count, globalWithholdings(doc).length), 1)
   const withholdingHeaders = Array.from({ length: withholdingCount }, (_, index) => {
     const suffix = index ? ` ${index + 1}` : ''
-    return [`Nombre retención${suffix} factura (global)`, `Valor retención${suffix} factura (global)`]
+    return [`Nombre retención${suffix} factura (global)`, `Porcentaje retención${suffix} (%)`, `Valor retención${suffix} factura (global)`]
   }).flat()
   const rows: (string | number | null | XLSX.CellObject)[][] = [[
     'CUFE', 'Prefijo', 'Consecutivo', 'Fecha emisión', 'NIT proveedor', 'Proveedor', 'Moneda',
@@ -75,7 +75,7 @@ export function buildDetailedPurchasesWorkbook(documents: PurchaseInvoiceDownloa
         index + 1, item.code, item.description, unitName(item.unitCode), item.quantity, item.unitValue, item.discount,
         item.surcharge ?? null, item.ivaPercentage, item.ivaAmount ?? null, item.incPercentage ?? null, item.incAmount ?? null,
         ...Array.from({ length: otherTaxCount }, (_, taxIndex) => [taxes[taxIndex]?.type ?? null, taxes[taxIndex]?.percentage ?? null, taxes[taxIndex]?.amount ?? null]).flat(), item.total, totalWithIva,
-        ...Array.from({ length: withholdingCount }, (_, taxIndex) => [withholdings[taxIndex]?.name ?? null, withholdings[taxIndex]?.amount ?? null]).flat(),
+        ...Array.from({ length: withholdingCount }, (_, taxIndex) => [withholdings[taxIndex]?.name ?? null, withholdings[taxIndex]?.percentage ?? null, withholdings[taxIndex]?.amount ?? null]).flat(),
       ])
     }
   }
