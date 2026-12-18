@@ -2,9 +2,16 @@ import { apiClient } from './apiClient'
 import type { PurchaseInvoiceDownload } from '../types/electronicDocument'
 export interface PurchaseAccount { name: string; documentLimit: number | null; documentsUsed: number; remaining: number | null; expiresAt: string | null; expired: boolean; configured: boolean; priceCop: number | null }
 export interface PurchaseRow { id: string; cufe: string; invoice_number: string | null; supplier_name: string | null; supplier_nit: string | null; issue_date: string | null; total: number | string; currency?: string }
-export interface PurchaseFilters { search: string; from: string; to: string }
+export interface PurchaseFilters { search: string; from: string; to: string; group?: 'ALL' | 'EMITIDO' | 'RECIBIDO'; importId?: string }
 export interface PurchasePreviewRow { rowIndex: number; cufe: string; issuerName: string; errors: string[]; status?: string; error?: string; documentId?: string }
 export interface PurchaseJob { id: string; status: 'PENDING' | 'RUNNING' | 'DONE'; rows: PurchasePreviewRow[] }
+export interface PurchaseImportSummary {
+  id: string; fileName: string | null; createdAt: string; status: PurchaseJob['status'];
+  totalRows: number; importedRows: number; reusedRows: number; errorRows: number
+}
+export interface PurchaseImportDetail extends PurchaseImportSummary { rows: PurchasePreviewRow[] }
+export const listPurchaseImports = async (page = 1) => (await apiClient.get<{ items: PurchaseImportSummary[]; total: number; page: number; limit: number }>('/purchases/imports', { params: { page } })).data
+export const purchaseImportDetails = async (id: string) => (await apiClient.get<PurchaseImportDetail>(`/purchases/imports/${encodeURIComponent(id)}`)).data
 export const purchasesStatus = async () => (await apiClient.get<PurchaseAccount>('/purchases/status')).data
 export const listPurchases = async (filters: PurchaseFilters, page = 1) => (await apiClient.get<{ items: PurchaseRow[]; total: number; page: number; limit: number }>('/purchases', { params: { ...filters, page } })).data
 /** Solo al descargar: resolver todos los IDs filtrados en una petición. */

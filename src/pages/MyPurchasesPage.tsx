@@ -2,13 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useIntegrationSetup } from '../context/IntegrationSetupContext'
 import { useAuth } from '../context/AuthContext'
-import { purchasesStatus, listPurchases, allPurchaseIds, purchaseJobs, purchaseDocument, previewPurchases, importPurchases, type PurchaseAccount, type PurchaseRow, type PurchaseJob, type PurchasePreviewRow, type PurchaseFilters } from '../services/purchasesService'
+import { purchasesStatus, listPurchases, allPurchaseIds, purchaseJobs, purchaseDocument, previewPurchases, importPurchases, type PurchaseAccount, type PurchaseRow, type PurchaseJob, type PurchasePreviewRow, type PurchaseFilters, type PurchaseImportDetail } from '../services/purchasesService'
 import { getApiErrorMessage } from '../services/apiClient'
 import { shouldShowTablePagination } from '../utils/tablePagination'
 import { buildDetailedPurchasesWorkbook, writeDetailedPurchasesWorkbook, buildPurchasesZip, purchaseArchiveName } from '../utils/purchaseDownloads'
 import { triggerBrowserDownload } from '../utils/downloadFile'
 import { purchaseJobProgress } from '../utils/purchaseJobProgress'
 import { emptyPurchaseSelection, isPurchaseSelected, purchaseSelectionCount, changePurchaseSelection } from '../utils/purchaseSelection'
+import { generatePurchaseInvoicePdfBlob } from '../utils/purchaseInvoicePdf'
+import { purchaseImportDate, purchaseImportName } from '../utils/purchaseImport'
+import PurchaseImportHistory from '../components/PurchaseImportHistory'
 import { fetchUnitMeasures } from '../services/productService'
 import Button from '../components/Button'
 import Modal from '../components/Modal'
@@ -51,6 +54,8 @@ function PurchasesContent({ companyNit }: { companyNit: string }) {
   const [filters, setFilters] = useState<PurchaseFilters>({ search: '', from: '', to: '' })
   const [search, setSearch] = useState(''), [revision, refresh] = useState(0)
   const [selected, setSelected] = useState(emptyPurchaseSelection)
+  const [view, setView] = useState<'documents' | 'imports'>('documents')
+  const [activeImport, setActiveImport] = useState<PurchaseImportDetail | null>(null)
   const [jobs, setJobs] = useState<PurchaseJob[]>([])
   const [dismissedCompletionId, setDismissedCompletionId] = useState<string | null>(null)
   const [error, setError] = useState(''), [loading, setLoading] = useState(true), [busy, setBusy] = useState('')
@@ -116,6 +121,10 @@ function PurchasesContent({ companyNit }: { companyNit: string }) {
     finally { busyRef.current = false; if (mounted.current) { setBusy(''); setOperationProgress(null) } }
   }
   const changeFilters = (next: PurchaseFilters) => { setFilters(next); setPage(1); setSelected(emptyPurchaseSelection()) }
+  const openDocuments = (item: PurchaseImportDetail | null) => {
+    setActiveImport(item); setView('documents'); setSearch(''); setRows([]); setTotal(0); setLoading(true); setError('')
+    changeFilters({ search: '', from: '', to: '', group: 'ALL', ...(item ? { importId: item.id } : {}) })
+  }
   const chooseFile = (file?: File) => { if (!file) return; void run('Validando Excel…', async () => {
     const result = await previewPurchases(file)
     if (!mounted.current) return
@@ -153,7 +162,6 @@ function PurchasesContent({ companyNit }: { companyNit: string }) {
       if (byteSize > 100 * 1024 * 1024) throw new Error('El lote supera 100 MB. Selecciona menos facturas para descargar.')
       files.push({ name, data })
     }
-    const renderer = format !== 'xml' ? await import('../utils/purchaseInvoicePdf') : null
     let processed = 0
     for (const id of ids) {
       if (!mounted.current) return
@@ -164,7 +172,7 @@ function PurchasesContent({ companyNit }: { companyNit: string }) {
         if (!document.xml) throw new Error('No se encontró el XML original de una compra seleccionada.')
         addFile(`${name}.xml`, new TextEncoder().encode(document.xml))
       }
-      if (renderer) addFile(`${name}.pdf`, new Uint8Array(await (await renderer.generatePurchaseInvoicePdfBlob(document.detail)).arrayBuffer()))
+      if (format !== 'xml') addFile(`${name}.pdf`, new Uint8Array(await (await generatePurchaseInvoicePdfBlob(document.detail)).arrayBuffer()))
       if (mounted.current) setOperationProgress({ processed: ++processed, total: ids.length, label: 'facturas preparadas' })
       await allowLoadingPaint()
     }
@@ -175,18 +183,28 @@ function PurchasesContent({ companyNit }: { companyNit: string }) {
   }, { total: selectedCount, label: 'facturas preparadas' })
   if (!enabled) return <main className="my-purchases"><PageHeader title="Tu token" /><ErrorMessage message="Esta empresa no tiene habilitado Tu token. Solicita a administración que asigne el plan." /></main>
   return <main className="my-purchases" inert={Boolean(activeJob || busy)}>
-    <PageHeader title="Tu token" description="Consulta tus facturas y descarga su detalle en Excel o sus archivos en un ZIP." actions={<Button disabled={Boolean(busy) || loading || !account?.configured || account.expired || jobs.some(job => job.status !== 'DONE')} onClick={() => fileInput.current?.click()}>Cargar Excel DIAN</Button>} />
+    <PageHeader title="Tu token" description="Consulta tus facturas y descarga su detalle en Excel o sus archivos en un ZIP." actions={<Button disabled={Boolean(busy) || loading || !account?.configured || account.expired || jobs.some(job => job.status !== 'DONE')} onClick={() => fileInput.current?.click()}>Cargar Excel</Button>} />
     <input ref={fileInput} type="file" accept=".xls,.xlsx" hidden onChange={event => { chooseFile(event.target.files?.[0]); event.target.value = '' }} />
     {error && <ErrorMessage message={error} />}
     {completedProgress && completedJobId !== dismissedCompletionId && <Banner variant={completedProgress.errors ? 'warning' : 'success'} message={`Carga finalizada: ${completedProgress.processed} de ${completedProgress.total} facturas procesadas · ${completedProgress.imported} nuevas · ${completedProgress.reused} ya guardadas${completedProgress.errors ? ` · ${completedProgress.errors} por revisar` : ''}`} />}
-    {completedJob && completedProgress && completedProgress.errors > 0 && <details className="my-purchases__notice"><summary>Ver facturas por revisar ({completedProgress.errors})</summary>{completedJob.rows.filter(row => row.status === 'ERROR').map(row => <p key={row.rowIndex}>Registro {row.rowIndex}: {row.issuerName} — {getApiErrorMessage(new Error(row.error ?? ''), 'No se pudo consultar esta factura. Inténtalo de nuevo.')}</p>)}</details>}
+    {completedJob && completedProgress && completedProgress.errors > 0 && <details className="my-purchases__notice"><summary>Ver facturas por revisar ({completedProgress.errors})</summary>{completedJob.rows.filter(row => row.status === 'ERROR').map(row => <p key={row.rowIndex}>Registro {row.rowIndex}: {row.issuerName || row.cufe} — {getApiErrorMessage(new Error(row.error ?? ''), 'No se pudo consultar esta factura. Inténtalo de nuevo.')}</p>)}</details>}
     {account?.expired && <p className="my-purchases__notice" role="status">Tu plan está vencido. Puedes consultar y descargar tus compras; renueva para cargar nuevas facturas.</p>}
     {account && !account.configured && <p className="my-purchases__notice">Administración debe configurar el token de NextPyme de la empresa para consultar las facturas.</p>}
-    <section className="my-purchases__card">
+    <nav className="my-purchases__actions" aria-label="Vista de documentos">
+      <Button variant={view === 'documents' && !activeImport ? 'primary' : 'outline'} disabled={Boolean(busy)} aria-pressed={view === 'documents' && !activeImport} onClick={() => openDocuments(null)}>Todos los documentos</Button>
+      <Button variant={view === 'imports' || activeImport ? 'primary' : 'outline'} disabled={Boolean(busy)} aria-pressed={view === 'imports' || Boolean(activeImport)} onClick={() => setView('imports')}>Por importación</Button>
+    </nav>
+    {view === 'imports' ? <PurchaseImportHistory revision={revision} onOpen={openDocuments} /> : <section className="my-purchases__card">
+      {activeImport && <>
+        <div className="my-purchases__actions"><Button variant="outline" disabled={Boolean(busy)} onClick={() => setView('imports')}>Volver a importaciones</Button><h2>{purchaseImportName(activeImport.fileName)}</h2></div>
+        <p className="my-purchases__help">Cargado el {purchaseImportDate(activeImport.createdAt)} · {activeImport.totalRows} registros · {activeImport.importedRows} nuevos · {activeImport.reusedRows} ya guardados</p>
+        {activeImport.errorRows > 0 && <details className="my-purchases__notice"><summary>Registros por revisar ({activeImport.errorRows})</summary>{activeImport.rows.filter(row => row.status === 'ERROR').map(row => <p key={row.rowIndex}>{row.issuerName || row.cufe} — {getApiErrorMessage(new Error(row.error ?? ''), 'No se pudo consultar este documento.')}</p>)}</details>}
+      </>}
       <form className="my-purchases__filters" onSubmit={event => event.preventDefault()}>
         <label>Buscar factura o proveedor<input value={search} disabled={Boolean(busy)} onChange={event => { setSearch(event.target.value); setSelected(emptyPurchaseSelection()); setPage(1) }} placeholder="Número, nombre o NIT" /></label>
         <label>Desde<input type="date" value={filters.from} disabled={Boolean(busy)} onChange={event => changeFilters({ ...filters, from: event.target.value })} /></label>
         <label>Hasta<input type="date" value={filters.to} disabled={Boolean(busy)} onChange={event => changeFilters({ ...filters, to: event.target.value })} /></label>
+        <label>Documentos<select value={filters.group ?? 'ALL'} disabled={Boolean(busy)} onChange={event => changeFilters({ ...filters, group: event.target.value as PurchaseFilters['group'] })}><option value="ALL">Emitidos y recibidos</option><option value="EMITIDO">Solo emitidos</option><option value="RECIBIDO">Solo recibidos</option></select></label>
       </form>
       <div className="my-purchases__actions"><span>{total} facturas · {selectedCount} seleccionadas</span>
         <Button variant="outline" disabled={Boolean(busy) || loading || !total || search !== filters.search} onClick={() => setSelected({ all: true, ids: new Set() })}>Seleccionar todas ({total})</Button>
@@ -198,15 +216,15 @@ function PurchasesContent({ companyNit }: { companyNit: string }) {
       </div>
       {loading && !rows.length ? <LoadingIndicator message="Cargando compras…" /> : <div className="my-purchases__table"><table><thead><tr><th><input ref={header} type="checkbox" aria-label="Seleccionar todas las facturas de esta página" disabled={!rows.length || Boolean(busy)} checked={rows.length > 0 && pageSelected === rows.length} onChange={event => setSelected(changePurchaseSelection(selected, rows.map(row => row.id), event.target.checked))} /></th><th>Factura</th><th>Proveedor</th><th>Fecha</th><th>Total factura</th></tr></thead><tbody>
         {rows.map(row => <tr key={row.id}><td><input type="checkbox" aria-label={`Seleccionar factura ${row.invoice_number ?? row.cufe}`} checked={isPurchaseSelected(selected, row.id)} disabled={Boolean(busy)} onChange={event => setSelected(changePurchaseSelection(selected, [row.id], event.target.checked))} /></td><td>{row.invoice_number || 'Sin número'}</td><td>{row.supplier_name}<small>NIT {row.supplier_nit}</small></td><td>{row.issue_date?.slice(0, 10) || '—'}</td><td>${Number(row.total).toLocaleString('es-CO')} {row.currency || 'COP'}</td></tr>)}
-        {!rows.length && <tr><td colSpan={5}>No hay compras con estos filtros. Carga el Excel de facturas recibidas de la DIAN para empezar.</td></tr>}
+        {!rows.length && <tr><td colSpan={5}>No hay compras con estos filtros. Carga el Excel de la DIAN o un Excel con CUFEs en la primera columna para empezar.</td></tr>}
       </tbody></table></div>}
       {shouldShowTablePagination(total, 20) && <div className="my-purchases__pagination"><Button variant="outline" disabled={page === 1 || loading || Boolean(busy)} onClick={() => setPage(value => value - 1)}>Anterior</Button><span>{page} / {Math.ceil(total / 20)}</span><Button variant="outline" disabled={page * 20 >= total || loading || Boolean(busy)} onClick={() => setPage(value => value + 1)}>Siguiente</Button></div>}
-      <p className="my-purchases__help">El Excel contiene una fila por ítem del XML. Los PDF son representaciones generadas desde el XML original. Volver a descargar una compra no consume cupo.</p>
-    </section>
+      <p className="my-purchases__help">Puedes cargar el Excel de la DIAN o un archivo .xls o .xlsx con CUFEs en la primera columna, con o sin título. El filtro usa el grupo del Excel: los documentos sin grupo se incluyen en todas las opciones. Se omiten las celdas inválidas y los CUFEs repetidos. El Excel de descarga contiene una fila por ítem del XML. Volver a descargar un documento no consume cupo.</p>
+    </section>}
     <Modal isOpen={Boolean(preview)} onClose={() => setPreview(null)} busy={Boolean(busy)} labelledBy="purchases-preview-title" size="lg">
       <h2 id="purchases-preview-title">Revisar compras para cargar</h2>
       {preview && error && <ErrorMessage message={error} />}
-      {preview && <><p>Selecciona los registros válidos que quieres consultar. Máximo 200 facturas por archivo.</p><div className="my-purchases__table"><table><thead><tr><th><input type="checkbox" aria-label="Seleccionar todos los registros válidos" checked={preview.rows.some(row => !row.errors.length) && preview.rows.filter(row => !row.errors.length).every(row => previewSelected.has(row.rowIndex))} onChange={event => setPreviewSelected(new Set(event.target.checked ? preview.rows.filter(row => !row.errors.length).map(row => row.rowIndex) : []))} /></th><th>Registro</th><th>Proveedor</th><th>Resultado</th></tr></thead><tbody>{preview.rows.map(row => <tr key={row.rowIndex}><td><input type="checkbox" aria-label={`Seleccionar registro ${row.rowIndex}`} disabled={Boolean(busy) || Boolean(row.errors.length)} checked={previewSelected.has(row.rowIndex)} onChange={event => { const next = new Set(previewSelected); if (event.target.checked) next.add(row.rowIndex); else next.delete(row.rowIndex); setPreviewSelected(next) }} /></td><td>{row.rowIndex}</td><td>{row.issuerName}</td><td>{row.errors.join(' ') || 'Listo para cargar'}</td></tr>)}</tbody></table></div><Button disabled={Boolean(busy) || !previewSelected.size} onClick={() => void run('Iniciando carga…', async () => {
+      {preview && <><p>Los CUFEs válidos están seleccionados para consultar. Puedes desmarcar los que no quieras cargar.</p><div className="my-purchases__table"><table><thead><tr><th><input type="checkbox" aria-label="Seleccionar todos los registros válidos" checked={preview.rows.some(row => !row.errors.length) && preview.rows.filter(row => !row.errors.length).every(row => previewSelected.has(row.rowIndex))} onChange={event => setPreviewSelected(new Set(event.target.checked ? preview.rows.filter(row => !row.errors.length).map(row => row.rowIndex) : []))} /></th><th>Registro</th><th>Proveedor</th><th>Resultado</th></tr></thead><tbody>{preview.rows.map(row => <tr key={row.rowIndex}><td><input type="checkbox" aria-label={`Seleccionar registro ${row.rowIndex}`} disabled={Boolean(busy) || Boolean(row.errors.length)} checked={previewSelected.has(row.rowIndex)} onChange={event => { const next = new Set(previewSelected); if (event.target.checked) next.add(row.rowIndex); else next.delete(row.rowIndex); setPreviewSelected(next) }} /></td><td>{row.rowIndex}</td><td>{row.issuerName || "Proveedor por consultar"}<small>{row.cufe}</small></td><td>{row.errors.join(' ') || 'Listo para cargar'}</td></tr>)}</tbody></table></div><Button disabled={Boolean(busy) || !previewSelected.size} onClick={() => void run('Iniciando carga…', async () => {
         const job = await importPurchases(preview.file, [...previewSelected])
         if (!mounted.current) return
         setJobs(current => [{ id: job.id, status: 'PENDING', rows: preview.rows.filter(row => previewSelected.has(row.rowIndex)) }, ...current.filter(item => item.id !== job.id)])

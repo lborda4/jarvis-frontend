@@ -2,6 +2,10 @@ import XLSX from 'xlsx-js-style'
 import * as CFB from 'cfb'
 import type { PurchaseInvoiceDownload } from '../types/electronicDocument'
 import type { UnitMeasure } from '../services/productService'
+import reportLogo from '../assets/purchase-report-logo.base64?raw'
+
+const REPORT_HEADER_ROW = 7 // A8, como en el diseño de referencia.
+const REPORT_COLORS = { navy: '0B1530', teal: '1AB8B2', white: 'FFFFFF', muted: '6B7280' }
 
 const SEPARATE_ITEM_TAXES = new Set([
   'IVA', 'INC', '01', '04',
@@ -27,7 +31,7 @@ function excelIssueDate(value: string | null): XLSX.CellObject | string | null {
   return { t: 'n', v: timestamp / 86400000 + 25569, z: 'dd/mm/yyyy' }
 }
 
-/** One row per certified XML item; document totals are explicitly labeled, not added across items. */
+/** Una fila por ítem del XML, con el diseño de reporte y sus columnas de impuestos. */
 export function buildDetailedPurchasesWorkbook(documents: PurchaseInvoiceDownload[], units: readonly UnitMeasure[] = []) {
   const unitNames = new Map(units.map(unit => [unit.code.trim().toUpperCase(), unit.name]))
   const unitName = (value?: string | null) => {
@@ -44,7 +48,7 @@ export function buildDetailedPurchasesWorkbook(documents: PurchaseInvoiceDownloa
     'CUFE', 'Factura', 'Fecha emisión', 'NIT proveedor', 'Proveedor', 'Moneda',
     'Ítem', 'Código', 'Descripción', 'Unidad', 'Cantidad', 'Valor unitario', 'Descuento ítem', 'Recargo ítem',
     'IVA ítem (%)', 'IVA ítem (valor)', 'INC ítem (%)', 'INC ítem (valor)', ...otherTaxHeaders, 'Total ítem (según XML)',
-    'Subtotal factura (global)', 'IVA factura (global)', 'Retenciones factura (global)', 'Total factura (global)',
+    'Retenciones factura (global)',
   ]]
   for (const doc of documents) {
     if (!doc.items.length) throw new Error(`La factura ${doc.invoiceNumber ?? doc.cufe} no tiene detalle de ítems en el XML.`)
@@ -55,14 +59,15 @@ export function buildDetailedPurchasesWorkbook(documents: PurchaseInvoiceDownloa
         index + 1, item.code, item.description, unitName(item.unitCode), item.quantity, item.unitValue, item.discount,
         item.surcharge ?? null, item.ivaPercentage, item.ivaAmount ?? null, item.incPercentage ?? null, item.incAmount ?? null,
         ...Array.from({ length: otherTaxCount }, (_, taxIndex) => [taxes[taxIndex]?.type ?? null, taxes[taxIndex]?.percentage ?? null, taxes[taxIndex]?.amount ?? null]).flat(), item.total,
-        doc.subtotal, doc.iva, doc.withholdings.map(tax => `${tax.name}: ${tax.amount ?? ''}`).join('; '), doc.total,
+        doc.withholdings.map(tax => `${tax.name}: ${tax.amount ?? ''}`).join('; '),
       ])
     }
   }
-  const sheet = XLSX.utils.aoa_to_sheet(rows)
+  const sheet = XLSX.utils.aoa_to_sheet([])
+  XLSX.utils.sheet_add_aoa(sheet, rows, { origin: { r: REPORT_HEADER_ROW, c: 0 } })
   const moneyHeaders = new Set([
     'Valor unitario', 'Descuento ítem', 'Recargo ítem', 'IVA ítem (valor)', 'INC ítem (valor)',
-    'Total ítem (según XML)', 'Subtotal factura (global)', 'IVA factura (global)', 'Total factura (global)',
+    'Total ítem (según XML)',
   ])
   const moneyColumns = rows[0].flatMap((header, column) => typeof header === 'string'
     && (moneyHeaders.has(header) || header.startsWith('Valor del otro impuesto')) ? [column] : [])
@@ -70,19 +75,50 @@ export function buildDetailedPurchasesWorkbook(documents: PurchaseInvoiceDownloa
     const currency = String(rows[row][5] ?? '').trim().toUpperCase()
     const symbol = currency === 'COP' ? '$' : /^[A-Z]{3}$/.test(currency) ? currency : '$'
     for (const column of moneyColumns) {
-      const cell = sheet[XLSX.utils.encode_cell({ r: row, c: column })]
+      const cell = sheet[XLSX.utils.encode_cell({ r: row + REPORT_HEADER_ROW, c: column })]
       // Solo presentación: conservar el importe original, incluso si trae más de dos decimales.
       if (cell?.t === 'n') cell.z = `"${symbol}" #,##0.00;-"${symbol}" #,##0.00`
     }
   }
-  sheet['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length - 1, c: rows[0].length - 1 } }) }
+  sheet['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: REPORT_HEADER_ROW, c: 0 }, e: { r: rows.length + REPORT_HEADER_ROW - 1, c: rows[0].length - 1 } }) }
   sheet['!cols'] = rows[0].map(header => ({ wch: typeof header === 'string' && (['CUFE', 'Descripción', 'Retenciones factura (global)'].includes(header) || header.startsWith('Nombre del otro impuesto')) ? 44 : 22 }))
+  sheet['!rows'] = [15, 25, 15, 15, 15, 8, 9, 28].map(hpt => ({ hpt }))
+  sheet['!merges'] = [XLSX.utils.decode_range('B2:E3'), XLSX.utils.decode_range('B4:E4')]
+  for (let row = 0; row < REPORT_HEADER_ROW; row++) {
+    for (let column = 0; column < rows[0].length; column++) {
+      sheet[XLSX.utils.encode_cell({ r: row, c: column })] = { t: 's', v: '', s: {
+        font: { name: 'Arial', sz: 10 },
+        fill: { patternType: 'solid', fgColor: { rgb: row === 5 ? REPORT_COLORS.teal : REPORT_COLORS.white } },
+      } }
+    }
+  }
+  sheet.B2 = { t: 's', v: 'Detalle de ítems', s: { font: { name: 'Arial', sz: 24, bold: true, color: { rgb: REPORT_COLORS.navy } }, alignment: { horizontal: 'left', vertical: 'center' } } }
+  sheet.B4 = { t: 's', v: 'Líneas de cada factura', s: { font: { name: 'Arial', sz: 10, color: { rgb: REPORT_COLORS.muted } }, alignment: { horizontal: 'left', vertical: 'center' } } }
+  for (let column = 0; column < rows[0].length; column++) {
+    sheet[XLSX.utils.encode_cell({ r: REPORT_HEADER_ROW, c: column })].s = {
+      font: { name: 'Arial', sz: 10, bold: true, color: { rgb: REPORT_COLORS.white } },
+      fill: { patternType: 'solid', fgColor: { rgb: REPORT_COLORS.navy } },
+      alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+    }
+  }
+  for (let row = 1; row < rows.length; row++) {
+    let lines = 1
+    for (let column = 0; column < rows[0].length; column++) {
+      const cell = sheet[XLSX.utils.encode_cell({ r: row + REPORT_HEADER_ROW, c: column })]
+      if (!cell) continue
+      const wrapText = cell.t === 's' && column !== 2
+      cell.s = { font: { name: 'Arial', sz: 10 }, alignment: { vertical: 'center', horizontal: cell.t === 'n' ? 'right' : 'left', wrapText } }
+      if (wrapText) lines = Math.max(lines, String(cell.v).split('\n').reduce((count, line) => count + Math.max(1, Math.ceil(line.length / (sheet['!cols']![column].wch! - 2))), 0))
+    }
+    sheet['!rows'][row + REPORT_HEADER_ROW] = { hpt: lines * 15 }
+  }
+  sheet['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length + REPORT_HEADER_ROW - 1, c: rows[0].length - 1 } })
   const book = XLSX.utils.book_new()
   XLSX.utils.book_append_sheet(book, sheet, 'Detalle de compras')
   return book
 }
 
-/** xlsx-js-style no serializa paneles inmovilizados: añadirlos al XML del archivo final. */
+/** xlsx-js-style no serializa paneles ni imágenes: incorporarlos al archivo final. */
 export function writeDetailedPurchasesWorkbook(book: XLSX.WorkBook): ArrayBuffer {
   const archive = CFB.read(new Uint8Array(XLSX.write(book, { type: 'array', bookType: 'xlsx' })), { type: 'buffer' })
   const path = '/xl/worksheets/sheet1.xml'
@@ -91,8 +127,18 @@ export function writeDetailedPurchasesWorkbook(book: XLSX.WorkBook): ArrayBuffer
   const xml = new TextDecoder().decode(new Uint8Array(entry.content))
   const views = /<sheetViews\b[^>]*>[\s\S]*?<\/sheetViews>/
   if (!views.test(xml)) throw new Error('No se pudo inmovilizar la fila de encabezados.')
-  const frozenViews = '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A2" sqref="A2"/></sheetView></sheetViews>'
-  CFB.utils.cfb_add(archive, path, new TextEncoder().encode(xml.replace(views, frozenViews)))
+  const firstDataRow = REPORT_HEADER_ROW + 2
+  const frozenViews = `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${firstDataRow - 1}" topLeftCell="A${firstDataRow}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A${firstDataRow}" sqref="A${firstDataRow}"/></sheetView></sheetViews>`
+  const addXml = (name: string, value: string) => CFB.utils.cfb_add(archive, name, new TextEncoder().encode(value))
+  addXml(path, xml.replace(views, frozenViews).replace('</worksheet>', '<drawing r:id="rIdReportLogo"/></worksheet>'))
+  addXml('/xl/worksheets/_rels/sheet1.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdReportLogo" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>')
+  addXml('/xl/drawings/drawing1.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>190500</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>12700</xdr:rowOff></xdr:from><xdr:ext cx="1384300" cy="1003300"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="1" name="Logo Jarvis"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="rIdLogo"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>')
+  addXml('/xl/drawings/_rels/drawing1.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdLogo" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/report-logo.png"/></Relationships>')
+  CFB.utils.cfb_add(archive, '/xl/media/report-logo.png', Uint8Array.from(atob(reportLogo.trim()), char => char.charCodeAt(0)))
+  const types = CFB.find(archive, '/[Content_Types].xml')
+  if (!types?.content) throw new Error('No se pudo incorporar el logo del reporte.')
+  const typesXml = new TextDecoder().decode(new Uint8Array(types.content))
+  addXml('/[Content_Types].xml', typesXml.replace('</Types>', `${/Extension="png"/.test(typesXml) ? '' : '<Default Extension="png" ContentType="image/png"/>'}<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>`))
   return new Uint8Array(CFB.write(archive, { type: 'buffer', fileType: 'zip', compression: true })).buffer
 }
 export function purchaseArchiveName(
