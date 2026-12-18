@@ -31,6 +31,16 @@ function excelIssueDate(value: string | null): XLSX.CellObject | string | null {
   return { t: 'n', v: timestamp / 86400000 + 25569, z: 'dd/mm/yyyy' }
 }
 
+function purchaseInvoiceParts(doc: Pick<PurchaseInvoiceDownload, 'invoiceNumber' | 'prefix'>) {
+  const number = doc.invoiceNumber?.trim() || null
+  const prefix = doc.prefix?.trim() || null
+  if (prefix) return { prefix, consecutive: number?.toLowerCase().startsWith(prefix.toLowerCase())
+    ? number.slice(prefix.length).replace(/^[\s_-]+/u, '') || null : number }
+  const parts = number?.match(/^(.*?)(\d+)$/u)
+  return parts ? { prefix: parts[1].replace(/[\s_-]+$/u, '') || null, consecutive: parts[2] }
+    : { prefix: null, consecutive: number }
+}
+
 /** Una fila por ítem del XML, con el diseño de reporte y sus columnas de impuestos. */
 export function buildDetailedPurchasesWorkbook(documents: PurchaseInvoiceDownload[], units: readonly UnitMeasure[] = []) {
   const unitNames = new Map(units.map(unit => [unit.code.trim().toUpperCase(), unit.name]))
@@ -44,22 +54,32 @@ export function buildDetailedPurchasesWorkbook(documents: PurchaseInvoiceDownloa
     const suffix = index ? ` ${index + 1}` : ''
     return [`Nombre del otro impuesto${suffix}`, `Porcentaje del otro impuesto${suffix} (%)`, `Valor del otro impuesto${suffix}`]
   }).flat()
+  const withholdingCount = documents.reduce((count, doc) => Math.max(count, doc.withholdings.length), 1)
+  const withholdingHeaders = Array.from({ length: withholdingCount }, (_, index) => {
+    const suffix = index ? ` ${index + 1}` : ''
+    return [`Nombre retención${suffix} factura (global)`, `Valor retención${suffix} factura (global)`]
+  }).flat()
   const rows: (string | number | null | XLSX.CellObject)[][] = [[
-    'CUFE', 'Factura', 'Fecha emisión', 'NIT proveedor', 'Proveedor', 'Moneda',
+    'CUFE', 'Prefijo', 'Consecutivo', 'Fecha emisión', 'NIT proveedor', 'Proveedor', 'Moneda',
     'Ítem', 'Código', 'Descripción', 'Unidad', 'Cantidad', 'Valor unitario', 'Descuento ítem', 'Recargo ítem',
-    'IVA ítem (%)', 'IVA ítem (valor)', 'INC ítem (%)', 'INC ítem (valor)', ...otherTaxHeaders, 'Total ítem (según XML)',
-    'Retenciones factura (global)',
+    'IVA ítem (%)', 'IVA ítem (valor)', 'INC ítem (%)', 'INC ítem (valor)', ...otherTaxHeaders, 'Subtotal ítem', 'Total ítem con IVA',
+    ...withholdingHeaders,
   ]]
   for (const doc of documents) {
     if (!doc.items.length) throw new Error(`La factura ${doc.invoiceNumber ?? doc.cufe} no tiene detalle de ítems en el XML.`)
+    const { prefix, consecutive } = purchaseInvoiceParts(doc)
     for (const [index, item] of doc.items.entries()) {
       const taxes = otherTaxes(item)
+      const withholdings = index === doc.items.length - 1 ? doc.withholdings : []
+      const excelRow = REPORT_HEADER_ROW + rows.length + 1
+      const totalWithIva: XLSX.CellObject = { t: 'n', v: item.total + (item.ivaAmount ?? 0),
+        f: `${XLSX.utils.encode_col(rows[0].indexOf('Subtotal ítem'))}${excelRow}+${XLSX.utils.encode_col(rows[0].indexOf('IVA ítem (valor)'))}${excelRow}` }
       rows.push([
-        doc.cufe, doc.invoiceNumber, excelIssueDate(doc.issueDate), doc.issuer.documentNumber, doc.issuer.name, doc.currency,
+        doc.cufe, prefix, consecutive, excelIssueDate(doc.issueDate), doc.issuer.documentNumber, doc.issuer.name, doc.currency,
         index + 1, item.code, item.description, unitName(item.unitCode), item.quantity, item.unitValue, item.discount,
         item.surcharge ?? null, item.ivaPercentage, item.ivaAmount ?? null, item.incPercentage ?? null, item.incAmount ?? null,
-        ...Array.from({ length: otherTaxCount }, (_, taxIndex) => [taxes[taxIndex]?.type ?? null, taxes[taxIndex]?.percentage ?? null, taxes[taxIndex]?.amount ?? null]).flat(), item.total,
-        doc.withholdings.map(tax => `${tax.name}: ${tax.amount ?? ''}`).join('; '),
+        ...Array.from({ length: otherTaxCount }, (_, taxIndex) => [taxes[taxIndex]?.type ?? null, taxes[taxIndex]?.percentage ?? null, taxes[taxIndex]?.amount ?? null]).flat(), item.total, totalWithIva,
+        ...Array.from({ length: withholdingCount }, (_, taxIndex) => [withholdings[taxIndex]?.name ?? null, withholdings[taxIndex]?.amount ?? null]).flat(),
       ])
     }
   }
@@ -67,12 +87,12 @@ export function buildDetailedPurchasesWorkbook(documents: PurchaseInvoiceDownloa
   XLSX.utils.sheet_add_aoa(sheet, rows, { origin: { r: REPORT_HEADER_ROW, c: 0 } })
   const moneyHeaders = new Set([
     'Valor unitario', 'Descuento ítem', 'Recargo ítem', 'IVA ítem (valor)', 'INC ítem (valor)',
-    'Total ítem (según XML)',
+    'Subtotal ítem', 'Total ítem con IVA',
   ])
   const moneyColumns = rows[0].flatMap((header, column) => typeof header === 'string'
-    && (moneyHeaders.has(header) || header.startsWith('Valor del otro impuesto')) ? [column] : [])
+    && (moneyHeaders.has(header) || header.startsWith('Valor del otro impuesto') || header.startsWith('Valor retención')) ? [column] : [])
   for (let row = 1; row < rows.length; row++) {
-    const currency = String(rows[row][5] ?? '').trim().toUpperCase()
+    const currency = String(rows[row][rows[0].indexOf('Moneda')] ?? '').trim().toUpperCase()
     const symbol = currency === 'COP' ? '$' : /^[A-Z]{3}$/.test(currency) ? currency : '$'
     for (const column of moneyColumns) {
       const cell = sheet[XLSX.utils.encode_cell({ r: row + REPORT_HEADER_ROW, c: column })]
@@ -81,7 +101,7 @@ export function buildDetailedPurchasesWorkbook(documents: PurchaseInvoiceDownloa
     }
   }
   sheet['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: REPORT_HEADER_ROW, c: 0 }, e: { r: rows.length + REPORT_HEADER_ROW - 1, c: rows[0].length - 1 } }) }
-  sheet['!cols'] = rows[0].map(header => ({ wch: typeof header === 'string' && (['CUFE', 'Descripción', 'Retenciones factura (global)'].includes(header) || header.startsWith('Nombre del otro impuesto')) ? 44 : 22 }))
+  sheet['!cols'] = rows[0].map(header => ({ wch: header === 'CUFE' ? 110 : typeof header === 'string' && (header === 'Descripción' || header.startsWith('Nombre del otro impuesto') || header.startsWith('Nombre retención')) ? 44 : 22 }))
   sheet['!rows'] = [15, 25, 15, 15, 15, 8, 9, 28].map(hpt => ({ hpt }))
   sheet['!merges'] = [XLSX.utils.decode_range('B2:E3'), XLSX.utils.decode_range('B4:E4')]
   for (let row = 0; row < REPORT_HEADER_ROW; row++) {
@@ -106,7 +126,7 @@ export function buildDetailedPurchasesWorkbook(documents: PurchaseInvoiceDownloa
     for (let column = 0; column < rows[0].length; column++) {
       const cell = sheet[XLSX.utils.encode_cell({ r: row + REPORT_HEADER_ROW, c: column })]
       if (!cell) continue
-      const wrapText = cell.t === 's' && column !== 2
+      const wrapText = cell.t === 's' && !['CUFE', 'Prefijo', 'Consecutivo', 'Fecha emisión'].includes(String(rows[0][column]))
       cell.s = { font: { name: 'Arial', sz: 10 }, alignment: { vertical: 'center', horizontal: cell.t === 'n' ? 'right' : 'left', wrapText } }
       if (wrapText) lines = Math.max(lines, String(cell.v).split('\n').reduce((count, line) => count + Math.max(1, Math.ceil(line.length / (sheet['!cols']![column].wch! - 2))), 0))
     }

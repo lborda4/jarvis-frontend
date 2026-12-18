@@ -73,7 +73,7 @@ function PurchasesContent({ companyNit }: { companyNit: string }) {
   const completedProgress = completedJob ? purchaseJobProgress(completedJob) : null
   useEffect(() => {
     if (!completedJobId) return
-    const timer = window.setTimeout(() => setDismissedCompletionId(completedJobId), 10_000)
+    const timer = window.setTimeout(() => setDismissedCompletionId(completedJobId), 5_000)
     return () => window.clearTimeout(timer)
   }, [completedJobId])
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])

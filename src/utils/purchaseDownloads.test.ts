@@ -13,6 +13,98 @@ const invoice = {
   ], subtotal: 250, iva: 38, total: 288, withholdings: [],
 } as unknown as PurchaseInvoiceDownload
 describe('descargas de Tu token', () => {
+  it('separa el subtotal del XML y el total con IVA de cada ítem con fórmulas y formato de moneda', () => {
+    const doc = { ...invoice, items: [
+      { ...invoice.items[0], total: 100, ivaAmount: 19, incAmount: 8 },
+      { ...invoice.items[1], total: 50.25, ivaAmount: null },
+    ] }
+    const sheet = XLSX.read(writeDetailedPurchasesWorkbook(buildDetailedPurchasesWorkbook([doc])), { type: 'array', cellNF: true }).Sheets['Detalle de compras']
+    const headers = XLSX.utils.sheet_to_json<string[]>(sheet, { header: 1, range: 7 })[0]
+    expect(headers).not.toContain('Total ítem (según XML)')
+    const subtotal = headers.indexOf('Subtotal ítem')
+    const total = headers.indexOf('Total ítem con IVA')
+    const iva = headers.indexOf('IVA ítem (valor)')
+    for (const [index, expected] of [119, 50.25].entries()) {
+      const row = index + 8
+      const subtotalCell = sheet[XLSX.utils.encode_cell({ r: row, c: subtotal })]
+      const totalCell = sheet[XLSX.utils.encode_cell({ r: row, c: total })]
+      expect(subtotalCell.v).toBe(doc.items[index].total)
+      expect(totalCell).toMatchObject({ t: 'n', v: expected, f: `${XLSX.utils.encode_col(subtotal)}${row + 1}+${XLSX.utils.encode_col(iva)}${row + 1}` })
+      expect(totalCell.z).toBe(subtotalCell.z)
+      expect(totalCell.z).toContain('"$"')
+    }
+  })
+  it('separa todas las retenciones globales en pares de nombre y valor numérico con formato de moneda', () => {
+    const withholdings = [
+      { name: 'ReteIVA', amount: 35739 },
+      { name: 'ReteFuente', amount: 49084.03 },
+      { name: 'ReteICA', amount: 0 },
+    ] as PurchaseInvoiceDownload['withholdings']
+    const book = buildDetailedPurchasesWorkbook([invoice, { ...invoice, withholdings, currency: 'USD' }])
+    const sheet = XLSX.read(writeDetailedPurchasesWorkbook(book), { type: 'array', cellNF: true }).Sheets['Detalle de compras']
+    const rows = XLSX.utils.sheet_to_json<(string | number | null)[]>(sheet, { header: 1, range: 7, defval: null })
+    const headers = rows[0]
+    withholdings.forEach((tax, index) => {
+      const suffix = index ? ` ${index + 1}` : ''
+      const column = headers.indexOf(`Nombre retención${suffix} factura (global)`)
+      expect(headers[column + 1]).toBe(`Valor retención${suffix} factura (global)`)
+      expect(rows[1].slice(column, column + 2)).toEqual([null, null])
+      expect(rows[3].slice(column, column + 2)).toEqual([null, null])
+      expect(rows[4].slice(column, column + 2)).toEqual([tax.name, tax.amount])
+      expect(sheet[XLSX.utils.encode_cell({ r: 11, c: column + 1 })]).toMatchObject({ t: 'n', v: tax.amount, z: '"USD" #,##0.00;-"USD" #,##0.00' })
+    })
+    expect(headers).not.toContain('Retenciones factura (global)')
+  })
+  it('deja vacío el importe de una retención sin valor, conservando su nombre', () => {
+    const withholdings = [{ name: 'Retención XML', amount: null }] as PurchaseInvoiceDownload['withholdings']
+    const book = buildDetailedPurchasesWorkbook([{ ...invoice, withholdings }])
+    const sheet = XLSX.read(writeDetailedPurchasesWorkbook(book), { type: 'array' }).Sheets['Detalle de compras']
+    const rows = XLSX.utils.sheet_to_json<(string | number | null)[]>(sheet, { header: 1, range: 7, defval: null })
+    const column = rows[0].indexOf('Nombre retención factura (global)')
+    expect(rows[1].slice(column, column + 2)).toEqual([null, null])
+    expect(rows[2].slice(column, column + 2)).toEqual(['Retención XML', null])
+  })
+  it('ubica las retenciones una sola vez al final de cada factura, incluso si tiene un solo ítem', () => {
+    const withholding = (amount: number) => [{ name: 'ReteIVA', amount }] as PurchaseInvoiceDownload['withholdings']
+    const book = buildDetailedPurchasesWorkbook([
+      { ...invoice, items: [...invoice.items, invoice.items[0]], withholdings: withholding(17) },
+      { ...invoice, invoiceNumber: 'FV-2', items: [invoice.items[0]], withholdings: withholding(5) },
+    ])
+    const sheet = XLSX.read(writeDetailedPurchasesWorkbook(book), { type: 'array' }).Sheets['Detalle de compras']
+    const rows = XLSX.utils.sheet_to_json<(string | number | null)[]>(sheet, { header: 1, range: 7, defval: null })
+    const column = rows[0].indexOf('Nombre retención factura (global)')
+    expect(rows.slice(1).map(row => row.slice(column, column + 2))).toEqual([
+      [null, null], [null, null], ['ReteIVA', 17], ['ReteIVA', 5],
+    ])
+    expect(rows.slice(1).reduce((sum, row) => sum + Number(row[column + 1] ?? 0), 0)).toBe(22)
+  })
+  it('muestra el CUFE completo en una sola línea y conserva sus 96 caracteres como texto', () => {
+    const original = buildDetailedPurchasesWorkbook([invoice])
+    const sheet = original.Sheets['Detalle de compras']
+    expect(sheet.A9).toMatchObject({ t: 's', v: invoice.cufe, s: { alignment: { wrapText: false } } })
+    expect(sheet['!cols']?.[0].wch).toBeGreaterThanOrEqual(100)
+    expect(sheet['!rows']?.[8].hpt).toBe(15)
+    const exported = XLSX.read(writeDetailedPurchasesWorkbook(original), { type: 'array' }).Sheets['Detalle de compras']
+    expect(exported.A9).toMatchObject({ t: 's', v: invoice.cufe })
+  })
+  it.each([
+    ['G9C4372144', null, 'G9C', '4372144'],
+    ['VT37271', null, 'VT', '37271'],
+    ['FV-000123', 'FV', 'FV', '000123'],
+    ['FEV16968', 'FEV', 'FEV', '16968'],
+    ['0016968', 'FEV', 'FEV', '0016968'],
+    ['0016968', null, null, '0016968'],
+    ['FV-1', null, 'FV', '1'],
+    [null, 'FEV', 'FEV', null],
+  ])('separa el prefijo y consecutivo de %s sin perder ceros iniciales', (invoiceNumber, prefix, expectedPrefix, expectedNumber) => {
+    const book = buildDetailedPurchasesWorkbook([{ ...invoice, invoiceNumber, prefix }])
+    const sheet = XLSX.read(writeDetailedPurchasesWorkbook(book), { type: 'array' }).Sheets['Detalle de compras']
+    expect(sheet.B8.v).toBe('Prefijo')
+    expect(sheet.C8.v).toBe('Consecutivo')
+    expect(sheet.B9?.v ?? null).toBe(expectedPrefix)
+    expect(sheet.C9?.v ?? null).toBe(expectedNumber)
+    if (expectedNumber !== null) expect(sheet.C9.t).toBe('s')
+  })
   it('aplica el diseño de referencia y enlaza el logo dentro de un Excel independiente', () => {
     const original = buildDetailedPurchasesWorkbook([invoice])
     const sheet = original.Sheets['Detalle de compras']
@@ -20,7 +112,7 @@ describe('descargas de Tu token', () => {
     expect(sheet['!merges']).toEqual([XLSX.utils.decode_range('B2:E3'), XLSX.utils.decode_range('B4:E4')])
     expect(sheet.A8.s).toMatchObject({ font: { color: { rgb: 'FFFFFF' }, bold: true }, fill: { fgColor: { rgb: '0B1530' } }, alignment: { wrapText: true } })
     expect(sheet.W6.s.fill.fgColor.rgb).toBe('1AB8B2')
-    expect(sheet['!autofilter']?.ref).toBe('A8:W10')
+    expect(sheet['!autofilter']?.ref).toBe('A8:Z10')
     const archive = CFB.read(new Uint8Array(writeDetailedPurchasesWorkbook(original)), { type: 'buffer' })
     const xml = (path: string) => new TextDecoder().decode(new Uint8Array(CFB.find(archive, path)!.content!))
     const worksheet = xml('/xl/worksheets/sheet1.xml')
@@ -41,22 +133,22 @@ describe('descargas de Tu token', () => {
     const sheet = book.Sheets['Detalle de compras']
     const headers = XLSX.utils.sheet_to_json<string[]>(sheet, { header: 1, range: 7 })[0]
     for (const header of ['Valor unitario', 'Descuento ítem', 'Recargo ítem', 'IVA ítem (valor)', 'INC ítem (valor)',
-      'Valor del otro impuesto', 'Total ítem (según XML)']) {
+      'Valor del otro impuesto', 'Subtotal ítem']) {
       const cell = sheet[XLSX.utils.encode_cell({ r: 8, c: headers.indexOf(header) })]
       expect(cell.t).toBe('n')
       expect(cell.z).toBe('"$" #,##0.00;-"$" #,##0.00')
     }
-    expect(sheet.L9.v).toBe(12345.6789)
-    expect(sheet.L9.w).toBe('$ 12,345.68')
-    expect(sheet.M9.w).toBe('-$ 1,000.25')
-    expect(sheet.N9.w).toBe('$ 0.00')
-    expect(sheet.U9.v).toBe(2634.4526)
-    for (const address of ['G9', 'K9', 'O9', 'Q9', 'T9']) expect(sheet[address].z).not.toContain('$')
-    expect(sheet.C9.z).toBe('dd/mm/yyyy')
+    expect(sheet.M9.v).toBe(12345.6789)
+    expect(sheet.M9.w).toBe('$ 12,345.68')
+    expect(sheet.N9.w).toBe('-$ 1,000.25')
+    expect(sheet.O9.w).toBe('$ 0.00')
+    expect(sheet.V9.v).toBe(2634.4526)
+    for (const address of ['H9', 'L9', 'P9', 'R9', 'U9']) expect(sheet[address].z).not.toContain('$')
+    expect(sheet.D9.z).toBe('dd/mm/yyyy')
   })
   it('identifica la moneda original de las facturas extranjeras en el formato de los importes', () => {
     const sheet = buildDetailedPurchasesWorkbook([{ ...invoice, currency: 'USD' }]).Sheets['Detalle de compras']
-    expect(sheet.L9.z).toBe('"USD" #,##0.00;-"USD" #,##0.00')
+    expect(sheet.M9.z).toBe('"USD" #,##0.00;-"USD" #,##0.00')
   })
   it('inmoviliza hasta los encabezados de la fila 8 y conserva datos, fechas y filtros', () => {
     const data = writeDetailedPurchasesWorkbook(buildDetailedPurchasesWorkbook([invoice]))
@@ -68,9 +160,9 @@ describe('descargas de Tu token', () => {
     const book = XLSX.read(data, { type: 'array', cellNF: true })
     expect(book.SheetNames).toEqual(['Detalle de compras'])
     const sheet = book.Sheets['Detalle de compras']
-    expect(sheet.I9.v).toBe('Producto A')
-    expect(sheet.K9).toMatchObject({ t: 'n', v: 2 })
-    expect(sheet.C9.z).toBe('dd/mm/yyyy')
+    expect(sheet.J9.v).toBe('Producto A')
+    expect(sheet.L9).toMatchObject({ t: 'n', v: 2 })
+    expect(sheet.D9.z).toBe('dd/mm/yyyy')
     expect(sheet['!autofilter']?.ref).toBeDefined()
   })
   it('genera un Excel real con todos los ítems sin las columnas de subtotal, IVA y total globales', () => {
@@ -82,11 +174,13 @@ describe('descargas de Tu token', () => {
     for (const header of ['Subtotal factura (global)', 'IVA factura (global)', 'Total factura (global)']) {
       expect(rows[0]).not.toContain(header)
     }
-    expect(rows[0]).toContain('Retenciones factura (global)')
-    expect(rows[1][8]).toBe('Producto A')
-    expect(rows[1][10]).toBe(2)
-    expect(rows[2][8]).toBe('Producto B')
-    expect(rows[2][rows[0].indexOf('Total ítem (según XML)')]).toBe(50)
+    expect(rows[0]).not.toContain('Retenciones factura (global)')
+    expect(rows[0]).toContain('Nombre retención factura (global)')
+    expect(rows[0]).toContain('Valor retención factura (global)')
+    expect(rows[1][9]).toBe('Producto A')
+    expect(rows[1][11]).toBe(2)
+    expect(rows[2][9]).toBe('Producto B')
+    expect(rows[2][rows[0].indexOf('Subtotal ítem')]).toBe(50)
   })
   it('no permite un Excel sin el detalle certificado del XML', () => {
     expect(() => buildDetailedPurchasesWorkbook([{ ...invoice, items: [] }])).toThrow('no tiene detalle')
@@ -97,27 +191,27 @@ describe('descargas de Tu token', () => {
     }] }])
     const exported = XLSX.read(XLSX.write(book, { type: 'array', bookType: 'xlsx' }), { type: 'array' })
     const sheet = exported.Sheets['Detalle de compras']
-    expect(sheet.P9.v).toBe(38)
-    expect(sheet.Q8.v).toBe('INC ítem (%)')
-    expect(sheet.Q9).toMatchObject({ t: 'n', v: 8 })
-    expect(sheet.R9.v).toBe(16)
-    expect(sheet.S8.v).toBe('Nombre del otro impuesto')
-    expect(sheet.T8.v).toBe('Porcentaje del otro impuesto (%)')
-    expect(sheet.U8.v).toBe('Valor del otro impuesto')
-    expect(sheet.S9.v).toBe('IBUA')
-    expect(sheet.T9).toBeUndefined()
-    expect(sheet.U9).toMatchObject({ t: 'n', v: 10 })
-    expect(sheet.V9.v).toBe('ICUI')
-    expect(sheet.W9).toMatchObject({ t: 'n', v: 20 })
+    expect(sheet.Q9.v).toBe(38)
+    expect(sheet.R8.v).toBe('INC ítem (%)')
+    expect(sheet.R9).toMatchObject({ t: 'n', v: 8 })
+    expect(sheet.S9.v).toBe(16)
+    expect(sheet.T8.v).toBe('Nombre del otro impuesto')
+    expect(sheet.U8.v).toBe('Porcentaje del otro impuesto (%)')
+    expect(sheet.V8.v).toBe('Valor del otro impuesto')
+    expect(sheet.T9.v).toBe('IBUA')
+    expect(sheet.U9).toBeUndefined()
+    expect(sheet.V9).toMatchObject({ t: 'n', v: 10 })
+    expect(sheet.W9.v).toBe('ICUI')
     expect(sheet.X9).toMatchObject({ t: 'n', v: 20 })
-    expect(sheet.Y9.v).toBe(invoice.items[0].total)
+    expect(sheet.Y9).toMatchObject({ t: 'n', v: 20 })
+    expect(sheet.Z9.v).toBe(invoice.items[0].total)
     expect(XLSX.utils.sheet_to_json(sheet, { range: 7 })).toHaveLength(1)
   })
   it.each(['IVA', ' inc ', '01', '04', 'Impuesto sobre las ventas', 'Impuesto nacional al consumo'])('deja Otros impuestos vacío cuando el XML solo trae %s', type => {
     const book = buildDetailedPurchasesWorkbook([{ ...invoice, items: [{ ...invoice.items[0], taxes: [{ type, amount: 0 }] }] }])
-    expect(book.Sheets['Detalle de compras'].S9).toBeUndefined()
     expect(book.Sheets['Detalle de compras'].T9).toBeUndefined()
     expect(book.Sheets['Detalle de compras'].U9).toBeUndefined()
+    expect(book.Sheets['Detalle de compras'].V9).toBeUndefined()
   })
   it('crea todos los grupos adicionales aunque los impuestos aparezcan en la última factura', () => {
     const taxes = [
@@ -142,16 +236,16 @@ describe('descargas de Tu token', () => {
       expect(rows[1].slice(column, column + 3)).toEqual([null, null, null])
       expect(sheet[XLSX.utils.encode_cell({ r: 10, c: column + 2 })].z).toContain('"$"')
     })
-    expect(rows[3][headers.indexOf('Total ítem (según XML)')]).toBe(invoice.items[0].total)
+    expect(rows[3][headers.indexOf('Subtotal ítem')]).toBe(invoice.items[0].total)
   })
   it('conserva un solo grupo de columnas con un valor numérico cuando hay un único impuesto adicional', () => {
     const book = buildDetailedPurchasesWorkbook([{ ...invoice, items: [{ ...invoice.items[0], taxes: [{ type: 'ICUI', percentage: 0, amount: 0 }] }] }])
     const sheet = book.Sheets['Detalle de compras']
-    expect(sheet.S9.v).toBe('ICUI')
-    expect(sheet.T9).toMatchObject({ t: 'n', v: 0 })
+    expect(sheet.T9.v).toBe('ICUI')
     expect(sheet.U9).toMatchObject({ t: 'n', v: 0 })
-    expect(sheet.V8.v).toBe('Total ítem (según XML)')
-    expect(sheet.V9.v).toBe(invoice.items[0].total)
+    expect(sheet.V9).toMatchObject({ t: 'n', v: 0 })
+    expect(sheet.W8.v).toBe('Subtotal ítem')
+    expect(sheet.W9.v).toBe(invoice.items[0].total)
   })
   it('homologa por código antes que por nombre y conserva nombres desconocidos sin inventar tarifas', () => {
     const book = buildDetailedPurchasesWorkbook([{ ...invoice, items: [{ ...invoice.items[0], taxes: [
@@ -159,10 +253,10 @@ describe('descargas de Tu token', () => {
       { type: 'IVA', dianTaxCode: 'ZZ', amount: 4.125 },
     ] }] }])
     const sheet = book.Sheets['Detalle de compras']
-    expect(sheet.S9.v).toBe('IVA')
-    expect(sheet.T9).toBeUndefined()
-    expect(sheet.U9.v).toBe(4.125)
-    expect(sheet.V8.v).toBe('Total ítem (según XML)')
+    expect(sheet.T9.v).toBe('IVA')
+    expect(sheet.U9).toBeUndefined()
+    expect(sheet.V9.v).toBe(4.125)
+    expect(sheet.W8.v).toBe('Subtotal ítem')
   })
   it('exporta el nombre del catálogo de unidades en lugar del código del XML', () => {
     const units = [
@@ -174,13 +268,13 @@ describe('descargas de Tu token', () => {
     const original = buildDetailedPurchasesWorkbook([{ ...invoice, items: units.map(unit => ({ ...invoice.items[0], unitCode: ` ${unit.code.toLowerCase()} ` })) }], units)
     const book = XLSX.read(XLSX.write(original, { type: 'array', bookType: 'xlsx' }), { type: 'array' })
     const rows = XLSX.utils.sheet_to_json<(string | number)[]>(book.Sheets['Detalle de compras'], { header: 1, range: 7 })
-    expect(rows[0][9]).toBe('Unidad')
-    expect(rows.slice(1).map(row => row[9])).toEqual(units.map(unit => unit.name))
+    expect(rows[0][10]).toBe('Unidad')
+    expect(rows.slice(1).map(row => row[10])).toEqual(units.map(unit => unit.name))
   })
   it('mantiene vacías las unidades ausentes y señala las que no están en el catálogo sin inventar un nombre', () => {
     const book = buildDetailedPurchasesWorkbook([{ ...invoice, items: [{ ...invoice.items[0], unitCode: null }, { ...invoice.items[0], unitCode: 'XYZ' }] }])
-    expect(book.Sheets['Detalle de compras'].J9).toBeUndefined()
-    expect(book.Sheets['Detalle de compras'].J10.v).toBe('Unidad no identificada (XYZ)')
+    expect(book.Sheets['Detalle de compras'].K9).toBeUndefined()
+    expect(book.Sheets['Detalle de compras'].K10.v).toBe('Unidad no identificada (XYZ)')
   })
   it.each([
     ['2026-09-23', '23/09/2026', 2026, 9, 23],
@@ -189,7 +283,7 @@ describe('descargas de Tu token', () => {
   ])('exporta %s como fecha numérica de Excel con formato día/mes/año', (issueDate, display, year, month, day) => {
     const original = buildDetailedPurchasesWorkbook([{ ...invoice, issueDate }])
     const book = XLSX.read(XLSX.write(original, { type: 'array', bookType: 'xlsx' }), { type: 'array', cellNF: true })
-    for (const address of ['C9', 'C10']) {
+    for (const address of ['D9', 'D10']) {
       const cell = book.Sheets['Detalle de compras'][address]
       expect(cell.t).toBe('n')
       expect(cell.z).toBe('dd/mm/yyyy')
@@ -199,8 +293,8 @@ describe('descargas de Tu token', () => {
   })
   it('no convierte fechas vacías ni inválidas en fechas diferentes', () => {
     const book = buildDetailedPurchasesWorkbook([{ ...invoice, issueDate: null }, { ...invoice, issueDate: '2026-02-30' }])
-    expect(book.Sheets['Detalle de compras'].C9).toBeUndefined()
-    expect(book.Sheets['Detalle de compras'].C11.v).toBe('2026-02-30')
+    expect(book.Sheets['Detalle de compras'].D9).toBeUndefined()
+    expect(book.Sheets['Detalle de compras'].D11.v).toBe('2026-02-30')
   })
   it('conserva XML y PDF dentro de un ZIP válido y nombres sin rutas', async () => {
     const name = purchaseArchiveName({ ...invoice, invoiceNumber: '../../FV/1', prefix: null, issuer: { ...invoice.issuer, name: '../Proveedor\\: *?' } }, '901987654')
