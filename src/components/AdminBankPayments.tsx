@@ -16,8 +16,11 @@ import './AdminBankPayments.css'
 
 const labels = { PAYMENT_REPORTED: 'Verificar ingreso en el banco', PAID_PENDING_APPROVAL: 'Ingreso confirmado', ACTIVATING: 'Activando compra', FAILED: 'Activación por revisar', AWAITING_PAYMENT: 'Reporte devuelto', CANCELLED: 'Cancelada', COMPLETED: 'Activada' }
 const date = (value?: string | null) => value ? new Date(value).toLocaleDateString('es-CO', { timeZone: 'America/Bogota' }) : '—'
-export default function AdminBankPayments() {
-  const [params] = useSearchParams(), companyId = params.get('companyId') ?? undefined
+export function PaymentReportDetails({ order }: { order: AdminBillingOrder }) {
+  return <>{order.paymentReport?.reference || (order.paymentReport?.receipt ? 'Comprobante adjunto' : 'Sin comprobante')}<small>Transferido: {order.paymentReport?.paidOn ?? '—'} · Soporte reportado: {order.reportedAt ? new Date(order.reportedAt).toLocaleString('es-CO', { timeZone: 'America/Bogota' }) : 'Sin reporte'}</small>{order.paymentReport?.notes && <small>{order.paymentReport.notes}</small>}<BillingReceiptButton admin orderId={order.id} receipt={order.paymentReport?.receipt} /></>
+}
+export default function AdminBankPayments({ companyId: scopedCompanyId, onUpdated, onBusyChange }: { companyId?: string; onUpdated?: () => void; onBusyChange?: (busy: boolean) => void } = {}) {
+  const [params] = useSearchParams(), companyId = scopedCompanyId ?? params.get('companyId') ?? undefined
   const [data, setData] = useState<(Omit<BillingOrders, 'items'> & { items: AdminBillingOrder[] }) | null>(null)
   const [page, setPage] = useState(1), [revision, setRevision] = useState(0)
   const [loading, setLoading] = useState(true), [busy, setBusy] = useState(false)
@@ -41,7 +44,7 @@ export default function AdminBankPayments() {
     if (!selected || busyRef.current) return
     const cents = Math.round(Number(amount) * 100)
     if (selected.action === 'confirm' && (!checked || cents !== selected.order.amountCents)) { setError('Verifica el movimiento en el banco e ingresa el valor exacto recibido.'); return }
-    busyRef.current = true; setBusy(true); setError(''); setNotice('')
+    busyRef.current = true; setBusy(true); onBusyChange?.(true); setError(''); setNotice('')
     try {
       const result = selected.action === 'confirm' ? await confirmBillingBankPayment(selected.order.id, { reference: reference.trim(), amountCents: cents })
         : selected.action === 'reject' ? await rejectBillingPaymentReport(selected.order.id, reason.trim()) : await retryBillingActivation(selected.order.id)
@@ -50,8 +53,9 @@ export default function AdminBankPayments() {
       else setNotice(result.status === 'COMPLETED' ? 'Ingreso confirmado y compra activada.' : selected.action === 'reject' ? 'Reporte devuelto al cliente con el motivo de revisión.' : 'La activación está en proceso.')
       refresh()
       if (result.status === 'FAILED') setError(result.reviewMessage || 'La activación requiere revisión.')
+      onUpdated?.()
     } catch (failure) { setError(getApiErrorMessage(failure, 'No se pudo completar la operación.')) }
-    finally { busyRef.current = false; setBusy(false) }
+    finally { busyRef.current = false; setBusy(false); onBusyChange?.(false) }
   }
   return <section className="admin-card bank-payments" aria-label="Transferencias de clientes">
     <div className="bank-payments__heading"><div><h2>Pagos por QR y llave</h2><p>Verifica el ingreso en Bancolombia antes de confirmar. El reporte del cliente no activa saldo.</p></div><Button variant="outline" disabled={busy || loading} onClick={refresh}>Actualizar pagos</Button></div>
@@ -60,9 +64,9 @@ export default function AdminBankPayments() {
     {loading ? <LoadingIndicator message="Consultando pagos reportados…" /> : <div className="bank-payments__table"><table className="integration-table"><thead><tr><th>Cliente</th><th>Compra</th><th>Valor</th><th>Pago reportado</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
       {data?.items.map(order => <tr key={order.id}><td><Link to={`/admin/clientes/${order.company.id}`}>{order.company.name}</Link><small>NIT {order.company.nit}</small></td>
         <td>{order.items.map(item => <span key={item.provider + item.code}>{item.name}</span>)}<small>Compra {order.id}</small></td><td>{formatCop(order.amountCents / 100)}</td>
-        <td>{order.paymentReport?.reference || (order.paymentReport?.receipt ? 'Comprobante adjunto' : 'Sin comprobante')}<small>Transferido: {order.paymentReport?.paidOn ?? '—'} · Reportado: {date(order.reportedAt)}</small>{order.paymentReport?.notes && <small>{order.paymentReport.notes}</small>}<BillingReceiptButton admin orderId={order.id} receipt={order.paymentReport?.receipt} /></td>
+        <td><PaymentReportDetails order={order} /></td>
         <td>{labels[order.status]}{order.paidAt && <small>Ingreso confirmado: {date(order.paidAt)}</small>}{order.reviewMessage && <small>{order.reviewMessage}</small>}</td>
-        <td><div className="bank-payments__actions">{order.status === 'PAYMENT_REPORTED' ? <><Button size="sm" disabled={busy} onClick={() => open(order, 'confirm')}>Confirmar ingreso</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => open(order, 'reject')}>Devolver reporte</Button></> : order.paidAt && <Button size="sm" variant="outline" disabled={busy} onClick={() => open(order, 'activate')}>Revisar activación</Button>}{order.status === 'COMPLETED' && order.paidAt && <AdminServiceInvoiceButton companyId={order.company.id} source="order" paymentId={order.id} disabled={busy} />}</div></td></tr>)}
+        <td><div className="bank-payments__actions">{order.status === 'PAYMENT_REPORTED' ? <><Button size="sm" disabled={busy} onClick={() => open(order, 'confirm')}>Ya pagó</Button><Button size="sm" variant="outline" disabled={busy} onClick={() => open(order, 'reject')}>Devolver reporte</Button></> : order.paidAt && order.status !== 'COMPLETED' && <Button size="sm" variant="outline" disabled={busy} onClick={() => open(order, 'activate')}>Revisar activación</Button>}{order.status === 'COMPLETED' && order.paidAt && <AdminServiceInvoiceButton companyId={order.company.id} source="order" paymentId={order.id} disabled={busy} />}</div></td></tr>)}
       {!data?.items.length && <tr><td colSpan={6}>No hay transferencias pendientes de revisión.</td></tr>}
     </tbody></table></div>}
     {data && shouldShowTablePagination(data.total, data.pageSize) && <div className="bank-payments__pagination"><Button variant="outline" disabled={busy || loading || data.page === 1} onClick={() => { setLoading(true); setPage(data.page - 1) }}>Anterior</Button><span>Página {data.page} de {Math.ceil(data.total / data.pageSize)}</span><Button variant="outline" disabled={busy || loading || data.page * data.pageSize >= data.total} onClick={() => { setLoading(true); setPage(data.page + 1) }}>Siguiente</Button></div>}

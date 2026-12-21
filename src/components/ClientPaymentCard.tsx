@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import type { AdminCommercialActivity, AdminCompanyListItem } from '../types/admin'
 import type { AdvisorSale, CommissionReportData } from '../types/advisor'
 import { fetchCommissionReport, registerAdvisorSalePayment } from '../services/advisorService'
@@ -8,6 +7,8 @@ import { formatCop } from '../utils/adminPlan'
 import Button from './Button'
 import ErrorMessage from './ErrorMessage'
 import AdminServiceInvoiceButton from './AdminServiceInvoiceButton'
+import AdminBankPayments from './AdminBankPayments'
+import Modal from './Modal'
 
 const monthNow = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Bogota', year: 'numeric', month: '2-digit' }).format(new Date())
 const dateLabel = (date: string) => new Date(date).toLocaleDateString('es-CO', { timeZone: 'America/Bogota' })
@@ -30,13 +31,15 @@ export function ClientPaymentSummary({ activity, pending, paid = [], busy = fals
   </>
 }
 
-export default function ClientPaymentCard({ company, activity, onPaid, compact = false, onBusyChange }: { company: AdminCompanyListItem; activity: AdminCommercialActivity[]; onPaid: (message: string) => void; compact?: boolean; onBusyChange?: (busy: boolean) => void }) {
+export default function ClientPaymentCard({ company, activity, onPaid, compact = false, onBusyChange, onRegisterPayment }: { company: AdminCompanyListItem; activity: AdminCommercialActivity[]; onPaid: (message: string) => void; compact?: boolean; onBusyChange?: (busy: boolean) => void; onRegisterPayment?: () => void }) {
   const [data, setData] = useState<CommissionReportData | null>(null)
   const [loading, setLoading] = useState(Boolean(company.advisorId))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
   const [confirmed, setConfirmed] = useState<string[]>([])
+  const [showReports, setShowReports] = useState(false)
+  const [reportsBusy, setReportsBusy] = useState(false)
   const busyRef = useRef(false)
   useEffect(() => {
     if (!company.advisorId) return
@@ -59,10 +62,12 @@ export default function ClientPaymentCard({ company, activity, onPaid, compact =
   }
   return <section className="admin-card" aria-label="Pagos del cliente">
     <ClientPaymentSummary activity={activity} pending={(data?.pending ?? []).filter(sale => !confirmed.includes(sale.id))} paid={data?.paid} busy={busy} onPay={id => void pay(id)} />
+    {!company.advisorId && company.clientStatus === 'VERIFY_PAYMENT' && onRegisterPayment && <Button onClick={onRegisterPayment}>Ya pagó</Button>}
     {loading && <p role="status">Consultando pagos…</p>}
     {(data?.paid ?? []).map(sale => <div className="client-detail__pending-sale" key={sale.id}><span><strong>{sale.productName}</strong><small>Pagado · {formatCop(sale.priceCop)}</small></span><AdminServiceInvoiceButton companyId={company.id} source="sale" paymentId={sale.id} disabled={busy} /></div>)}
     {confirmed.filter(id => !data?.paid.some(sale => sale.id === id)).map(id => <AdminServiceInvoiceButton key={id} companyId={company.id} source="sale" paymentId={id} disabled={busy} />)}
-    {!compact && <Link className="btn btn--outline btn--sm" to={`/admin?tab=bank-payments&companyId=${encodeURIComponent(company.id)}`}>Ver transferencias reportadas</Link>}
+    {!compact && <Button variant="outline" size="sm" onClick={() => setShowReports(true)}>Ver soportes de pago</Button>}
+    {showReports && <Modal isOpen size="lg" busy={reportsBusy} labelledBy="client-reports-title" onClose={() => setShowReports(false)}><h2 id="client-reports-title">Soportes de pago · {company.name}</h2><AdminBankPayments companyId={company.id} onBusyChange={value => { setReportsBusy(value); onBusyChange?.(value) }} onUpdated={() => { setRevision(value => value + 1); onPaid('Reporte de pago actualizado.') }} /></Modal>}
     {compact && !loading && data && !data.pending.length && !confirmed.length && <p>No hay ventas pendientes de confirmación para este cliente.</p>}
     {error && <><ErrorMessage inline message={error} /><Button variant="outline" disabled={busy} onClick={() => { setError(''); setLoading(true); setRevision(value => value + 1) }}>Reintentar</Button></>}
   </section>

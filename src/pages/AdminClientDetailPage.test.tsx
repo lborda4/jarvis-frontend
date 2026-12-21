@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import { expect, it } from 'vitest'
 import { ClientSummary, PaymentHistory, RechargeHistory, ProfileEditor } from './AdminClientDetailPage'
-import { ClientPaymentSummary } from '../components/ClientPaymentCard'
+import ClientPaymentCard, { ClientPaymentSummary } from '../components/ClientPaymentCard'
 import AdminTracking from '../components/AdminTracking'
 import type { AdminCommercialActivity, AdminCompanyListItem } from '../types/admin'
 import type { AdvisorSale } from '../types/advisor'
@@ -87,6 +87,14 @@ it('ofrece Ya pagó por cada venta pendiente y muestra Pagado después del regis
   expect(paid).toContain('Pagado')
   expect(paid).toContain('139.900')
   expect(paid).not.toContain('Ya pagó')
+})
+it.each(['VERIFY_PAYMENT', 'PAID', 'ACTIVE'] as const)('ofrece confirmar el pago directo solo cuando está pendiente; estado=%s', clientStatus => {
+  const html = renderToStaticMarkup(<MemoryRouter><ClientPaymentCard company={{ ...company, advisorId: null, clientStatus }} activity={[]} onPaid={() => {}} onRegisterPayment={() => {}} /></MemoryRouter>)
+  expect(html.includes('>Ya pagó</button>')).toBe(clientStatus === 'VERIFY_PAYMENT')
+})
+it.each(['VERIFY_PAYMENT', 'PAID', 'ACTIVE'] as const)('permite revisar soportes para un cliente con comercial aunque figure %s', clientStatus => {
+  const html = renderToStaticMarkup(<MemoryRouter><ClientPaymentCard company={{ ...company, advisorId: 'advisor', clientStatus }} activity={[]} onPaid={() => {}} /></MemoryRouter>)
+  expect(html).toContain('>Ver soportes de pago</button>')
 })
 it.each([['VERIFY_PAYMENT', 'Verificar pago'], ['PAID', 'Pagado'], ['ACTIVE', 'Activo']] as const)('muestra el estado comercial %s sin inferirlo de la suscripción', (clientStatus, label) => {
   const html = renderToStaticMarkup(<ClientSummary company={{ ...company, clientStatus }} />)

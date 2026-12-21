@@ -151,7 +151,7 @@ function ClientDetailContent({ companyId }: { companyId?: string }) {
   const [catalog, setCatalog] = useState<AdminJarvisTopUp[]>([])
   const [catalogLoading, setCatalogLoading] = useState(false)
   const [tab, setTab] = useState<'profile' | 'topUps' | 'payments' | 'comments' | 'nextpyme'>('profile')
-  const [editor, setEditor] = useState<'plan' | 'topUps' | 'renew' | null>(null)
+  const [editor, setEditor] = useState<'plan' | 'topUps' | 'renew' | 'payment' | null>(null)
   const [comment, setComment] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -207,8 +207,8 @@ function ClientDetailContent({ companyId }: { companyId?: string }) {
     {!company ? !error && <LoadingIndicator message="Cargando cliente…" /> : <>
       <PageHeader title={company.name} description={`NIT ${company.nit}${company.responsible?.name ? ` · Contacto: ${company.responsible.name}` : ''}`} actions={<><Button onClick={() => { setTab('payments'); setEditor(null) }}>Registrar pago / recarga</Button></>} />
       <ClientSummary company={company} onRecharge={() => openCatalogEditor('topUps')} onPlan={() => openCatalogEditor('plan')} onRenew={() => setEditor('renew')}
-        paymentCard={<ClientPaymentCard company={company} activity={details.activity} onPaid={message => saved(company, message)} />} />
-      {editor === 'renew' && <TrackingEditor inline company={company} onClose={() => setEditor(null)} onSaved={saved} />}
+        paymentCard={<ClientPaymentCard company={company} activity={details.activity} onPaid={message => saved(company, message)} onRegisterPayment={() => setEditor('payment')} />} />
+      {(editor === 'renew' || editor === 'payment') && <TrackingEditor key={editor} inline={editor === 'renew'} initialPaymentReceived={editor === 'payment'} company={company} onClose={() => setEditor(null)} onSaved={saved} />}
       {(editor === 'plan' || editor === 'topUps') && jarvis && <section className="admin-card"><div className="client-detail__section-heading"><h2>{editor === 'plan' ? 'Asignar plan' : 'Agregar recarga'}</h2><Button variant="outline" onClick={() => setEditor(null)}>Cerrar</Button></div>{catalogLoading ? <LoadingIndicator message="Cargando planes y recargas…" /> : <CompanyJarvisCommercialEditor key={`${editor}:${jarvis.jarvisDocumentCycle?.id ?? jarvis.id}`} initialMode={editor} company={company} integration={jarvis} plans={plans.filter(item => item.provider === 'JARVIS')} catalog={catalog} onSaved={saved} />}</section>}
       <div className="client-detail__tabs" role="tablist" aria-label="Detalle del cliente">{([{ id: 'profile', label: 'Editar cliente' }, { id: 'topUps', label: 'Ver recargas' }, { id: 'payments', label: 'Pagos y recargas' }, { id: 'comments', label: 'Comentarios' }, { id: 'nextpyme', label: 'NextPyme' }] as const).map(item => <button id={`client-tab-${item.id}`} aria-controls={`client-panel-${item.id}`} role="tab" aria-selected={tab === item.id} key={item.id} onClick={() => setTab(item.id)}>{item.label}</button>)}</div>
       <div id={`client-panel-${tab}`} className={tab === 'nextpyme' ? 'client-detail__nextpyme' : undefined} role="tabpanel" aria-labelledby={`client-tab-${tab}`}>

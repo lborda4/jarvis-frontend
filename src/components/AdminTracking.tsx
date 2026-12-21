@@ -21,11 +21,11 @@ function SummaryIcon({ kind }: { kind: string }) {
   </svg>
 }
 
-export function TrackingEditor({ company, onClose, onSaved, inline = false }: { company: AdminCompanyListItem; onClose: () => void; onSaved: (company: AdminCompanyListItem) => void; inline?: boolean }) {
+export function TrackingEditor({ company, onClose, onSaved, inline = false, initialPaymentReceived = false }: { company: AdminCompanyListItem; onClose: () => void; onSaved: (company: AdminCompanyListItem) => void; inline?: boolean; initialPaymentReceived?: boolean }) {
   const jarvis = company.integrations.find(item => item.provider === 'JARVIS')
   const [commercial, setCommercial] = useState(company.commercial ?? '')
   const [months, setMonths] = useState(String(jarvis ? jarvis.plan?.commercialTerms?.billingMonths ?? 12 : trackingBillingMonths(company) ?? 1))
-  const [paymentReceived, setPaymentReceived] = useState(false)
+  const [paymentReceived, setPaymentReceived] = useState(initialPaymentReceived && !company.advisorId)
   const [busy, setBusy] = useState(false)
   const [paymentBusy, setPaymentBusy] = useState(false)
   const [refreshBusy, setRefreshBusy] = useState(false)
@@ -49,7 +49,7 @@ export function TrackingEditor({ company, onClose, onSaved, inline = false }: { 
     finally { setBusy(false) }
   }
   const content = <>
-    <h2 id="tracking-editor-title">Configurar seguimiento</h2>
+    <h2 id="tracking-editor-title">{initialPaymentReceived ? 'Confirmar pago' : 'Configurar seguimiento'}</h2>
     <p>{company.name}</p>
     {error && <ErrorMessage message={error} />}
     {paymentConfirmed && <p role="status">Pago confirmado.{refreshBusy ? ' Actualizando cliente…' : ''}</p>}
@@ -126,7 +126,7 @@ export default function AdminTracking({ companies, loading, onUpdated, onCreate,
             <td data-label="Acciones">{advisor ? <div className="tracking__heading-actions"><Link className="btn btn--outline btn--sm" aria-label={`Editar cliente ${company.name}`} to={`${clientHref?.(company) ?? `/asesor/clientes/${encodeURIComponent(company.id)}`}?edit=credentials#editar-cliente`}>Editar</Link>
             </div> : <div className="tracking__heading-actions">
               <Link className="btn btn--outline btn--sm" aria-label={`Editar cliente ${company.name}`} to={`/admin/clientes/${encodeURIComponent(company.id)}?edit=profile#editar-cliente`}>Editar</Link>
-              {company.clientStatus === 'VERIFY_PAYMENT' && <Button variant="outline" aria-label={`Confirmar pago de ${company.name}`} onClick={() => { setPaymentCompany(company); setPaymentMessage(''); setPaymentError('') }}>Confirmar pago</Button>}
+              {company.clientStatus === 'VERIFY_PAYMENT' && <Button variant="outline" aria-label={`Ya pagó: ${company.name}`} onClick={() => { setPaymentCompany(company); setPaymentMessage(''); setPaymentError('') }}>Ya pagó</Button>}
             </div>}</td>
           </tr> })}
         </tbody></table></div>
@@ -139,6 +139,6 @@ export default function AdminTracking({ companies, loading, onUpdated, onCreate,
       {paymentMessage && <p role="status">{paymentMessage}</p>}
       {paymentError && <><ErrorMessage message={paymentError} /><Button variant="outline" disabled={paymentBusy} onClick={() => void refreshPaidCompany(paymentCompany, paymentMessage)}>Actualizar cliente</Button></>}
       <ClientPaymentCard key={paymentCompany.id} company={paymentCompany} activity={[]} compact onBusyChange={setPaymentBusy} onPaid={message => void refreshPaidCompany(paymentCompany, message)} />
-    </Modal> : <TrackingEditor company={paymentCompany} onClose={() => setPaymentCompany(null)} onSaved={company => { onUpdated(company); setPaymentCompany(null) }} />)}
+    </Modal> : <TrackingEditor initialPaymentReceived company={paymentCompany} onClose={() => setPaymentCompany(null)} onSaved={company => { onUpdated(company); setPaymentCompany(null) }} />)}
   </section>
 }

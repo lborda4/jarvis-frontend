@@ -39,6 +39,7 @@ it('offers administrative payment verification in the editor without the removed
 it('keeps the commercial table free of administrative payment actions', () => {
   const html = renderToStaticMarkup(<MemoryRouter><AdminTracking advisor companies={[company('Pendiente', 'VERIFY_PAYMENT', '2030-01-01')]} loading={false} onUpdated={() => {}} onCreate={() => {}} /></MemoryRouter>)
   expect(html).not.toContain('Confirmar pago')
+  expect(html).not.toContain('Ya pagó')
   expect(html).toContain('href="/asesor/clientes/Pendiente?edit=credentials#editar-cliente"')
   expect(html).toContain('>Editar</a>')
   expect(html).not.toContain('Siguiente')
@@ -48,4 +49,20 @@ it('abre directamente la edición del cliente activo sin ofrecer confirmar un pa
   const html = renderToStaticMarkup(<MemoryRouter><AdminTracking companies={[company('Activo', 'ACTIVE', '2030-01-01')]} loading={false} onUpdated={() => {}} onCreate={() => {}} /></MemoryRouter>)
   expect(html).toContain('href="/admin/clientes/Activo?edit=profile#editar-cliente"')
   expect(html).not.toContain('Confirmar pago')
+  expect(html).not.toContain('Ya pagó')
+})
+
+it.each(['advisor', null])('muestra Ya pagó en admin para clientes por verificar, con asesor=%s', advisorId => {
+  const pending = { ...company('Pendiente', 'VERIFY_PAYMENT', '2030-01-01'), advisorId }
+  const html = renderToStaticMarkup(<MemoryRouter><AdminTracking companies={[pending]} loading={false} onUpdated={() => {}} onCreate={() => {}} /></MemoryRouter>)
+  expect(html).toContain('aria-label="Ya pagó: Pendiente"')
+  expect(html).toContain('>Ya pagó</button>')
+})
+
+it('prepara la confirmación de un pago directo sin registrarlo al abrir el formulario', () => {
+  const onSaved = vi.fn()
+  const html = renderToStaticMarkup(<MemoryRouter><TrackingEditor inline initialPaymentReceived company={{ ...company('Directo', 'VERIFY_PAYMENT', '2030-01-01'), advisorId: null }} onSaved={onSaved} onClose={() => {}} /></MemoryRouter>)
+  expect(html).toContain('>Confirmar pago</h2>')
+  expect(html).toContain('value="paid" selected=""')
+  expect(onSaved).not.toHaveBeenCalled()
 })
