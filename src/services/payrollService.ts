@@ -243,8 +243,8 @@ export const payrollService = {
     (await apiClient.post<PayrollDetail>(`${root}/months/${month}/employees/${employeeId}/send`, {
       sources: documents.map(document => ({ id: document.id, updatedAt: document.updatedAt, ...(document.sourceVersion ? { version: document.sourceVersion } : {}) })),
     }, { timeout: 90_000 })).data,
-  prepareProduction: async (id: string) =>
-    (await apiClient.post<PayrollDetail>(`${root}/documents/${encodeURIComponent(id)}/prepare-production`)).data,
+  prepareProduction: async (id: string, overrideUnverifiedHistory = false) =>
+    (await apiClient.post<PayrollDetail>(`${root}/documents/${encodeURIComponent(id)}/prepare-production`, { overrideUnverifiedHistory })).data,
   status: async (id: string) =>
     (await apiClient.post<PayrollDetail>(`${root}/documents/${id}/status`))
       .data,

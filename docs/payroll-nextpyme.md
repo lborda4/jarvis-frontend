@@ -28,6 +28,10 @@ La lectura devuelve únicamente NIT, ambiente y dos indicadores de presencia. No
 
 La comprobación no certifica que el PIN sea correcto, que la DIAN haya habilitado al emisor o que el propietario del software sea el correcto. Esos puntos requieren contrastar el registro real de NextPyme con DIAN. Los rechazos siguen determinando el resultado del envío.
 
+## Reintento de una nómina con envío por confirmar
+
+La preparación normal para producción exige comprobar que todos los intentos anteriores se hicieron en habilitación. Si el historial no permite comprobarlo, la pantalla ofrece continuar solo después de una confirmación explícita de que la nómina no fue transmitida. Esta excepción conserva las validaciones del ambiente de nómina en producción, el estado rechazado o por confirmar y la ausencia de notas de ajuste; registra el override en auditoría y conserva los intentos anteriores. Preparar la nómina no la transmite: después hay que seleccionarla y confirmar el envío a la DIAN.
+
 ## Qué falta comprobar por empresa
 
 - Que el token corresponda al empleador correcto y su NIT esté registrado en NextPyme sin DV ni separadores.

@@ -10,9 +10,20 @@ import { payrollMonthlySendQueue } from './payrollMonthlySelection'
 import { payrollRequiredDeductionErrors } from '../../utils/payrollRequiredDeductions'
 import DocumentSendOverlay from '../../components/DocumentSendOverlay'
 import DocumentNotice from '../../components/DocumentNotice'
+import ConfirmDialog from '../../components/ConfirmDialog'
 import { payrollMonthlySendNotice } from './payrollMonthlySendNotice'
 import { hasUnsavedPayrollNovelties } from './usePayrollNoveltyDrafts'
 import { payrollAdjustmentLabel } from './payrollAdjustmentTargets'
+
+function apiErrorCode(error: unknown): string | undefined {
+  if (typeof error !== 'object' || error === null || !('response' in error)) return undefined
+  const response = error.response
+  if (typeof response !== 'object' || response === null || !('data' in response)) return undefined
+  const data = response.data
+  return typeof data === 'object' && data !== null && 'code' in data && typeof data.code === 'string'
+    ? data.code
+    : undefined
+}
 
 export default function PayrollMonthlyReview({ month, onBack, onReload, onBusyChange, concepts, onEditEmployee }: { month: PayrollMonth; onBack: () => void; onReload?: () => Promise<void>; onBusyChange?: (busy: boolean) => void; concepts?: Concept[]; onEditEmployee?: (id: string) => void }) {
   const modalId = useId()
@@ -23,6 +34,7 @@ export default function PayrollMonthlyReview({ month, onBack, onReload, onBusyCh
   const [error, setError] = useState('')
   const [productionNotice, setProductionNotice] = useState('')
   const [employeeId, setEmployeeId] = useState<string | null>(null)
+  const [overrideSubmissionId, setOverrideSubmissionId] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const selectAllRef = useRef<HTMLInputElement>(null)
@@ -83,16 +95,18 @@ export default function PayrollMonthlyReview({ month, onBack, onReload, onBusyCh
       setError('No se pudo confirmar el estado del envío. Verifica nuevamente antes de reenviar.')
     } finally { setBusy(false); onBusyChange?.(false) }
   }
-  const prepareProduction = async (id: string) => {
+  const prepareProduction = async (id: string, overrideUnverifiedHistory = false) => {
     if (busy) return
     setBusy(true); onBusyChange?.(true); setError(''); setProductionNotice(''); setNotice(null)
     try {
-      await payrollService.prepareProduction(id)
+      await payrollService.prepareProduction(id, overrideUnverifiedHistory)
       await onReload?.()
       setAttempts({})
       setProductionNotice('La nómina quedó lista para producción. Selecciona el empleado y pulsa Enviar para transmitirla.')
     } catch (error) {
       setError(getApiErrorMessage(error, 'No se pudo preparar el envío en producción.'))
+      if (!overrideUnverifiedHistory && apiErrorCode(error) === 'PAYROLL_PRODUCTION_HISTORY_UNVERIFIED')
+        setOverrideSubmissionId(id)
     } finally { setBusy(false); onBusyChange?.(false) }
   }
   return <section className="payroll__card payroll-month-review">
@@ -142,6 +156,11 @@ export default function PayrollMonthlyReview({ month, onBack, onReload, onBusyCh
     </div>
     <DocumentSendOverlay open={busy} documentTitle="nómina mensual" detail={progress ? `Transmitiendo a la DIAN · ${progress}` : 'Preparando el envío mensual a la DIAN'} />
     {notice && <DocumentNotice {...notice} onDismiss={() => setNotice(null)} />}
+    <ConfirmDialog isOpen={Boolean(overrideSubmissionId)} title="Continuar con historial sin verificar"
+      message="No se pudo confirmar que todos los intentos anteriores fueran de habilitación. Si alguno llegó a producción, continuar podría duplicar la nómina. Confirma solo si verificaste que no fue transmitida."
+      confirmLabel="Confirmo y preparar en producción" variant="danger" isBusy={busy}
+      onConfirm={() => { if (overrideSubmissionId) { const id = overrideSubmissionId; setOverrideSubmissionId(null); void prepareProduction(id, true) } }}
+      onCancel={() => { if (!busy) setOverrideSubmissionId(null) }} />
     {employeeDetail && <PayrollMonthlyEmployeeModal key={employeeDetail.id} employee={employeeDetail} monthLabel={month.label} concepts={concepts}
       status={employeeDetail.submission?.status ?? attempts[employeeDetail.id]?.status ?? employeeDetail.status}
       busy={busy} onClose={() => setEmployeeId(null)}
