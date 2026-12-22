@@ -422,6 +422,8 @@
 .payroll-month-employees td:first-child { min-width: 200px; }
 .payroll .payroll-month-employees__name { text-align: left; text-decoration: none; font-weight: var(--font-weight-label); }
 .payroll-month-employees small { display: block; margin-top: 4px; color: var(--jarvis-text-muted); font-size: var(--text-xs); }
+.payroll-month-employees__cune { overflow-wrap: anywhere; white-space: normal; }
+.payroll-month-employees__cune code { font-family: var(--font-family-mono); font-size: inherit; }
 .payroll-month-employees .payroll__badge { white-space: nowrap; width: fit-content; }
 .payroll-month-employees td:last-child .payroll__link { display: block; white-space: nowrap; }
 .payroll-month-employees td:last-child .payroll__link + .payroll__link { margin-top: 6px; }
@@ -454,6 +456,9 @@
 .payroll-period-modal { width: min(100%, 1100px); }
 .payroll-period-modal__toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0; }
 .payroll-employee-modal__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--jarvis-text-muted); font-size: var(--text-sm); }
+.payroll-employee-modal__cune { flex-basis: 100%; overflow-wrap: anywhere; color: var(--jarvis-text); font-size: var(--text-xs); }
+.payroll-employee-modal__cune code { font-family: var(--font-family-mono); font-size: inherit; }
+.payroll-employee-modal__payslip { margin: 16px 0; }
 .payroll-employee-modal__views { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 16px; }
 .payroll-employee-modal__totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 16px; background: var(--jarvis-gray-50); border-radius: var(--r-md); }
 .payroll-employee-modal__totals > div { display: grid; gap: 6px; min-width: 0; }

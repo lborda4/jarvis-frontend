@@ -25,6 +25,7 @@ import PayrollAdjustmentModal from './PayrollAdjustmentModal'
 import './PayrollDocuments.css'
 import { shouldShowTablePagination } from '../../utils/tablePagination'
 import { getApiErrorMessage } from '../../services/apiClient'
+import { triggerBrowserDownload } from '../../utils/downloadFile'
 import { payrollSubmissionErrors } from '../../utils/payrollSubmissionErrors'
 import {
   employeeName,
@@ -229,18 +230,34 @@ export default function PayrollDocuments(context: PayrollContext) {
     setNoveltyDocumentId(document?.id ?? null)
     setNoveltyPeriod(key)
   }
-  const openPayslip = async (document: PayrollDocument) => {
+  const generatePayslip = async (id: string) => {
     const company = user?.company
     if (!company) throw new Error('Selecciona una empresa para generar el desprendible.')
+    const [detail, renderer] = await Promise.all([
+      payrollService.get(id),
+      import('./PayrollPayslipPdf'),
+    ])
+    const blob = await renderer.generatePayrollPayslip({ detail, company,
+      position: data.positions.find(position => position.id === detail.employee_snapshot.positionId)?.name })
+    return { blob, detail }
+  }
+  const openPayslip = async (document: PayrollDocument) => {
     try {
-      await openPayrollPayslipPdf(async () => {
-        const [detail, renderer] = await Promise.all([
-          payrollService.get(document.id),
-          import('./PayrollPayslipPdf'),
-        ])
-        return renderer.generatePayrollPayslip({ detail, company,
-          position: data.positions.find(position => position.id === detail.employee_snapshot.positionId)?.name })
-      })
+      await openPayrollPayslipPdf(async () => (await generatePayslip(document.id)).blob)
+    } catch (error) {
+      throw new Error(getApiErrorMessage(error, 'No se pudo generar el desprendible. Intenta nuevamente.'), { cause: error })
+    }
+  }
+  const monthlyPayslip = async (id: string, action: 'view' | 'download') => {
+    try {
+      if (action === 'view') {
+        await openPayrollPayslipPdf(async () => (await generatePayslip(id)).blob)
+        return
+      }
+      const { blob, detail } = await generatePayslip(id)
+      const identification = detail.employee_snapshot.identification.replace(/[^a-zA-Z0-9_-]/g, '_')
+      const period = `${detail.state.startDate}-${detail.state.endDate}`
+      triggerBrowserDownload(blob, `Desprendible-${identification}-${period}.pdf`)
     } catch (error) {
       throw new Error(getApiErrorMessage(error, 'No se pudo generar el desprendible. Intenta nuevamente.'), { cause: error })
     }
@@ -290,7 +307,7 @@ export default function PayrollDocuments(context: PayrollContext) {
   }
   const monthlyReview = allMonths.find(month => month.key === reviewMonth)
   if (monthlyReview) return (
-    <div className="payroll__documents"><PayrollHeading title="Revisar nómina del mes" description="Revisa el acumulado de cada empleado antes del envío mensual." /><PayrollMonthlyReview key={monthlyReview.key} month={monthlyReview} concepts={data.parameters.flatMap(parameter => parameter.data.concepts)} onBack={() => setReviewMonth(null)} onReload={reload} onBusyChange={setMonthlyBusy}
+    <div className="payroll__documents"><PayrollHeading title="Revisar nómina del mes" description="Revisa el acumulado de cada empleado antes del envío mensual." /><PayrollMonthlyReview key={monthlyReview.key} month={monthlyReview} concepts={data.parameters.flatMap(parameter => parameter.data.concepts)} onBack={() => setReviewMonth(null)} onReload={reload} onBusyChange={setMonthlyBusy} onPayslip={monthlyPayslip}
       onEditEmployee={id => navigate(`/nomina/empleados?edit=${encodeURIComponent(id)}`)} /></div>
   )
   if (detailPeriod && params.get('view') === 'novelties') {

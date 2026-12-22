@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import Modal from '../../components/Modal'
+import { getApiErrorMessage } from '../../services/apiClient'
 import type { Concept, PayrollDocument } from '../../services/payrollService'
 import { cents, money } from '../../utils/payrollDomain'
 import { currency, defaultConcepts, employeeName, statusLabels } from './payrollDefaults'
@@ -25,24 +26,45 @@ export function payrollEmployeeConcepts(documents: PayrollDocument[], concepts: 
   return [...rows.values()].map(row => ({ ...row, amount: money(row.amount) }))
 }
 
-export default function PayrollMonthlyEmployeeModal({ employee, monthLabel, status, busy, concepts, onClose, onEditEmployee }: {
+export default function PayrollMonthlyEmployeeModal({ employee, monthLabel, status, busy, concepts, onClose, onEditEmployee, onPayslip }: {
   employee: PayrollMonth['employees'][number]; monthLabel: string; status: string; busy: boolean;
   concepts?: Concept[]; onClose: () => void;
   onEditEmployee?: () => void;
+  onPayslip?: (id: string, action: 'view' | 'download') => Promise<void>;
 }) {
   const titleId = useId()
   const [view, setView] = useState<PayrollEmployeeView>('month')
+  const [payslipAction, setPayslipAction] = useState<'view' | 'download' | null>(null)
+  const [payslipError, setPayslipError] = useState('')
   const documents = payrollEmployeeDocuments(employee.documents, view)
   const total = payrollMonthTotals(documents)
   const rows = payrollEmployeeConcepts(documents, concepts)
+  const cune = status === 'ACCEPTED' ? employee.submission?.cune?.trim() : undefined
+  const generatePayslip = async (action: 'view' | 'download') => {
+    const id = employee.submission?.id
+    if (!id || !onPayslip || busy || payslipAction) return
+    setPayslipAction(action)
+    setPayslipError('')
+    try { await onPayslip(id, action) }
+    catch (error) { setPayslipError(getApiErrorMessage(error, 'No se pudo generar el desprendible. Intenta nuevamente.')) }
+    finally { setPayslipAction(null) }
+  }
   const views: { key: PayrollEmployeeView; label: string }[] = [
     { key: 'month', label: 'Mes completo' }, { key: 'first', label: 'Primera quincena' }, { key: 'second', label: 'Segunda quincena' },
   ]
-  return <Modal isOpen size="lg" busy={busy} labelledBy={titleId} className="payroll-employee-modal" onClose={onClose}>
+  return <Modal isOpen size="lg" busy={busy || payslipAction !== null} labelledBy={titleId} className="payroll-employee-modal" onClose={onClose}>
     <h2 className="modal-dialog__title" id={titleId}>{employeeName(employee.employee)}</h2>
     <div className="payroll-employee-modal__meta"><span>{employee.employee.identification} · {monthLabel}</span><span className={`payroll__badge payroll__badge--${status}`}>{statusLabels[status] ?? status}</span>
       {onEditEmployee && <button type="button" className="payroll__button" disabled={busy} onClick={onEditEmployee}>Editar empleado</button>}
+      {cune && <span className="payroll-employee-modal__cune">CUNE: <code>{cune}</code></span>}
     </div>
+    {status === 'ACCEPTED' && employee.submission?.id && onPayslip && <>
+      <div className="payroll__toolbar payroll-employee-modal__payslip">
+        <button type="button" className="payroll__button" disabled={busy || payslipAction !== null} onClick={() => void generatePayslip('view')}>{payslipAction === 'view' ? 'Abriendo PDF…' : 'Ver desprendible'}</button>
+        <button type="button" className="payroll__button" disabled={busy || payslipAction !== null} onClick={() => void generatePayslip('download')}>{payslipAction === 'download' ? 'Descargando PDF…' : 'Descargar PDF'}</button>
+      </div>
+      {payslipError && <p className="payroll__notice payroll__notice--error" role="alert">{payslipError}</p>}
+    </>}
     <div className="payroll-employee-modal__views" role="group" aria-label="Período del detalle">
       {views.map(item => <button type="button" key={item.key} className={`payroll__button${view === item.key ? ' payroll__button--primary' : ''}`} aria-pressed={view === item.key} onClick={() => setView(item.key)}>{item.label}</button>)}
     </div>

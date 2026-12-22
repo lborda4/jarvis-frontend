@@ -25,7 +25,7 @@ function apiErrorCode(error: unknown): string | undefined {
     : undefined
 }
 
-export default function PayrollMonthlyReview({ month, onBack, onReload, onBusyChange, concepts, onEditEmployee }: { month: PayrollMonth; onBack: () => void; onReload?: () => Promise<void>; onBusyChange?: (busy: boolean) => void; concepts?: Concept[]; onEditEmployee?: (id: string) => void }) {
+export default function PayrollMonthlyReview({ month, onBack, onReload, onBusyChange, concepts, onEditEmployee, onPayslip }: { month: PayrollMonth; onBack: () => void; onReload?: () => Promise<void>; onBusyChange?: (busy: boolean) => void; concepts?: Concept[]; onEditEmployee?: (id: string) => void; onPayslip?: (id: string, action: 'view' | 'download') => Promise<void> }) {
   const modalId = useId()
   const [confirm, setConfirm] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -134,12 +134,14 @@ export default function PayrollMonthlyReview({ month, onBack, onReload, onBusyCh
           onChange={event => setSelectedIds(event.target.checked ? pending.map(employee => employee.id) : [])} /></th><th>Empleado</th><th>Ingresos</th><th>Deducciones</th><th>Neto del mes</th><th>Estado</th><th>Detalle</th></tr></thead>
           <tbody>{visibleEmployees.map(employee => {
             const status = employee.submission?.status ?? attempts[employee.id]?.status ?? employee.status
+            const cune = status === 'ACCEPTED' ? employee.submission?.cune?.trim() : undefined
             return <tr key={employee.id}>
               <td><input type="checkbox" aria-label={`Enviar nómina de ${employeeName(employee.employee)}`} checked={selected.has(employee.id)} disabled={busy || !pendingIds.has(employee.id)}
                 onChange={event => setSelectedIds(previous => event.target.checked ? [...new Set([...previous, employee.id])] : previous.filter(id => id !== employee.id))} /></td>
               <td><button type="button" className="payroll__link payroll-month-employees__name" onClick={() => setEmployeeId(employee.id)}>{employeeName(employee.employee)}</button><small>{employee.employee.identification} · {employee.documents.length} {employee.documents.length === 1 ? 'período' : 'períodos'}</small></td>
               <td>{currency(employee.accrued)}</td><td>{currency(employee.deductions)}</td><td><strong>{currency(employee.net)}</strong></td>
               <td><span className={`payroll__badge payroll__badge--${status}`}>{statusLabels[status] ?? status}</span>
+                {cune && <small className="payroll-month-employees__cune">CUNE: <code>{cune}</code></small>}
                 {employee.documents.find(document => document.adjustment)?.adjustment && <small>{payrollAdjustmentLabel(employee.documents.find(document => document.adjustment)?.adjustment)}</small>}
               </td>
               <td><button type="button" className="payroll__link" onClick={() => setEmployeeId(employee.id)}>Ver detalle</button>
@@ -164,6 +166,7 @@ export default function PayrollMonthlyReview({ month, onBack, onReload, onBusyCh
     {employeeDetail && <PayrollMonthlyEmployeeModal key={employeeDetail.id} employee={employeeDetail} monthLabel={month.label} concepts={concepts}
       status={employeeDetail.submission?.status ?? attempts[employeeDetail.id]?.status ?? employeeDetail.status}
       busy={busy} onClose={() => setEmployeeId(null)}
+      onPayslip={onPayslip}
       onEditEmployee={onEditEmployee ? () => { if (!busy) { setEmployeeId(null); onEditEmployee(employeeDetail.id) } } : undefined} />}
     {confirm && <Modal isOpen busy={busy} labelledBy={`${modalId}-confirm`} className="payroll-month-modal" onClose={() => setConfirm(false)}>
       <h2 id={`${modalId}-confirm`}>Confirmar envío mensual</h2>

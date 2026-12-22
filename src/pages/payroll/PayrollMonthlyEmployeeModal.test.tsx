@@ -29,6 +29,20 @@ describe('Detalle mensual de empleado en modal', () => {
     expect(payrollEmployeeDocuments([monthly], 'first')).toEqual([])
     expect(payrollEmployeeDocuments([monthly], 'second')).toEqual([])
   })
+  it('ofrece abrir y descargar el desprendible solo para un envío mensual aceptado', () => {
+    const document = source(1)
+    document.monthlySubmission = { id: 'monthly', status: 'ACCEPTED', number: '6', prefix: 'NI', cune: 'accepted-cune' }
+    const acceptedEmployee = groupPayrollMonths([document])[0].employees[0]
+    const acceptedHtml = renderToStaticMarkup(<PayrollMonthlyEmployeeModal employee={acceptedEmployee} monthLabel="Noviembre 2026" status="ACCEPTED" busy={false} onClose={() => {}} onPayslip={async () => {}} />)
+    expect(acceptedHtml).toContain('Ver desprendible')
+    expect(acceptedHtml).toContain('Descargar PDF')
+    expect(acceptedHtml).toContain('accepted-cune')
+
+    const uncertainEmployee = groupPayrollMonths([{ ...document, monthlySubmission: { ...document.monthlySubmission, status: 'UNCERTAIN', cune: 'unconfirmed-cune' } }])[0].employees[0]
+    const uncertainHtml = renderToStaticMarkup(<PayrollMonthlyEmployeeModal employee={uncertainEmployee} monthLabel="Noviembre 2026" status="UNCERTAIN" busy={false} onClose={() => {}} onPayslip={async () => {}} />)
+    expect(uncertainHtml).not.toContain('Ver desprendible')
+    expect(uncertainHtml).not.toContain('unconfirmed-cune')
+  })
   it('presenta un modal con tres vistas, conceptos, fechas y cierre mediante X', () => {
     const month = groupPayrollMonths([source(1), source(2)])[0]
     const html = renderToStaticMarkup(<PayrollMonthlyEmployeeModal employee={month.employees[0]} monthLabel={month.label} status="DRAFT" busy={false} onClose={() => {}} onEditEmployee={() => {}} />)
@@ -79,6 +93,17 @@ describe('Detalle mensual de empleado en modal', () => {
     const html = renderToStaticMarkup(<PayrollMonthlyReview month={month} onBack={() => {}} />)
     expect(html).toContain('Aceptada')
     expect(html).not.toContain('Hay empleados con una sola quincena')
+  })
+  it('muestra el CUNE en la fila solo cuando el envío mensual está aceptado', () => {
+    const accepted = source(1)
+    accepted.monthlySubmission = { id: 'monthly', status: 'ACCEPTED', number: '6', prefix: 'NI', cune: 'accepted-cune' }
+    const acceptedHtml = renderToStaticMarkup(<PayrollMonthlyReview month={groupPayrollMonths([accepted])[0]} onBack={() => {}} />)
+    expect(acceptedHtml).toContain('CUNE: <code>accepted-cune</code>')
+
+    const uncertain = source(1)
+    uncertain.monthlySubmission = { id: 'monthly', status: 'UNCERTAIN', number: null, prefix: null, cune: 'unconfirmed-cune' }
+    const uncertainHtml = renderToStaticMarkup(<PayrollMonthlyReview month={groupPayrollMonths([uncertain])[0]} onBack={() => {}} />)
+    expect(uncertainHtml).not.toContain('unconfirmed-cune')
   })
   it.each(['DRAFT', 'REJECTED', 'PROCESSING', 'UNCERTAIN'])('mantiene la precaución si queda un empleado %s aunque otro esté aceptado', status => {
     const accepted = source(1)
