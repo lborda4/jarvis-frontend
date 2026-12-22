@@ -25,10 +25,13 @@ it('incluye documentacion de consulta JSON y XML con el servicio de Render', () 
   expect(html).toContain('href="#documentacion"');
   expect(html).toContain('id="documentacion"');
   expect(html).toContain('Solo consulta');
-  expect(html).toContain('https://jarvis-backend-y77r.onrender.com/api/v1/demo/invoices/lookup');
-  expect(html).toContain('/api/v1/demo/invoices/xml');
+  expect(html).toContain('https://jarvis-backend-y77r.onrender.com/api/v1/invoices/lookup');
+  expect(html).toContain('/api/v1/invoices/xml');
   expect(html).toContain('Copiar cURL');
-  expect(html).toContain('Sin API key');
+  expect(html).toContain('X-API-Key: TU_API_KEY');
+  expect(html).not.toContain('/api/v1/demo/');
+  expect(html).not.toContain('Demo · Sin API key');
+  expect(html).not.toContain('donde Jarvis sea emisor');
   expect(html).not.toContain('localhost');
   expect(html).not.toContain('nextpyme');
 });

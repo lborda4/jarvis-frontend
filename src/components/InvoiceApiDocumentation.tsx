@@ -4,8 +4,8 @@ import './InvoiceApiDocumentation.css'
 
 const BASE_URL = 'https://jarvis-backend-y77r.onrender.com'
 const FORMATS = {
-  json: { label: 'JSON', path: '/api/v1/demo/invoices/lookup', title: 'Datos listos para tu aplicación', description: 'Consulta emisor, adquirente, productos, impuestos y totales en una respuesta estructurada.' },
-  xml: { label: 'XML', path: '/api/v1/demo/invoices/xml', title: 'El documento original', description: 'Descarga el XML de la factura para tu archivo documental o tu proceso de integración.' },
+  json: { label: 'JSON', path: '/api/v1/invoices/lookup', title: 'Datos listos para tu aplicación', description: 'Consulta emisor, adquirente, productos, impuestos y totales en una respuesta estructurada.' },
+  xml: { label: 'XML', path: '/api/v1/invoices/xml', title: 'El documento original', description: 'Descarga el XML de la factura para tu archivo documental o tu proceso de integración.' },
 } as const
 
 const JSON_EXAMPLE = JSON.stringify({ success: true, data: { cufe: '<CUFE>', invoiceNumber: 'FE123', currency: 'COP', issuer: { name: 'Empresa de ejemplo' }, buyer: { name: 'Cliente de ejemplo' }, subtotal: 100000, iva: 19000, total: 119000 }, requestId: '<ID_DE_CONSULTA>' }, null, 2)
@@ -21,7 +21,7 @@ export default function InvoiceApiDocumentation() {
   const [format, setFormat] = useState<keyof typeof FORMATS>('json')
   const [feedback, setFeedback] = useState('')
   const selected = FORMATS[format]
-  const command = `curl --request POST '${BASE_URL}${selected.path}' \\\n  --header 'Content-Type: application/json' \\\n  --data '{"cufe":"REEMPLAZA_CON_EL_CUFE"}'${format === 'xml' ? " \\\n  --output factura.xml" : ''}`
+  const command = `curl --request POST '${BASE_URL}${selected.path}' \\\n  --header 'X-API-Key: TU_API_KEY' \\\n  --header 'Content-Type: application/json' \\\n  --data '{"cufe":"REEMPLAZA_CON_EL_CUFE"}'${format === 'xml' ? " \\\n  --output factura.xml" : ''}`
   const copy = async () => {
     try { await navigator.clipboard.writeText(command); setFeedback('Ejemplo copiado') }
     catch { setFeedback('Selecciona el ejemplo para copiarlo manualmente.') }
@@ -43,15 +43,15 @@ export default function InvoiceApiDocumentation() {
         </button>)}
       </div>
       <div className="invoice-api-docs__example" aria-label={`Documentación de consulta ${selected.label}`}>
-        <div className="invoice-api-docs__example-heading"><div><span className="invoice-api-docs__method">POST</span><strong>Consulta en {selected.label}</strong></div><span>Demo · Sin API key</span></div>
-        <p>Reemplaza el CUFE por sus 96 caracteres hexadecimales. La demo consulta facturas donde Jarvis sea emisor o adquirente.</p>
+        <div className="invoice-api-docs__example-heading"><div><span className="invoice-api-docs__method">POST</span><strong>Consulta en {selected.label}</strong></div><span>API de consulta</span></div>
+        <p>Reemplaza el CUFE por sus 96 caracteres hexadecimales y usa la API key de tu integración. Consulta facturas donde la empresa asociada a esa clave sea emisor o adquirente.</p>
         <div className="invoice-api-docs__code-heading"><h3>Solicitud · cURL</h3><button type="button" onClick={() => void copy()}>Copiar cURL</button></div>
         <pre tabIndex={0} aria-label={`Solicitud cURL ${selected.label}`}><code>{command}</code></pre>
         <p className="invoice-api-docs__copy-feedback" role="status">{feedback}</p>
         <details><summary>Ver ejemplo de respuesta {selected.label}</summary><p>Ejemplo ilustrativo y abreviado. {format === 'json' ? 'La respuesta completa también incluye productos, impuestos y retenciones.' : 'El servicio entrega el XML original completo, sin reconstruirlo ni modificarlo.'}</p><pre tabIndex={0}><code>{format === 'json' ? JSON_EXAMPLE : XML_EXAMPLE}</code></pre></details>
       </div>
     </div>
-    <div className="invoice-api-docs__notes"><p><strong>Consulta, sin emitir documentos.</strong> Envía únicamente el CUFE en el cuerpo. JSON responde con <code>application/json</code>; XML descarga un archivo <code>application/xml</code>. Los errores se entregan en JSON.</p><p><strong>Una integración para tu empresa.</strong> Para conectar las facturas de tu negocio, solicita una API key de Jarvis. Las rutas de integración son <code>/api/v1/invoices/lookup</code> y <code>/api/v1/invoices/xml</code>, con la cabecera <code>X-API-Key</code>.</p></div>
+    <div className="invoice-api-docs__notes"><p><strong>Consulta, sin emitir documentos.</strong> Envía únicamente el CUFE en el cuerpo. JSON responde con <code>application/json</code>; XML descarga un archivo <code>application/xml</code>. Los errores se entregan en JSON.</p><p><strong>Una integración para tu empresa.</strong> Solicita el acceso para la empresa que necesitas consultar. Recibirás una API key asociada a esa empresa para usar en la cabecera <code>X-API-Key</code> de las consultas JSON y XML.</p></div>
     <details className="invoice-api-docs__errors"><summary>Respuestas y errores frecuentes</summary><dl><div><dt>200 · Consulta exitosa</dt><dd>Datos JSON o archivo XML, según la ruta.</dd></div><div><dt>400 · Revisa el CUFE</dt><dd>Envía 96 caracteres hexadecimales y únicamente el campo cufe.</dd></div><div><dt>404 · Factura no disponible</dt><dd>No se encontró una factura autorizada para esta empresa.</dd></div><div><dt>429 · Espera antes de consultar</dt><dd>Respeta los segundos indicados en la cabecera Retry-After.</dd></div><div><dt>502 / 503 · Consulta no disponible</dt><dd>Intenta más tarde; conserva el requestId para soporte.</dd></div></dl></details>
     <a className="solution-button solution-button--outline" href={WHATSAPP_DEMO_HREF} target="_blank" rel="noopener noreferrer">Hablemos de tu integración <span aria-hidden="true">↗</span></a>
   </section>
