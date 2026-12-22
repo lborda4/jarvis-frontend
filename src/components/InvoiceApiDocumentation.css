@@ -7,6 +7,9 @@
 .invoice-api-docs__pills { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.25rem; }
 .invoice-api-docs__pills span { padding: .35rem .65rem; border: 1px solid var(--jarvis-primary-border); border-radius: var(--r-md); background: var(--jarvis-primary-soft); color: var(--jarvis-primary-hover); font-size: var(--text-sm); }
 .invoice-api-docs__workspace { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.6fr); gap: 1.25rem; align-items: start; }
+.invoice-api-docs__access { display: flex; flex-wrap: wrap; gap: .5rem; grid-column: 1 / -1; }
+.invoice-api-docs__access button { padding: .55rem .85rem; border: 1px solid var(--jarvis-gray-300); border-radius: var(--r-md); background: var(--jarvis-white); color: var(--jarvis-text); font: inherit; cursor: pointer; }
+.invoice-api-docs__access button[aria-pressed="true"] { border-color: var(--jarvis-primary); background: var(--jarvis-primary-soft); color: var(--jarvis-primary-hover); }
 .invoice-api-docs__formats { display: grid; gap: 1rem; }
 .invoice-api-docs__formats button { display: grid; gap: .7rem; padding: 1.5rem; text-align: left; border: 1px solid var(--jarvis-gray-200); border-radius: var(--r-lg); background: var(--jarvis-white); color: var(--jarvis-navy); font-family: var(--font-family-base); cursor: pointer; }
 .invoice-api-docs__formats button[aria-pressed="true"] { border-color: var(--jarvis-primary); background: var(--jarvis-primary-soft); box-shadow: var(--shadow-sm); }

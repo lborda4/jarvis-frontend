@@ -20,17 +20,19 @@ function renderLanding(path: string) {
   )
 }
 
-it('incluye documentacion de consulta JSON y XML con el servicio de Render', () => {
+it('incluye demo JSON y XML de Jarvis sin API key', () => {
   const html = renderLanding('/');
   expect(html).toContain('href="#documentacion"');
   expect(html).toContain('id="documentacion"');
   expect(html).toContain('Solo consulta');
-  expect(html).toContain('https://jarvis-backend-y77r.onrender.com/api/v1/invoices/lookup');
-  expect(html).toContain('/api/v1/invoices/xml');
+  expect(html).toContain('https://jarvis-backend-y77r.onrender.com/api/v1/demo/invoices/lookup');
+  expect(html).toContain('/api/v1/demo/invoices/xml');
+  expect(html).toContain('Demo · Sin API key');
+  expect(html).toContain('facturas disponibles en Jarvis');
+  expect(html).toContain('Este sitio solo muestra el ejemplo');
   expect(html).toContain('Copiar cURL');
-  expect(html).toContain('X-API-Key: TU_API_KEY');
-  expect(html).not.toContain('/api/v1/demo/');
-  expect(html).not.toContain('Demo · Sin API key');
+  expect(html).not.toContain('X-API-Key: TU_API_KEY');
+  expect(html).toContain('Mi integración · API key');
   expect(html).not.toContain('donde Jarvis sea emisor');
   expect(html).not.toContain('localhost');
   expect(html).not.toContain('nextpyme');
