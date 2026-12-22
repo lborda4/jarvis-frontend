@@ -1,3 +1,4 @@
+import EconomicActivityAutocomplete from '../components/EconomicActivityAutocomplete'
 import ConfigurationTabs from '../components/ConfigurationTabs'
 import { resolutionConsecutiveError, resolutionConsecutiveValue } from '../utils/resolutionConsecutive'
 import Button from '../components/Button'
@@ -528,19 +529,14 @@ function JarvisIntegrationSettings() {
                     <label htmlFor="jarvis-economic-activity">
                       Actividad económica *
                     </label>
-                    <input
+                    <EconomicActivityAutocomplete
                       id="jarvis-economic-activity"
-                      type="text"
                       value={economicActivity}
-                      onChange={(event) =>
-                        setEconomicActivity(event.target.value)
-                      }
-                      placeholder="Ej. 6201 - Desarrollo de sistemas"
+                      onChange={setEconomicActivity}
                       disabled={isBusy}
-                      aria-describedby="jarvis-economic-activity-hint"
-                      required
+                      ariaDescribedBy="jarvis-economic-activity-hint"
                     />
-                    <small id="jarvis-economic-activity-hint">Para incluir el CIIU en la factura, comienza con el código de cuatro dígitos.</small>
+                    <small id="jarvis-economic-activity-hint">Escribe el código CIIU o el nombre y selecciona una actividad de la lista. <a href="https://normograma.dian.gov.co/dian/compilacion/docs/resolucion_dian_0227_2025.htm#1.1.5.1" target="_blank" rel="noreferrer">Catálogo DIAN</a>.</small>
                   </div>
 
                   <div className="settings-form__field">

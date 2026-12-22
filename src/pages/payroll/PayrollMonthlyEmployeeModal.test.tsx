@@ -89,3 +89,14 @@ describe('Detalle mensual de empleado en modal', () => {
     expect(html).toContain('Hay empleados con una sola quincena')
   })
 })
+
+
+describe('Preparar pruebas para produccion', () => {
+  it.each([['UNCERTAIN', true, true], ['REJECTED', true, true], ['ACCEPTED', true, false], ['PROCESSING', true, false], ['UNCERTAIN', false, false], ['UNCERTAIN', undefined, false]] as const)('estado %s, intento de pruebas %s', (status, testSubmission, visible) => {
+    const document = source(1)
+    document.monthlySubmission = { id: 'monthly', status, number: '2', prefix: 'NI', cune: 'test', testSubmission }
+    const month = groupPayrollMonths([document])[0]
+    const html = renderToStaticMarkup(<PayrollMonthlyReview month={month} onBack={() => {}} />)
+    expect(html.includes('Preparar env\u00edo en producci\u00f3n')).toBe(visible)
+  })
+})

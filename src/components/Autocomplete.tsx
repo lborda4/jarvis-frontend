@@ -14,6 +14,7 @@ const LIST_MAX_HEIGHT = 220
 const LIST_GAP = 6
 
 export interface AutocompleteProps<T> {
+  ariaDescribedBy?: string
   id?: string
   value: T | null
   onChange: (value: T | null) => void
@@ -42,6 +43,7 @@ export interface AutocompleteProps<T> {
  */
 function Autocomplete<T>({
   id,
+  ariaDescribedBy,
   value,
   onChange,
   options,
@@ -234,6 +236,7 @@ function Autocomplete<T>({
         type="text"
         className="account-autocomplete__input"
         aria-invalid={invalid || undefined}
+        aria-describedby={ariaDescribedBy}
         value={inputValue}
         onChange={(event) => handleInputChange(event.target.value)}
         onFocus={(event) => {

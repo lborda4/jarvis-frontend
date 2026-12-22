@@ -104,7 +104,7 @@ export interface PayrollDocument {
   adjustment?: { id: string; status: string; noteType: number; number: string | null; prefix: string | null }
   sourceVersion?: string
   sourceStatus?: string
-  monthlySubmission?: { id: string; status: string; cune: string | null; number: string | null; prefix: string | null }
+  monthlySubmission?: { id: string; status: string; cune: string | null; number: string | null; prefix: string | null; testSubmission?: boolean }
   submissionErrors?: string[]
   id: string
   canDelete?: boolean
@@ -243,6 +243,8 @@ export const payrollService = {
     (await apiClient.post<PayrollDetail>(`${root}/months/${month}/employees/${employeeId}/send`, {
       sources: documents.map(document => ({ id: document.id, updatedAt: document.updatedAt, ...(document.sourceVersion ? { version: document.sourceVersion } : {}) })),
     }, { timeout: 90_000 })).data,
+  prepareProduction: async (id: string) =>
+    (await apiClient.post<PayrollDetail>(`${root}/documents/${encodeURIComponent(id)}/prepare-production`)).data,
   status: async (id: string) =>
     (await apiClient.post<PayrollDetail>(`${root}/documents/${id}/status`))
       .data,

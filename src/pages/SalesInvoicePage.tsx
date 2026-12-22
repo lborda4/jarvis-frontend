@@ -1,3 +1,4 @@
+import DocumentExchangeRate from '../components/DocumentExchangeRate'
 import { calculateJarvisRetention } from '../utils/jarvisTaxTechnical'
 import { noteDocumentCreditNeedsReview } from '../utils/noteDocumentCredit'
 import { invoiceDraftSendBlockReason } from '../utils/invoiceDraftStatus'
@@ -1095,6 +1096,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
                   {currencyOptions.map((option) => <option key={option.code} value={option.code}>{option.label}</option>)}
                 </select>
               </label>
+              <DocumentExchangeRate currency={currency} date={issueDate} />
             </div>
           </div>
         </section>

@@ -1,3 +1,4 @@
+import { getApiErrorMessage } from '../../services/apiClient'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { PayrollMonth } from './payrollMonths'
 import { currency, employeeName, statusLabels } from './payrollDefaults'
@@ -20,6 +21,7 @@ export default function PayrollMonthlyReview({ month, onBack, onReload, onBusyCh
   const [progress, setProgress] = useState('')
   const [notice, setNotice] = useState<ReturnType<typeof payrollMonthlySendNotice> | null>(null)
   const [error, setError] = useState('')
+  const [productionNotice, setProductionNotice] = useState('')
   const [employeeId, setEmployeeId] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
@@ -81,6 +83,18 @@ export default function PayrollMonthlyReview({ month, onBack, onReload, onBusyCh
       setError('No se pudo confirmar el estado del envío. Verifica nuevamente antes de reenviar.')
     } finally { setBusy(false); onBusyChange?.(false) }
   }
+  const prepareProduction = async (id: string) => {
+    if (busy) return
+    setBusy(true); onBusyChange?.(true); setError(''); setProductionNotice(''); setNotice(null)
+    try {
+      await payrollService.prepareProduction(id)
+      await onReload?.()
+      setAttempts({})
+      setProductionNotice('La nómina quedó lista para producción. Selecciona el empleado y pulsa Enviar para transmitirla.')
+    } catch (error) {
+      setError(getApiErrorMessage(error, 'No se pudo preparar el envío en producción.'))
+    } finally { setBusy(false); onBusyChange?.(false) }
+  }
   return <section className="payroll__card payroll-month-review">
     <div className="payroll-period__toolbar">
       <div><h2>Resumen mensual · {month.label}</h2><p>Acumulado del mes completo. Los filtros del listado no afectan este resumen.</p></div>
@@ -93,6 +107,7 @@ export default function PayrollMonthlyReview({ month, onBack, onReload, onBusyCh
         </ul>
       </div>}
       {error && <div className="payroll__notice payroll__notice--error" role="alert">{error}</div>}
+      {productionNotice && <p className="payroll__notice" role="status">{productionNotice}</p>}
       <div className="payroll-period__totals">
         <span>Ingresos <strong>{currency(month.accrued)}</strong></span>
         <span>Deducciones <strong>{currency(month.deductions)}</strong></span>
@@ -114,7 +129,8 @@ export default function PayrollMonthlyReview({ month, onBack, onReload, onBusyCh
                 {employee.documents.find(document => document.adjustment)?.adjustment && <small>{payrollAdjustmentLabel(employee.documents.find(document => document.adjustment)?.adjustment)}</small>}
               </td>
               <td><button type="button" className="payroll__link" onClick={() => setEmployeeId(employee.id)}>Ver detalle</button>
-                {status === 'UNCERTAIN' && employee.submission && <button type="button" className="payroll__link" disabled={busy} onClick={() => void verify(employee.submission!.id)}>Verificar envío</button>}</td>
+                {status === 'UNCERTAIN' && employee.submission && <button type="button" className="payroll__link" disabled={busy} onClick={() => void verify(employee.submission!.id)}>Verificar envío</button>}
+                {employee.submission?.testSubmission && ['UNCERTAIN', 'REJECTED'].includes(status) && <button type="button" className="payroll__link" disabled={busy} onClick={() => void prepareProduction(employee.submission!.id)}>Preparar envío en producción</button>}</td>
             </tr>
           })}</tbody>
         </table>

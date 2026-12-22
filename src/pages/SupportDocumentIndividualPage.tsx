@@ -1,3 +1,4 @@
+import DocumentExchangeRate from '../components/DocumentExchangeRate'
 import MoneyInput from '../components/MoneyInput'
 import {
   type DragEvent,
@@ -661,6 +662,7 @@ function SupportDocumentIndividualPage() {
                   {currencyOptions.map((option) => <option key={option.code} value={option.code}>{option.label}</option>)}
                 </select>
               </label>
+              <DocumentExchangeRate currency={currency} date={issueDate} />
             </div>
           </div>
         </section>

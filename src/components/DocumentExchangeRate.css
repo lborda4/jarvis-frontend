@@ -1,0 +1,30 @@
+.document-exchange-rate {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: 1px solid var(--jarvis-border);
+  border-radius: var(--r-md);
+  background: var(--jarvis-surface);
+  color: var(--jarvis-text-muted);
+  font-size: var(--text-sm);
+}
+
+.document-exchange-rate strong {
+  color: var(--jarvis-navy);
+  font-weight: var(--font-weight-heading);
+}
+
+.document-exchange-rate__value {
+  color: var(--jarvis-text);
+  font-size: var(--text-md);
+}
+
+.document-exchange-rate a {
+  color: var(--jarvis-primary);
+}
+
+.document-exchange-rate__error {
+  color: var(--jarvis-danger);
+}
