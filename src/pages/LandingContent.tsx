@@ -22,6 +22,7 @@ const NAV_LINKS = [
   { href: '/nomina-electronica', label: 'Nómina electrónica' },
   { href: '/siigo', label: 'Causación con IA' },
   { href: '#contacto', label: 'Contacto' },
+  { href: '/#documentacion', label: 'Documentación' },
 ] as const
 
 const PRODUCTS = {

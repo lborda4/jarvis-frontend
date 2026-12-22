@@ -20,6 +20,19 @@ function renderLanding(path: string) {
   )
 }
 
+it('incluye documentacion de consulta JSON y XML con el servicio de Render', () => {
+  const html = renderLanding('/');
+  expect(html).toContain('href="#documentacion"');
+  expect(html).toContain('id="documentacion"');
+  expect(html).toContain('Solo consulta');
+  expect(html).toContain('https://jarvis-backend-y77r.onrender.com/api/v1/demo/invoices/lookup');
+  expect(html).toContain('/api/v1/demo/invoices/xml');
+  expect(html).toContain('Copiar cURL');
+  expect(html).toContain('Sin API key');
+  expect(html).not.toContain('localhost');
+  expect(html).not.toContain('nextpyme');
+});
+
 it('ofrece accesos a cada producto y a sus precios desde la portada', () => {
   const html = renderLanding('/')
   expect(html).toContain('href="/siigo"')
@@ -98,7 +111,7 @@ it('presenta la inscripción inicial, regular, combos y las seis recargas con su
     .map(([, href]) => new URL(href.replaceAll('&amp;', '&')).searchParams.get('text'))
   expect(messages).toContain('Hola, me interesa el Combo cumplimiento ilimitado de Jarvis por $720.000 COP al año: Facturación y nómina ilimitadas')
   expect(messages).toContain('Hola, me interesa la Inscripción inicial de facturación de Jarvis por $139.900 COP al año: 50 documentos de obsequio')
-  for (const [documents, price] of [[10, '$25.000'], [25, '$45.000'], [50, '$80.000'], [100, '$150.000'], [250, '$300.000'], [500, '$480.000']]) {
+  for (const [documents, price] of [[10, '$25.000'], [25, '$45.000'], [50, '$80.000'], [100, '$150.000'], [250, '$275.000'], [500, '$400.000']]) {
     expect(messages).toContain(`Hola, quiero una recarga de ${documents} documentos electrónicos para Facturación Jarvis por ${price}`)
   }
 })

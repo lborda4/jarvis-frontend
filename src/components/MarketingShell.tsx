@@ -30,6 +30,7 @@ export function MarketingHeader({ home = false, links, planHref }: {
           <Link to="/siigo">Causación automática</Link>
         </div></details>
         {navigation.map(link => <a key={link.href} href={link.href}>{link.label}</a>)}
+        {home && <a href="#documentacion">Documentación</a>}
       </nav>
       <div className="solution-header__actions">
         <Link className="solution-button solution-button--outline" to="/login">Iniciar sesión</Link>
@@ -41,7 +42,7 @@ export function MarketingHeader({ home = false, links, planHref }: {
 
 export function MarketingFooter() {
   return <footer className="solution-footer">
-    <p>© {new Date().getFullYear()} Jarvis. Automatiza. Conecta. Simplifica.</p>
+    <p>© {new Date().getFullYear()} Jarvis. Automatiza. Conecta. Simplifica. <a href="/#documentacion">Documentación API</a></p>
     <div><a href={`tel:${CONTACT_PHONE}`}>{CONTACT_PHONE_LABEL}</a><a href={`mailto:${SALES_EMAIL}`}>{SALES_EMAIL}</a><a href={INSTAGRAM_HREF} target="_blank" rel="noopener noreferrer">@{INSTAGRAM_HANDLE}</a><PrivacyPolicyLink mode="jarvis">Política de privacidad</PrivacyPolicyLink></div>
   </footer>
 }
