@@ -9,6 +9,7 @@ import ProtectedRoute from './components/ProtectedRoute'
 import SupportDocumentRoute from './components/SupportDocumentRoute'
 import PurchaseInvoiceRoute from './components/PurchaseInvoiceRoute'
 import MyPurchasesPage from './pages/MyPurchasesPage'
+import MekanoTemplatePage from './pages/MekanoTemplatePage'
 import BankStatementClosingPage from './pages/BankStatementClosingPage'
 import BankStatementHistoryPage from './pages/BankStatementHistoryPage'
 import ProductListPage from './pages/ProductListPage'
@@ -109,6 +110,7 @@ function App() {
 
                 <Route path="/factura-compra" element={<PurchaseInvoiceRoute />} />
                 <Route path="/tu-token" element={<MyPurchasesPage />} />
+                <Route path="/plantilla-mekano" element={<MekanoTemplatePage />} />
                 <Route path="/mis-compras" element={<Navigate to="/tu-token" replace />} />
                 <Route path="/factura-venta" element={<SalesInvoiceListPage />} />
                 <Route path="/factura-venta/importar" element={<SalesInvoicesImportRoute />} />

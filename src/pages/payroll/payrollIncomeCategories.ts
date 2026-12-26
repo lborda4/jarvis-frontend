@@ -22,3 +22,9 @@ export function isPayrollSalaryAllowance(concept: Concept): boolean {
   return concept.code === 'transportation_allowance' ||
     (payrollIncomeCategory(concept) === 'Salario' && /transporte|conectividad/i.test(concept.name))
 }
+
+export function isPayrollBonus(concept?: Pick<Concept, 'code' | 'category' | 'kind'>): boolean {
+  if (!concept || concept.kind !== 'accrued') return false
+  const mapping = concept.code.startsWith('internal_') ? concept.category : concept.code
+  return ['salary_bonus', 'non_salary_bonus'].includes(mapping)
+}

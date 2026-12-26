@@ -48,6 +48,8 @@ La documentación de utilidades muestra `PUT /config/software` con `id` y `pin`,
 
 Las bonificaciones salariales y no salariales se transmiten como filas de `accrued.bonuses` (`salary_bonus` o `non_salary_bonus`). El valor también forma parte de `accrued.accrued_total`; enviar solo el total no permite a DIAN mostrar el concepto desglosado.
 
+Verificado el 23 de diciembre de 2026 en la [casuística oficial de nómina individual](https://developers.nextpyme.plus/docs/casuistics/1): `bonuses` contiene únicamente los importes `salary_bonus` y `non_salary_bonus`, sin días, cantidad ni fechas. El formulario solicita solo el valor y mantiene una unidad interna por compatibilidad con `PayrollLine`; esa unidad no se transmite a NextPyme ni se muestra como cantidad de la bonificación. La misma regla aplica a conceptos personalizados mapeados a esos campos. La prima de servicios (`service_bonus`) conserva su cantidad: es un concepto distinto.
+
 El envío existente usa el endpoint de nómina y el token por empresa. No agrega NIT del empleador ni Software Security Code al bloque `worker`: ese bloque identifica al empleado. Los datos del emisor y del software proceden de la configuración del proveedor.
 
 Los ejemplos abreviados de los SDK públicos difieren del contrato REST que ha validado los cuerpos actuales (por ejemplo, nombres de algunos campos y forma de devengados). Esta revisión no cambia esos campos basándose únicamente en el ejemplo del SDK. Para los rechazos citados hay que revisar los datos del emisor y software en el XML generado, no sustituir el esquema de novedades que ya pasó la validación HTTP.

@@ -122,6 +122,7 @@ function Sidebar({ isOpen, onClose, onOpen }: SidebarProps) {
         : 'normal'
 
   const navItems: NavItem[] = [
+    { label: 'Plantilla Mekano', to: '/plantilla-mekano', icon: DocumentIcon },
     ...(integrationMode === 'purchases' ? [{ label: 'Tu token', to: '/tu-token', icon: DocumentIcon }] : []),
     ...(isJarvisCompany ? [{ label: 'Inicio', to: '/inicio', icon: HomeIcon }] : []),
     ...(isJarvisCompany && hasBilling ? [{ label: 'Reportes', to: '/reportes', icon: DocumentIcon }] : []),

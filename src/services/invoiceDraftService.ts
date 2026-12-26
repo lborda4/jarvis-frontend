@@ -23,8 +23,8 @@ export async function saveInvoiceDraft(id: string, documentKind: InvoiceDraftKin
   invalidateQueryCache(companyQueryKey(['jarvis', 'credentials-status']))
   return response?.data?.draft?.numbering
 }
-export async function fetchInvoiceDraft<T>(id: string): Promise<{ documentKind: InvoiceDraftKind; state: T; numbering?: InvoiceDraftNumbering }> {
-  return (await apiClient.get<{ draft: { documentKind: InvoiceDraftKind; state: T; numbering?: InvoiceDraftNumbering } }>(`${endpoint}/${encodeURIComponent(id)}`)).data.draft
+export async function fetchInvoiceDraft<T>(id: string, options?: { signal: AbortSignal }): Promise<{ documentKind: InvoiceDraftKind; state: T; numbering?: InvoiceDraftNumbering }> {
+  return (await apiClient.get<{ draft: { documentKind: InvoiceDraftKind; state: T; numbering?: InvoiceDraftNumbering } }>(`${endpoint}/${encodeURIComponent(id)}`, options)).data.draft
 }
 export async function claimSalesImportDraft(id: string, state: object): Promise<string> {
   const { data } = await apiClient.post<{ token: string }>(`${endpoint}/${encodeURIComponent(id)}/sales-import-claim`, { state })

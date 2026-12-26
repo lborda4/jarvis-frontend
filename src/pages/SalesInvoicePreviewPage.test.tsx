@@ -6,14 +6,14 @@ import SalesInvoicePreviewPage from './SalesInvoicePreviewPage'
 
 const mocks = vi.hoisted(() => ({
   cursor: 0, navigate: vi.fn(), send: undefined as (() => void) | undefined,
-  draft: true, sendBlockReason: '',
+  draft: true, sendBlockReason: '', kind: 'ELECTRONIC_INVOICE', isDemo: false,
 }))
 vi.mock('react', async importOriginal => {
   const actual = await importOriginal<typeof import('react')>()
   return { ...actual, useState: <T,>(initial: T | (() => T)) => {
     const state = actual.useState(initial)
     if (mocks.cursor++ !== 1) return state
-    return [{ key: `company:draft-1:${mocks.draft}:0`, url: 'blob:pdf', number: 'FE-5', displayNumber: 'FE-5', documentLabel: 'Factura', listPath: '/factura-venta', kind: 'ELECTRONIC_INVOICE', isDemo: false, code: '', codeLabel: 'CUFE', emailDeliveries: [], sendBlockReason: mocks.sendBlockReason }, state[1]]
+    return [{ key: `company:draft-1:${mocks.draft}:0`, url: 'blob:pdf', number: 'FE-5', displayNumber: 'FE-5', documentLabel: 'Factura', listPath: '/factura-venta', kind: mocks.kind, isDemo: mocks.isDemo, code: '', codeLabel: 'CUFE', emailDeliveries: [], sendBlockReason: mocks.sendBlockReason }, state[1]]
   } }
 })
 vi.mock('react-router-dom', async importOriginal => ({
@@ -23,13 +23,14 @@ vi.mock('react-router-dom', async importOriginal => ({
   useNavigate: () => mocks.navigate,
 }))
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { company: { id: 'company' } } }) }))
-vi.mock('../components/InvoicePdfPreview', () => ({ default: ({ actions }: { actions: ReactNode }) => <div>{actions}</div> }))
+vi.mock('../components/InvoicePdfPreview', () => ({ default: ({ actions, titleBadge }: { actions: ReactNode; titleBadge: ReactNode }) => <div>{titleBadge}{actions}</div> }))
+vi.mock('../components/InvoiceAdjustmentBadges', () => ({ default: ({ id }: { id: string }) => <span>Notas asociadas a {id}</span> }))
 vi.mock('../components/DocumentPreviewActions', () => ({ default: () => <span>Acciones del documento enviado</span> }))
 vi.mock('../components/Button', () => ({ default: ({ children, onClick }: { children: ReactNode; onClick: () => void }) => {
   mocks.send = onClick
   return <button onClick={onClick}>{children}</button>
 } }))
-beforeEach(() => { mocks.cursor = 0; mocks.draft = true; mocks.send = undefined; mocks.sendBlockReason = ''; mocks.navigate.mockReset() })
+beforeEach(() => { mocks.cursor = 0; mocks.draft = true; mocks.send = undefined; mocks.sendBlockReason = ''; mocks.kind = 'ELECTRONIC_INVOICE'; mocks.isDemo = false; mocks.navigate.mockReset() })
 
 it('muestra Enviar a la DIAN junto a Editar y solicita enviar el mismo borrador', () => {
   const html = renderToStaticMarkup(<MemoryRouter><SalesInvoicePreviewPage /></MemoryRouter>)
@@ -53,4 +54,21 @@ it('permite visualizar un envío pendiente sin ofrecer editar ni reenviar', () =
   expect(html).not.toContain('Enviar a la DIAN')
   expect(html).not.toContain('>Editar</a>')
   expect(mocks.send).toBeUndefined()
+})
+
+it.each(['ELECTRONIC_INVOICE', 'SUPPORT_DOCUMENT'])('consulta notas asociadas al visualizar un documento emitido %s', kind => {
+  mocks.kind = kind; mocks.draft = false
+  const html = renderToStaticMarkup(<MemoryRouter><SalesInvoicePreviewPage /></MemoryRouter>)
+  expect(html).toContain('Notas asociadas a draft-1')
+})
+
+it.each(['CREDIT_NOTE', 'DEBIT_NOTE', 'SUPPORT_CREDIT_NOTE'])('no muestra el indicador de notas sobre una nota %s', kind => {
+  mocks.kind = kind; mocks.draft = false
+  expect(renderToStaticMarkup(<MemoryRouter><SalesInvoicePreviewPage /></MemoryRouter>)).not.toContain('Notas asociadas a')
+})
+
+it('no consulta notas de borradores ni de documentos de demostración', () => {
+  expect(renderToStaticMarkup(<MemoryRouter><SalesInvoicePreviewPage /></MemoryRouter>)).not.toContain('Notas asociadas a')
+  mocks.cursor = 0; mocks.draft = false; mocks.isDemo = true
+  expect(renderToStaticMarkup(<MemoryRouter><SalesInvoicePreviewPage /></MemoryRouter>)).not.toContain('Notas asociadas a')
 })

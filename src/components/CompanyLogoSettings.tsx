@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import { apiClient, getApiErrorMessage } from '../services/apiClient'
+import { prepareCompanyLogo } from '../utils/prepareCompanyLogo'
 import Button from './Button'
 import './CompanyLogoSettings.css'
 
@@ -31,16 +32,11 @@ function LogoEditor() {
   async function save(file: File | null) {
     if (busy || !loaded) return
     setError(''); setSuccess('')
-    if (file && file.size > 500 * 1024) { setError('El logo no puede superar 500 KB.'); return }
-    if (file && !['image/png', 'image/jpeg'].includes(file.type)) { setError('Selecciona una imagen PNG o JPG.'); return }
     setBusy(true)
     try {
       if (file) {
-        const bitmap = await createImageBitmap(file)
-        const valid = bitmap.width <= 4096 && bitmap.height <= 4096 && bitmap.width * bitmap.height <= 4000000
-        bitmap.close()
-        if (!valid) throw new Error('El logo debe tener máximo 4096 píxeles por lado y 4 megapíxeles.')
-        const body = new FormData(); body.append('file', file)
+        const upload = await prepareCompanyLogo(file)
+        const body = new FormData(); body.append('file', upload)
         const { data } = await apiClient.put<{ logoDataUrl: string }>(endpoint, body)
         setLogo(data.logoDataUrl)
       } else {

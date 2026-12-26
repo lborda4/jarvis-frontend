@@ -178,6 +178,7 @@ export interface CreateJarvisInvoiceRequest {
 }
 
 export interface CreateJarvisInvoiceResponse {
+  emailSent?: boolean
   success: boolean
   emailWarning?: string
   noteDocumentCredit?: 'APPLIED' | 'PROCESSING' | 'FAILED' | 'UNCERTAIN' | 'SKIPPED'
@@ -194,6 +195,17 @@ export interface CreateJarvisInvoiceResponse {
 
 export interface JarvisInvoiceDetail extends JarvisSalesInvoice {
   sourceRequest: CreateJarvisInvoiceRequest | null
+}
+
+export interface JarvisInvoiceAdjustments {
+  adjustmentStatus: 'NONE' | 'CREDIT_NOTE' | 'DEBIT_NOTE' | 'CREDIT_AND_DEBIT'
+  relatedCreditNotes: Array<{ id: string; prefix: string; number: string }>
+  relatedDebitNotes: Array<{ id: string; prefix: string; number: string }>
+}
+
+export async function fetchJarvisInvoiceAdjustments(id: string): Promise<JarvisInvoiceAdjustments> {
+  const { data } = await apiClient.get<JarvisInvoiceAdjustments>(`${JARVIS_INVOICES_ENDPOINT}/${encodeURIComponent(id)}/adjustments`)
+  return data
 }
 
 export async function fetchJarvisInvoicePdfData(id: string): Promise<import('../types/electronicDocument').PurchaseInvoiceDownload> {

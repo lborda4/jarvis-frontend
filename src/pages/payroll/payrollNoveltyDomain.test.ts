@@ -10,6 +10,18 @@ const state = { ...blankPayroll('2026-10'), employeeId: employee.id, payrollName
   startDate: '2026-10-01', endDate: '2026-10-15', issueDate: '2026-10-15', workedDays: '15', lines: [salary] }
 const custom = { code: 'internal_commission', kind: 'accrued' as const, name: 'Comisión especial', category: 'commissions', active: true, base: 'manual', factor: '', percentage: '', salaried: true }
 describe('Novedades por empleado', () => {
+  it.each(['salary_bonus', 'non_salary_bonus', 'internal_bonus'])('registra %s solo con el valor, incluso al editar días guardados anteriormente', code => {
+    const concept = code.startsWith('internal_')
+      ? { ...custom, code, category: 'non_salary_bonus' }
+      : parameters.concepts.find(item => item.code === code)!
+    for (const quantity of ['', '0', '13', '13.5']) {
+      const line = payrollNoveltyLine(state, concept, { id: 'bonus', quantity, amount: '250086.25', percentage: '0', manual: true })
+      expect(line).toMatchObject({ concept: code, quantity: '1', amount: '250086.25', mapping: code.startsWith('internal_') ? 'non_salary_bonus' : code })
+    }
+    expect(() => payrollNoveltyLine(state, concept, { id: 'bonus', quantity: '', amount: '0', percentage: '0', manual: true })).toThrow('mayores que cero')
+    expect(() => payrollNoveltyLine(state, concept, { id: 'bonus', quantity: '', amount: '100.001', percentage: '0', manual: true })).toThrow('máximo dos decimales')
+  })
+
   it('guarda los días como enteros y rechaza fracciones sin redondearlas', () => {
     const input = { id: 'days', quantity: '13.00', amount: '100', percentage: '0', manual: true }
     expect(payrollNoveltyLine(state, custom, input).quantity).toBe('13')

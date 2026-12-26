@@ -12,3 +12,8 @@ it('conserva el título original cuando no se especifica un formato visual', () 
   const html = renderToStaticMarkup(<InvoicePdfPreview standalone number="DS001" onClose={vi.fn()} />)
   expect(html).toContain('Factura DS001</h1>')
 })
+
+it('sitúa la etiqueta junto al título sin alterar el nombre del PDF descargado', () => {
+  const html = renderToStaticMarkup(<InvoicePdfPreview standalone number="FV001" titleBadge={<span>Nota crédito</span>} onClose={vi.fn()} />)
+  expect(html).toContain('Factura FV001</h1><span>Nota crédito</span>')
+})

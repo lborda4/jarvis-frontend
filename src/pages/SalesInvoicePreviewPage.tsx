@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import InvoicePdfPreview from '../components/InvoicePdfPreview'
+import InvoiceAdjustmentBadges from '../components/InvoiceAdjustmentBadges'
 import Button from '../components/Button'
 import Banner from '../components/Banner'
 import { invoiceDraftSendBlockReason, invoiceDraftStatusLabel } from '../utils/invoiceDraftStatus'
@@ -87,6 +88,7 @@ export default function SalesInvoicePreviewPage({
       else setAttempt(value => value + 1)
     }} />
       : current ? <InvoicePdfPreview standalone number={current.number} displayNumber={current.displayNumber} documentLabel={current.documentLabel} documentCode={current.code} codeLabel={current.codeLabel} pdfUrl={current.url} onClose={() => navigate(listPath)}
+        titleBadge={!isDraft && !current.isDemo && !company?.isDemo && ['ELECTRONIC_INVOICE', 'SUPPORT_DOCUMENT'].includes(current.kind) && <InvoiceAdjustmentBadges key={`${companyId}:${id}`} id={id} />}
         footer={!isDraft && <DocumentEmailHistory deliveries={current.emailDeliveries} />}
         actions={<>{isDraft ? !current.sendBlockReason && <><Link className="invoice-pdf__download" to={editPath}>Editar</Link><Button writeAction onClick={() => navigate(editPath, { state: { sendDraftToDian: id } })}>Enviar a la DIAN</Button></> : <DocumentPreviewActions key={`${companyId}:${id}`} id={id} number={current.number} kind={current.kind} isDemo={current.isDemo || company?.isDemo === true} onEmailSent={delivery => setResult(previous => previous?.key === key ? { ...previous, emailDeliveries: [...previous.emailDeliveries, delivery] } : previous)} />}{current.attachment && <InvoiceAttachmentAction key={`attachment:${companyId}:${id}`} id={id} draft={isDraft} attachment={current.attachment} />}</>} />
       : <LoadingIndicator message={`Preparando el PDF de ${fallback.shortTitle.toLowerCase()}…`} />}

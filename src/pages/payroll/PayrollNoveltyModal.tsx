@@ -9,7 +9,7 @@ import { currency, employeeName } from './payrollDefaults'
 import { Field, Modal } from './PayrollPage'
 import PayrollMoneyInput from './PayrollMoneyInput'
 import { payrollNoveltyDateBounds, payrollNoveltyDateQuantity, payrollNoveltyLine } from './payrollNoveltyDomain'
-import { isPayrollSalaryAllowance, payrollIncomeCategories, payrollIncomeCategory } from './payrollIncomeCategories'
+import { isPayrollBonus, isPayrollSalaryAllowance, payrollIncomeCategories, payrollIncomeCategory } from './payrollIncomeCategories'
 import { payrollDeductionCategories, payrollDeductionCategory, payrollSocialDeductions, type PayrollSocialDeduction } from './payrollDeductionCategories'
 import { payrollSocialAmounts, payrollSocialCode } from './payrollSocialNovelties'
 import { payrollNoveltyKey, replacePayrollNoveltyLine } from './payrollNoveltyEntries'
@@ -94,6 +94,7 @@ export default function PayrollNoveltyModal({ detail, concepts, initial, busy, o
   const deductionKey = concept?.code.startsWith('internal_') ? concept.category : concept?.code ?? ''
   const valueDeduction = kind === 'deduction' && Boolean(payrollArrayDeductionKind(deductionKey) || payrollScalarDeductionField(deductionKey))
   const otherDeduction = valueDeduction && payrollArrayDeductionKind(deductionKey) === 'other_deductions'
+  const bonus = isPayrollBonus(concept)
   const choices = concepts.filter(item => item.active && item.kind === kind &&
     (kind === 'deduction' ? payrollDeductionCategory(item) === activeDeductionCategory : payrollIncomeCategory(item) === category) &&
     (!salaryRows || !isPayrollSalaryAllowance(item)))
@@ -187,7 +188,7 @@ export default function PayrollNoveltyModal({ detail, concepts, initial, busy, o
         entries.push({ concept: configured, quantity: editing?.concept === social.code ? editing.quantity : '1', amount: socialAmount,
           primary: editing?.concept === social.code, typeLawDeductionsId: Number(socialType) })
       }
-    } else if (concept && (!fixedSalary || amount)) entries.push({ concept, quantity: structuredDeduction || valueDeduction ? '1' : dated ? payrollNoveltyDateQuantity(startDate, endDate, vacation ? nonWorkingDays : '0') : selectedQuantity, amount: selectedAmount, primary: true })
+    } else if (concept && (!fixedSalary || amount)) entries.push({ concept, quantity: structuredDeduction || valueDeduction || bonus ? '1' : dated ? payrollNoveltyDateQuantity(startDate, endDate, vacation ? nonWorkingDays : '0') : selectedQuantity, amount: selectedAmount, primary: true })
     else if (quantity || amount) throw new Error('Selecciona el tipo de ingreso o deducción.')
     if (salaryRows && (allowanceQuantity || allowanceAmount)) {
       const allowance = findConcept(allowanceCode)
@@ -359,7 +360,7 @@ export default function PayrollNoveltyModal({ detail, concepts, initial, busy, o
             <PayrollMoneyInput aria-label={social.label} placeholder="Ingresa el valor" required={requiredSocialEntry(social.code)} value={socialAmounts[social.code]} onValueChange={value => setSocialAmounts(current => ({ ...current, [social.code]: value }))} />
           </fieldset>
         })}
-      </div> : <div className={`payroll__income-fields${dated || valueDeduction && !otherDeduction ? ' payroll__income-fields--dated' : ''}`}>
+      </div> : <div className={`payroll__income-fields${dated || bonus || valueDeduction && !otherDeduction ? ' payroll__income-fields--dated' : ''}`}>
         {disability ? <Field label="Tipo de incapacidad">
           <select aria-label="Tipo de incapacidad" required value={disabilityType} disabled={locked || disabilityLoading || Boolean(disabilityError)} onChange={event => setDisabilityType(event.target.value === '' ? '' : Number(event.target.value))}>
             <option value="">{disabilityLoading ? 'Cargando tipos de incapacidad…' : 'Selecciona el tipo de incapacidad'}</option>
@@ -372,7 +373,7 @@ export default function PayrollNoveltyModal({ detail, concepts, initial, busy, o
             {concept && !choices.some(item => item.code === code) && <option value={code}>{concept.name}</option>}
           </select>}
         </Field>}
-        {!dated && !structuredDeduction && !valueDeduction && <Field label={category === 'Horas extras' && kind === 'accrued' ? 'Horas' : 'Días'}>
+        {!dated && !structuredDeduction && !valueDeduction && !bonus && <Field label={category === 'Horas extras' && kind === 'accrued' ? 'Horas' : 'Días'}>
           <input aria-label="Cantidad de la novedad" type="number" min={quantityIsHours ? '0.01' : '1'} max={fixedSalary ? '31' : undefined} step={quantityIsHours ? '0.01' : '1'} placeholder="Ingresa la cantidad" value={selectedQuantity} disabled={locked} onChange={event => fixedSalary ? setSalaryDays(event.target.value) : setQuantity(event.target.value)} />
         </Field>}
         {structuredDeduction === 'sanctions' ? <>
@@ -441,7 +442,7 @@ export default function PayrollNoveltyModal({ detail, concepts, initial, busy, o
             {rows.map(line => <tr key={line.id}>
               <td>{findConcept(line.concept)?.name ?? line.concept}</td>
               <td>{line.startTime && line.endTime ? `${timeLabel(line.startTime)} – ${timeLabel(line.endTime)}` : `${dateLabel(line.startDate ?? detail.state.startDate)} – ${dateLabel(line.endDate ?? detail.state.endDate)}`}</td>
-              <td>{payrollQuantity(line.quantity)}</td>
+              <td>{isPayrollBonus(findConcept(line.concept)) ? '—' : payrollQuantity(line.quantity)}</td>
               <td>{line.kind === 'accrued' ? currency(line.amount) : '—'}</td>
               <td>{line.kind === 'deduction' ? currency(line.amount) : '—'}</td>
               <td><div className="payroll__toolbar"><button type="button" className="payroll__link" disabled={locked} onClick={() => editLine(line)}>Editar</button><button type="button" className="payroll__link" disabled={locked} onClick={() => void removeLine(line)}>Eliminar</button></div></td>

@@ -13,6 +13,7 @@ const sections = [
   { id: 'invoice-assistant', label: 'Asistente WhatsApp', Icon: AdminIcon },
   { id: 'commissions', label: 'Pagos y comisiones', Icon: AdminIcon },
   { id: 'plans', label: 'Planes', Icon: PackageIcon },
+  { id: 'mekano', label: 'Plantilla Mekano', Icon: PackageIcon },
   { id: 'bold', label: 'Bold', Icon: HomeIcon },
 ] as const
 type Section = typeof sections[number]['id']

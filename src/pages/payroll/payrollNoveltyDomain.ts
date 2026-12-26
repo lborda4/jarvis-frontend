@@ -16,7 +16,7 @@ import {
 import { payrollEmploymentDays } from '../../utils/payrollEmployment'
 import { prorate } from '../../utils/payrollDomain'
 import { payrollQuantity } from '../../utils/payrollQuantity'
-import { payrollIncomeCategory } from './payrollIncomeCategories'
+import { isPayrollBonus, payrollIncomeCategory } from './payrollIncomeCategories'
 
 export const canEditPayrollNovelties = (document: Pick<PayrollDocument, 'status'>) =>
   ['DRAFT', 'REJECTED'].includes(document.status)
@@ -70,13 +70,15 @@ export function payrollNoveltyLine(
   if ([input.startDate, input.endDate].some(date => date && (date < bounds.min || date > bounds.max)))
     throw new Error('Las fechas de la novedad deben estar dentro del mes de la nómina.')
   const zeroLegalDeduction = concept.kind === 'deduction' && ['eps', 'pension', 'solidarity', 'subsistence'].includes(concept.code) && Number.isSafeInteger(input.typeLawDeductionsId) && input.typeLawDeductionsId! > 0
-  if ((!zeroLegalDeduction && cents(input.amount) <= 0n) || cents(input.quantity) <= 0n)
+  // Bonuses carry only an amount in NextPyme; keep one internal unit for PayrollLine.
+  const quantity = isPayrollBonus(concept) ? '1' : input.quantity
+  if ((!zeroLegalDeduction && cents(input.amount) <= 0n) || cents(quantity) <= 0n)
     throw new Error('La cantidad y el valor deben ser mayores que cero.')
-  if (payrollIncomeCategory(concept) !== 'Horas extras' && cents(input.quantity) % 100n !== 0n)
+  if (payrollIncomeCategory(concept) !== 'Horas extras' && cents(quantity) % 100n !== 0n)
     throw new Error('Los días deben ser un número entero.')
   const line: PayrollLine = {
     ...input,
-    quantity: payrollQuantity(input.quantity),
+    quantity: payrollQuantity(quantity),
     concept: concept.code,
     kind: concept.kind,
     mapping: concept.code.startsWith('internal_')

@@ -4,6 +4,7 @@ import { adminNeedsCompanies } from '../utils/panelDataNeeds'
 import { cachedQuery, invalidateQueryCache } from '../services/queryCache'
 import AdminSidebar from '../components/AdminSidebar'
 import AdminPlans from '../components/AdminPlans'
+import AdminMekano from '../components/AdminMekano'
 import AdminBoldSettings from '../components/AdminBoldSettings'
 import AdminTracking from '../components/AdminTracking'
 import AdminAdvisors from '../components/AdminAdvisors'
@@ -108,7 +109,7 @@ function AdminPage() {
   const [params, setParams] = useSearchParams()
   const [switchingIntegrationCompanyId, setSwitchingIntegrationCompanyId] = useState<string | null>(null)
   const requestedTab = params.get('tab')
-  const activeAdminTab = requestedTab === 'quotations' || requestedTab === 'tracking' || requestedTab === 'plans' || requestedTab === 'bold' || requestedTab === 'advisors' || requestedTab === 'jarvis' || requestedTab === 'commissions' || requestedTab === 'bank-payments' || requestedTab === 'dian-notices' || requestedTab === 'invoice-assistant' ? requestedTab : 'tracking'
+  const activeAdminTab = requestedTab === 'mekano' || requestedTab === 'quotations' || requestedTab === 'tracking' || requestedTab === 'plans' || requestedTab === 'bold' || requestedTab === 'advisors' || requestedTab === 'jarvis' || requestedTab === 'commissions' || requestedTab === 'bank-payments' || requestedTab === 'dian-notices' || requestedTab === 'invoice-assistant' ? requestedTab : 'tracking'
   const setActiveAdminTab = (tab: string) => setParams({ tab })
   const [creating, setCreating] = useState(false)
   const [companySearch, setCompanySearch] = useState('')
@@ -514,11 +515,12 @@ function AdminPage() {
     <main className={`admin-page${activeAdminTab === 'tracking' ? ' admin-page--tracking' : ''}`}>
       <PageHeader
         eyebrow="Panel interno"
-        title={titles[activeAdminTab]}
+        title={activeAdminTab === 'mekano' ? 'Plantilla Mekano' : titles[activeAdminTab]}
         actions={<Button variant="outline" disabled={isLoading} onClick={() => { invalidateQueryCache('admin'); invalidateQueryCache('advisor:commissions'); setIsLoading(true); setErrorMessage(null); setDataRevision(value => value + 1) }}>Actualizar</Button>}
       />
       {successMessage && <SuccessMessage message={successMessage} />}
       {errorMessage && <ErrorMessage message={errorMessage} />}
+      {activeAdminTab === 'mekano' && <div id="admin-panel-mekano" role="tabpanel" aria-labelledby="admin-tab-mekano"><AdminMekano key={dataRevision} /></div>}
       <div id="admin-panel-quotations" role="tabpanel" aria-labelledby="admin-tab-quotations" hidden={activeAdminTab !== 'quotations'}>{activeAdminTab === 'quotations' && <Suspense fallback={<LoadingIndicator message="Cargando cotizador..." />}><CommercialQuotation /></Suspense>}</div>
       <div id="admin-panel-invoice-assistant" role="tabpanel" aria-labelledby="admin-tab-invoice-assistant" hidden={activeAdminTab !== 'invoice-assistant'}>{activeAdminTab === 'invoice-assistant' && <AdminInvoiceAssistant />}</div>
       <div id="admin-panel-dian-notices" role="tabpanel" aria-labelledby="admin-tab-dian-notices" hidden={activeAdminTab !== 'dian-notices'}>{activeAdminTab === 'dian-notices' && <AdminDianAnnouncements key={dataRevision} />}</div>

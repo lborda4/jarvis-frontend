@@ -27,7 +27,7 @@ function AppLayout() {
   const modules = companyJarvisModules(user?.company?.jarvisModules)
   const requiredModule = jarvisModuleForPath(location.pathname)
   const moduleUnavailable = isJarvisCompany && requiredModule && !modules.includes(requiredModule)
-  const tokenRouteUnavailable = integrationMode === 'purchases' && !['/', '/tu-token', '/mis-compras', '/configuracion/mi-plan-y-pagos'].includes(location.pathname)
+  const tokenRouteUnavailable = integrationMode === 'purchases' && !['/', '/tu-token', '/mis-compras', '/plantilla-mekano', '/configuracion/mi-plan-y-pagos'].includes(location.pathname)
 
   useEffect(() => {
     void hydrateFromStorage()

@@ -1,0 +1,1148 @@
+{
+  "source": "https://developers.nextpyme.plus/docs/casuistics/1",
+  "reviewedAt": "2026-12-23",
+  "blocks": [
+    {
+      "field": "accrued",
+      "types": [
+        "object"
+      ],
+      "required": true,
+      "children": [
+        {
+          "field": "worked_days",
+          "types": [
+            "numeric"
+          ],
+          "required": true
+        },
+        {
+          "field": "salary",
+          "types": [
+            "numeric"
+          ],
+          "required": true
+        },
+        {
+          "field": "transportation_allowance",
+          "types": [
+            "numeric"
+          ],
+          "required": false
+        },
+        {
+          "field": "salary_viatics",
+          "types": [
+            "numeric"
+          ],
+          "required": false
+        },
+        {
+          "field": "non_salary_viatics",
+          "types": [
+            "numeric"
+          ],
+          "required": false
+        },
+        {
+          "field": "HEDs",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "start_time",
+              "types": [
+                "datetime"
+              ],
+              "required": true
+            },
+            {
+              "field": "end_time",
+              "types": [
+                "datetime"
+              ],
+              "required": true
+            },
+            {
+              "field": "quantity",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            },
+            {
+              "field": "percentage",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            },
+            {
+              "field": "payment",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            }
+          ]
+        },
+        {
+          "field": "HENs",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "start_time",
+              "types": [
+                "datetime"
+              ],
+              "required": true
+            },
+            {
+              "field": "end_time",
+              "types": [
+                "datetime"
+              ],
+              "required": true
+            },
+            {
+              "field": "quantity",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            },
+            {
+              "field": "percentage",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            },
+            {
+              "field": "payment",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            }
+          ]
+        },
+        {
+          "field": "HRNs",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "start_time",
+              "types": [
+                "datetime"
+              ],
+              "required": true
+            },
+            {
+              "field": "end_time",
+              "types": [
+                "datetime"
+              ],
+              "required": true
+            },
+            {
+              "field": "quantity",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            },
+            {
+              "field": "percentage",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            },
+            {
+              "field": "payment",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            }
+          ]
+        },
+        {
+          "field": "HEDDFs",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "start_time",
+              "types": [
+                "datetime"
+              ],
+              "required": true
+            },
+            {
+              "field": "end_time",
+              "types": [
+                "datetime"
+              ],
+              "required": true
+            },
+            {
+              "field": "quantity",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            },
+            {
+              "field": "percentage",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            },
+            {
+              "field": "payment",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            }
+          ]
+        },
+        {
+          "field": "HRDDFs",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "start_time",
+              "types": [
+                "datetime"
+              ],
+              "required": true
+            },
+            {
+              "field": "end_time",
+              "types": [
+                "datetime"
+              ],
+              "required": true
+            },
+            {
+              "field": "quantity",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            },
+            {
+              "field": "percentage",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            },
+            {
+              "field": "payment",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            }
+          ]
+        },
+        {
+          "field": "HENDFs",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "start_time",
+              "types": [
+                "datetime"
+              ],
+              "required": true
+            },
+            {
+              "field": "end_time",
+              "types": [
+                "datetime"
+              ],
+              "required": true
+            },
+            {
+              "field": "quantity",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            },
+            {
+              "field": "percentage",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            },
+            {
+              "field": "payment",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            }
+          ]
+        },
+        {
+          "field": "HRNDFs",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "start_time",
+              "types": [
+                "datetime"
+              ],
+              "required": true
+            },
+            {
+              "field": "end_time",
+              "types": [
+                "datetime"
+              ],
+              "required": true
+            },
+            {
+              "field": "quantity",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            },
+            {
+              "field": "percentage",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            },
+            {
+              "field": "payment",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            }
+          ]
+        },
+        {
+          "field": "common_vacation",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "start_date",
+              "types": [
+                "date"
+              ],
+              "required": true
+            },
+            {
+              "field": "end_date",
+              "types": [
+                "date"
+              ],
+              "required": true
+            },
+            {
+              "field": "quantity",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            },
+            {
+              "field": "payment",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            }
+          ]
+        },
+        {
+          "field": "paid_vacation",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "quantity",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            },
+            {
+              "field": "payment",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            }
+          ]
+        },
+        {
+          "field": "service_bonus",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "quantity",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            },
+            {
+              "field": "payment",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            },
+            {
+              "field": "paymentNS",
+              "types": [
+                "numeric"
+              ],
+              "required": false
+            }
+          ]
+        },
+        {
+          "field": "severance",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "payment",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            },
+            {
+              "field": "percentage",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            },
+            {
+              "field": "interest_payment",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            }
+          ]
+        },
+        {
+          "field": "work_disabilities",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "start_date",
+              "types": [
+                "date"
+              ],
+              "required": true
+            },
+            {
+              "field": "end_date",
+              "types": [
+                "date"
+              ],
+              "required": true
+            },
+            {
+              "field": "quantity",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            },
+            {
+              "field": "type",
+              "types": [
+                "integer"
+              ],
+              "required": true
+            },
+            {
+              "field": "payment",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            }
+          ]
+        },
+        {
+          "field": "maternity_leave",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "start_date",
+              "types": [
+                "date"
+              ],
+              "required": true
+            },
+            {
+              "field": "end_date",
+              "types": [
+                "date"
+              ],
+              "required": true
+            },
+            {
+              "field": "quantity",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            },
+            {
+              "field": "payment",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            }
+          ]
+        },
+        {
+          "field": "paid_leave",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "start_date",
+              "types": [
+                "date"
+              ],
+              "required": true
+            },
+            {
+              "field": "end_date",
+              "types": [
+                "date"
+              ],
+              "required": true
+            },
+            {
+              "field": "quantity",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            },
+            {
+              "field": "payment",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            }
+          ]
+        },
+        {
+          "field": "non_paid_leave",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "start_date",
+              "types": [
+                "date"
+              ],
+              "required": true
+            },
+            {
+              "field": "end_date",
+              "types": [
+                "date"
+              ],
+              "required": true
+            },
+            {
+              "field": "quantity",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            }
+          ]
+        },
+        {
+          "field": "bonuses",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "salary_bonus",
+              "types": [
+                "numeric"
+              ],
+              "required": false
+            },
+            {
+              "field": "non_salary_bonus",
+              "types": [
+                "numeric"
+              ],
+              "required": false
+            }
+          ]
+        },
+        {
+          "field": "aid",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "salary_assistance",
+              "types": [
+                "numeric"
+              ],
+              "required": false
+            },
+            {
+              "field": "non_salary_assistance",
+              "types": [
+                "numeric"
+              ],
+              "required": false
+            }
+          ]
+        },
+        {
+          "field": "legal_strike",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "start_date",
+              "types": [
+                "date"
+              ],
+              "required": true
+            },
+            {
+              "field": "end_date",
+              "types": [
+                "date"
+              ],
+              "required": true
+            },
+            {
+              "field": "quantity",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            }
+          ]
+        },
+        {
+          "field": "other_concepts",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "salary_concept",
+              "types": [
+                "numeric"
+              ],
+              "required": false
+            },
+            {
+              "field": "non_salary_concept",
+              "types": [
+                "numeric"
+              ],
+              "required": false
+            },
+            {
+              "field": "description_concept",
+              "types": [
+                "string"
+              ],
+              "required": true
+            }
+          ]
+        },
+        {
+          "field": "compensations",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "ordinary_compensation",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            },
+            {
+              "field": "extraordinary_compensation",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            }
+          ]
+        },
+        {
+          "field": "epctv_bonuses",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "paymentS",
+              "types": [
+                "numeric"
+              ],
+              "required": false
+            },
+            {
+              "field": "paymentNS",
+              "types": [
+                "numeric"
+              ],
+              "required": false
+            },
+            {
+              "field": "salary_food_payment",
+              "types": [
+                "numeric"
+              ],
+              "required": false
+            },
+            {
+              "field": "non_salary_food_payment",
+              "types": [
+                "numeric"
+              ],
+              "required": false
+            }
+          ]
+        },
+        {
+          "field": "commissions",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "commission",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            }
+          ]
+        },
+        {
+          "field": "third_party_payments",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "third_party_payment",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            }
+          ]
+        },
+        {
+          "field": "advances",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "advance",
+              "types": [
+                "numeric"
+              ],
+              "required": false
+            }
+          ]
+        },
+        {
+          "field": "endowment",
+          "types": [
+            "numeric"
+          ],
+          "required": false
+        },
+        {
+          "field": "sustenance_support",
+          "types": [
+            "numeric"
+          ],
+          "required": false
+        },
+        {
+          "field": "telecommuting",
+          "types": [
+            "numeric"
+          ],
+          "required": false
+        },
+        {
+          "field": "withdrawal_bonus",
+          "types": [
+            "numeric"
+          ],
+          "required": false
+        },
+        {
+          "field": "compensation",
+          "types": [
+            "numeric"
+          ],
+          "required": false
+        },
+        {
+          "field": "refund",
+          "types": [
+            "numeric"
+          ],
+          "required": false
+        },
+        {
+          "field": "accrued_total",
+          "types": [
+            "numeric"
+          ],
+          "required": true
+        }
+      ]
+    },
+    {
+      "field": "deductions",
+      "types": [
+        "object"
+      ],
+      "required": true,
+      "children": [
+        {
+          "field": "eps_type_law_deductions_id",
+          "types": [
+            "integer"
+          ],
+          "required": true
+        },
+        {
+          "field": "eps_deduction",
+          "types": [
+            "numeric"
+          ],
+          "required": true
+        },
+        {
+          "field": "pension_type_law_deductions_id",
+          "types": [
+            "integer"
+          ],
+          "required": true
+        },
+        {
+          "field": "pension_deduction",
+          "types": [
+            "numeric"
+          ],
+          "required": true
+        },
+        {
+          "field": "fondossp_type_law_deductions_id",
+          "types": [
+            "integer"
+          ],
+          "required": false
+        },
+        {
+          "field": "fondosp_deduction_SP",
+          "types": [
+            "numeric"
+          ],
+          "required": false
+        },
+        {
+          "field": "fondossp_sub_type_law_deductions_id",
+          "types": [
+            "integer"
+          ],
+          "required": false
+        },
+        {
+          "field": "fondosp_deduction_sub",
+          "types": [
+            "numeric"
+          ],
+          "required": false
+        },
+        {
+          "field": "labor_union",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "percentage",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            },
+            {
+              "field": "deduction",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            }
+          ]
+        },
+        {
+          "field": "sanctions",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "public_sanction",
+              "types": [
+                "numeric"
+              ],
+              "required": false
+            },
+            {
+              "field": "private_sanction",
+              "types": [
+                "numeric"
+              ],
+              "required": false
+            }
+          ]
+        },
+        {
+          "field": "orders",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "description",
+              "types": [
+                "string"
+              ],
+              "required": true
+            },
+            {
+              "field": "deduction",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            }
+          ]
+        },
+        {
+          "field": "third_party_payments",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "third_party_payment",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            }
+          ]
+        },
+        {
+          "field": "advances",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "advance",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            }
+          ]
+        },
+        {
+          "field": "other_deductions",
+          "types": [
+            "array"
+          ],
+          "required": false,
+          "children": [
+            {
+              "field": "other_deduction",
+              "types": [
+                "numeric"
+              ],
+              "required": true
+            },
+            {
+              "field": "description_deduction",
+              "types": [
+                "string"
+              ],
+              "required": false
+            }
+          ]
+        },
+        {
+          "field": "voluntary_pension",
+          "types": [
+            "numeric"
+          ],
+          "required": false
+        },
+        {
+          "field": "withholding_at_source",
+          "types": [
+            "numeric"
+          ],
+          "required": false
+        },
+        {
+          "field": "afc",
+          "types": [
+            "numeric"
+          ],
+          "required": false
+        },
+        {
+          "field": "cooperative",
+          "types": [
+            "numeric"
+          ],
+          "required": false
+        },
+        {
+          "field": "tax_liens",
+          "types": [
+            "numeric"
+          ],
+          "required": false
+        },
+        {
+          "field": "supplementary_plan",
+          "types": [
+            "numeric"
+          ],
+          "required": false
+        },
+        {
+          "field": "education",
+          "types": [
+            "numeric"
+          ],
+          "required": false
+        },
+        {
+          "field": "refund",
+          "types": [
+            "numeric"
+          ],
+          "required": false
+        },
+        {
+          "field": "debt",
+          "types": [
+            "numeric"
+          ],
+          "required": false
+        },
+        {
+          "field": "deductions_total",
+          "types": [
+            "numeric"
+          ],
+          "required": true
+        }
+      ]
+    }
+  ]
+}

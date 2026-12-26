@@ -1,0 +1,1591 @@
+{
+  "source": "https://developers.nextpyme.plus/docs/casuistics/1",
+  "reviewedAt": "2026-12-23",
+  "scope": "Datos sintéticos; contrato y forma del JSON. No verifica XML, empresas ni transmisiones reales.",
+  "backendRoot": "C:\\Users\\borda\\OneDrive\\Documentos\\Jarvis\\jarvis-backend",
+  "catalogCount": 48,
+  "rows": [
+    {
+      "code": "salary",
+      "name": "Salario básico",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": "accrued.salary",
+      "frontend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.salary: debe ser numérico"
+        ],
+        "emitted": [
+          {
+            "payment": "4000000.00",
+            "worked_days": "30.00"
+          },
+          {
+            "payment": "100.25",
+            "worked_days": "2.00"
+          }
+        ]
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": "4000100.25"
+      }
+    },
+    {
+      "code": "transportation_allowance",
+      "name": "Auxilio de transporte",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": "accrued.transportation_allowance",
+      "frontend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.transportation_allowance: debe ser numérico"
+        ],
+        "emitted": [
+          {
+            "payment": "100.25",
+            "worked_days": "2.00"
+          }
+        ]
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": "100.25"
+      }
+    },
+    {
+      "code": "commissions",
+      "name": "Comisiones",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": "accrued.commissions",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "commission": 100.25
+          }
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.commissions: debe ser una lista"
+        ],
+        "emitted": "100.25"
+      }
+    },
+    {
+      "code": "salary_bonus",
+      "name": "Bonificación salarial",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": "accrued.bonuses",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "salary_bonus": 100.25
+          }
+        ]
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "salary_bonus": "100.25"
+          }
+        ]
+      }
+    },
+    {
+      "code": "non_salary_bonus",
+      "name": "Bonificación no salarial",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": "accrued.bonuses",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "non_salary_bonus": 100.25
+          }
+        ]
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "non_salary_bonus": "100.25"
+          }
+        ]
+      }
+    },
+    {
+      "code": "salary_viatics",
+      "name": "Viáticos salariales",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": "accrued.salary_viatics",
+      "frontend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.salary_viatics: debe ser numérico"
+        ],
+        "emitted": [
+          {
+            "salary_viatics": 100.25
+          }
+        ]
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": "100.25"
+      }
+    },
+    {
+      "code": "non_salary_viatics",
+      "name": "Viáticos no salariales",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": "accrued.non_salary_viatics",
+      "frontend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.non_salary_viatics: debe ser numérico"
+        ],
+        "emitted": [
+          {
+            "non_salary_viatics": 100.25
+          }
+        ]
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": "100.25"
+      }
+    },
+    {
+      "code": "allowance",
+      "name": "Auxilio extralegal",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": null,
+      "frontend": {
+        "status": "BLOQUEADO",
+        "errors": [
+          "Hay conceptos pendientes de integración con NextPyme."
+        ]
+      },
+      "backend": {
+        "status": "REVISAR",
+        "errors": [
+          "Concepto sin clasificación inequívoca en el contrato"
+        ],
+        "emitted": {
+          "salary": "4000000.00",
+          "worked_days": 30,
+          "accrued_total": "4000100.25",
+          "allowance": "100.25"
+        }
+      }
+    },
+    {
+      "code": "travel",
+      "name": "Viáticos",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": null,
+      "frontend": {
+        "status": "BLOQUEADO",
+        "errors": [
+          "Hay conceptos pendientes de integración con NextPyme."
+        ]
+      },
+      "backend": {
+        "status": "REVISAR",
+        "errors": [
+          "Concepto sin clasificación inequívoca en el contrato"
+        ],
+        "emitted": {
+          "salary": "4000000.00",
+          "worked_days": 30,
+          "accrued_total": "4000100.25",
+          "travel": "100.25"
+        }
+      }
+    },
+    {
+      "code": "overtime_day",
+      "name": "Hora extra diurna",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": "accrued.HEDs",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "start_time": "2026-11-02T08:00:00",
+            "end_time": "2026-11-02T10:00:00",
+            "quantity": 2,
+            "percentage": 19,
+            "payment": "100.25"
+          }
+        ]
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "start_time": "2026-11-02T08:00:00",
+            "end_time": "2026-11-02T10:00:00",
+            "quantity": 2,
+            "percentage": 19,
+            "payment": "100.25"
+          }
+        ]
+      }
+    },
+    {
+      "code": "overtime_night",
+      "name": "Hora extra nocturna",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": "accrued.HENs",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "start_time": "2026-11-02T08:00:00",
+            "end_time": "2026-11-02T10:00:00",
+            "quantity": 2,
+            "percentage": 19,
+            "payment": "100.25"
+          }
+        ]
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "start_time": "2026-11-02T08:00:00",
+            "end_time": "2026-11-02T10:00:00",
+            "quantity": 2,
+            "percentage": 19,
+            "payment": "100.25"
+          }
+        ]
+      }
+    },
+    {
+      "code": "night_surcharge",
+      "name": "Recargo nocturno",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": "accrued.HRNs",
+      "frontend": {
+        "status": "BLOQUEADO",
+        "errors": [
+          "Hay conceptos pendientes de integración con NextPyme."
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.HRNs: falta el desglose"
+        ]
+      }
+    },
+    {
+      "code": "holiday_day",
+      "name": "Recargo diurno dominical o festivo",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": "accrued.HRDDFs",
+      "frontend": {
+        "status": "BLOQUEADO",
+        "errors": [
+          "Hay conceptos pendientes de integración con NextPyme."
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.HRDDFs: falta el desglose"
+        ]
+      }
+    },
+    {
+      "code": "holiday_night",
+      "name": "Recargo nocturno dominical o festivo",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": "accrued.HRNDFs",
+      "frontend": {
+        "status": "BLOQUEADO",
+        "errors": [
+          "Hay conceptos pendientes de integración con NextPyme."
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.HRNDFs: falta el desglose"
+        ]
+      }
+    },
+    {
+      "code": "overtime_holiday_day",
+      "name": "Hora extra diurna dominical o festiva",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": "accrued.HEDDFs",
+      "frontend": {
+        "status": "BLOQUEADO",
+        "errors": [
+          "Hay conceptos pendientes de integración con NextPyme."
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.HEDDFs: falta el desglose"
+        ]
+      }
+    },
+    {
+      "code": "overtime_holiday_night",
+      "name": "Hora extra nocturna dominical o festiva",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": "accrued.HENDFs",
+      "frontend": {
+        "status": "BLOQUEADO",
+        "errors": [
+          "Hay conceptos pendientes de integración con NextPyme."
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.HENDFs: falta el desglose"
+        ]
+      }
+    },
+    {
+      "code": "disability",
+      "name": "Incapacidad",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": "accrued.work_disabilities",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "start_date": "2026-11-02",
+            "end_date": "2026-11-03",
+            "quantity": 2,
+            "type": 17,
+            "payment": "100.25"
+          }
+        ]
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "start_date": "2026-11-02",
+            "end_date": "2026-11-03",
+            "quantity": 2,
+            "type": 17,
+            "payment": "100.25"
+          }
+        ]
+      }
+    },
+    {
+      "code": "vacation",
+      "name": "Vacaciones disfrutadas",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": "accrued.common_vacation",
+      "frontend": {
+        "status": "BLOQUEADO",
+        "errors": [
+          "Hay conceptos pendientes de integración con NextPyme."
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.common_vacation: falta el desglose"
+        ]
+      }
+    },
+    {
+      "code": "vacation_paid",
+      "name": "Vacaciones compensadas",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": "accrued.paid_vacation",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "quantity": 2,
+            "payment": "100.25"
+          }
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.paid_vacation: falta el desglose"
+        ]
+      }
+    },
+    {
+      "code": "service_bonus",
+      "name": "Prima de servicios",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": "accrued.service_bonus",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "quantity": 2,
+            "payment": "100.25"
+          }
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.service_bonus: debe ser una lista"
+        ],
+        "emitted": "100.25"
+      }
+    },
+    {
+      "code": "paid_leave",
+      "name": "Licencia remunerada",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": "accrued.paid_leave",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "start_date": "2026-11-02",
+            "end_date": "2026-11-03",
+            "quantity": 2,
+            "payment": "100.25"
+          }
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.paid_leave: debe ser una lista"
+        ],
+        "emitted": "100.25"
+      }
+    },
+    {
+      "code": "unpaid_leave",
+      "name": "Licencia no remunerada",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": "accrued.non_paid_leave",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "start_date": "2026-11-02",
+            "end_date": "2026-11-03",
+            "quantity": 2
+          }
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.non_paid_leave: falta el desglose"
+        ]
+      }
+    },
+    {
+      "code": "parental_leave",
+      "name": "Licencia de maternidad o paternidad",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": "accrued.maternity_leave",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "start_date": "2026-11-02",
+            "end_date": "2026-11-03",
+            "quantity": 2,
+            "payment": "100.25"
+          }
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.maternity_leave: falta el desglose"
+        ]
+      }
+    },
+    {
+      "code": "premium",
+      "name": "Prima",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": "accrued.service_bonus",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "quantity": 2,
+            "payment": "100.25"
+          }
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.service_bonus: falta el desglose"
+        ]
+      }
+    },
+    {
+      "code": "severance",
+      "name": "Cesantías",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": "accrued.severance",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "payment": "100.25",
+            "percentage": 12,
+            "interest_payment": "0.00"
+          }
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.severance: debe ser una lista"
+        ],
+        "emitted": "100.25"
+      }
+    },
+    {
+      "code": "severance_interest",
+      "name": "Intereses sobre cesantías",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": "accrued.severance",
+      "frontend": {
+        "status": "BLOQUEADO",
+        "errors": [
+          "Hay conceptos pendientes de integración con NextPyme."
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.severance: falta el desglose"
+        ]
+      }
+    },
+    {
+      "code": "compensation",
+      "name": "Indemnización",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": "accrued.compensation",
+      "frontend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.compensation: debe ser numérico"
+        ],
+        "emitted": [
+          {
+            "compensation": 100.25
+          }
+        ]
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": "100.25"
+      }
+    },
+    {
+      "code": "retirement_bonus",
+      "name": "Bonificación por retiro",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": "accrued.withdrawal_bonus",
+      "frontend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.withdrawal_bonus: debe ser numérico"
+        ],
+        "emitted": [
+          {
+            "withdrawal_bonus": 100.25
+          }
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.withdrawal_bonus: falta el desglose"
+        ]
+      }
+    },
+    {
+      "code": "other",
+      "name": "Otros devengados",
+      "kind": "accrued",
+      "catalog": true,
+      "expected": null,
+      "frontend": {
+        "status": "BLOQUEADO",
+        "errors": [
+          "Hay conceptos pendientes de integración con NextPyme."
+        ]
+      },
+      "backend": {
+        "status": "REVISAR",
+        "errors": [
+          "Concepto sin clasificación inequívoca en el contrato"
+        ],
+        "emitted": {
+          "salary": "4000000.00",
+          "worked_days": 30,
+          "accrued_total": "4000100.25",
+          "other": "100.25"
+        }
+      }
+    },
+    {
+      "code": "eps",
+      "name": "Salud",
+      "kind": "deduction",
+      "catalog": true,
+      "expected": "deductions.eps_deduction",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": 100.25
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": "100.25"
+      }
+    },
+    {
+      "code": "pension",
+      "name": "Pensión",
+      "kind": "deduction",
+      "catalog": true,
+      "expected": "deductions.pension_deduction",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": 100.25
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": "100.25"
+      }
+    },
+    {
+      "code": "solidarity",
+      "name": "Fondo de Solidaridad Pensional",
+      "kind": "deduction",
+      "catalog": true,
+      "expected": "deductions.fondosp_deduction_SP",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": 100.25
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": "100.25"
+      }
+    },
+    {
+      "code": "subsistence",
+      "name": "Fondo de Subsistencia",
+      "kind": "deduction",
+      "catalog": true,
+      "expected": "deductions.fondosp_deduction_sub",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": 100.25
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": "100.25"
+      }
+    },
+    {
+      "code": "withholding",
+      "name": "Retención en la fuente",
+      "kind": "deduction",
+      "catalog": true,
+      "expected": "deductions.withholding_at_source",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": 100.25
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": 100.25
+      }
+    },
+    {
+      "code": "loan",
+      "name": "Libranza",
+      "kind": "deduction",
+      "catalog": true,
+      "expected": "deductions.orders",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "description": "Prueba de mapeo",
+            "deduction": 100.25
+          }
+        ]
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "description": "Prueba de mapeo",
+            "deduction": 100.25
+          }
+        ]
+      }
+    },
+    {
+      "code": "labor_union",
+      "name": "Aporte sindical",
+      "kind": "deduction",
+      "catalog": true,
+      "expected": "deductions.labor_union",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "percentage": 12,
+            "deduction": 100.25
+          }
+        ]
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "percentage": 12,
+            "deduction": 100.25
+          }
+        ]
+      }
+    },
+    {
+      "code": "sanctions",
+      "name": "Sanciones disciplinarias",
+      "kind": "deduction",
+      "catalog": true,
+      "expected": "deductions.sanctions",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "public_sanction": 100.25
+          }
+        ]
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "public_sanction": 100.25
+          }
+        ]
+      }
+    },
+    {
+      "code": "garnishment",
+      "name": "Embargo fiscal",
+      "kind": "deduction",
+      "catalog": true,
+      "expected": "deductions.tax_liens",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": 100.25
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": 100.25
+      }
+    },
+    {
+      "code": "advance",
+      "name": "Anticipo",
+      "kind": "deduction",
+      "catalog": true,
+      "expected": "deductions.advances",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "advance": 100.25
+          }
+        ]
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "advance": 100.25
+          }
+        ]
+      }
+    },
+    {
+      "code": "cooperative",
+      "name": "Cooperativa",
+      "kind": "deduction",
+      "catalog": true,
+      "expected": "deductions.cooperative",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": 100.25
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": 100.25
+      }
+    },
+    {
+      "code": "voluntary",
+      "name": "Pensión voluntaria",
+      "kind": "deduction",
+      "catalog": true,
+      "expected": "deductions.voluntary_pension",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": 100.25
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": 100.25
+      }
+    },
+    {
+      "code": "other_deduction",
+      "name": "Otras deducciones",
+      "kind": "deduction",
+      "catalog": true,
+      "expected": "deductions.other_deductions",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "other_deduction": 100.25,
+            "description_deduction": "Prueba de mapeo"
+          }
+        ]
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "other_deduction": 100.25,
+            "description_deduction": "Prueba de mapeo"
+          }
+        ]
+      }
+    },
+    {
+      "code": "third_party_payment_deduction",
+      "name": "Pagos a terceros deducidos",
+      "kind": "deduction",
+      "catalog": true,
+      "expected": "deductions.third_party_payments",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "third_party_payment": 100.25
+          }
+        ]
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "third_party_payment": 100.25
+          }
+        ]
+      }
+    },
+    {
+      "code": "afc",
+      "name": "Ahorro para el Fomento de la Construcción (AFC)",
+      "kind": "deduction",
+      "catalog": true,
+      "expected": "deductions.afc",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": 100.25
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": 100.25
+      }
+    },
+    {
+      "code": "supplementary_plan",
+      "name": "Plan complementario de salud",
+      "kind": "deduction",
+      "catalog": true,
+      "expected": "deductions.supplementary_plan",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": 100.25
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": 100.25
+      }
+    },
+    {
+      "code": "education",
+      "name": "Deducción por educación",
+      "kind": "deduction",
+      "catalog": true,
+      "expected": "deductions.education",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": 100.25
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": 100.25
+      }
+    },
+    {
+      "code": "refund_deduction",
+      "name": "Reintegro deducido",
+      "kind": "deduction",
+      "catalog": true,
+      "expected": "deductions.refund",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": 100.25
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": 100.25
+      }
+    },
+    {
+      "code": "debt",
+      "name": "Deuda",
+      "kind": "deduction",
+      "catalog": true,
+      "expected": "deductions.debt",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": 100.25
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": 100.25
+      }
+    },
+    {
+      "code": "orders",
+      "name": "orders",
+      "kind": "deduction",
+      "catalog": false,
+      "expected": "deductions.orders",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "description": "Prueba de mapeo",
+            "deduction": 100.25
+          }
+        ]
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "description": "Prueba de mapeo",
+            "deduction": 100.25
+          }
+        ]
+      }
+    },
+    {
+      "code": "other_deductions",
+      "name": "other_deductions",
+      "kind": "deduction",
+      "catalog": false,
+      "expected": "deductions.other_deductions",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "other_deduction": 100.25,
+            "description_deduction": "Prueba de mapeo"
+          }
+        ]
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "other_deduction": 100.25,
+            "description_deduction": "Prueba de mapeo"
+          }
+        ]
+      }
+    },
+    {
+      "code": "voluntary_pension",
+      "name": "voluntary_pension",
+      "kind": "deduction",
+      "catalog": false,
+      "expected": "deductions.voluntary_pension",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": 100.25
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": 100.25
+      }
+    },
+    {
+      "code": "withholding_at_source",
+      "name": "withholding_at_source",
+      "kind": "deduction",
+      "catalog": false,
+      "expected": "deductions.withholding_at_source",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": 100.25
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": 100.25
+      }
+    },
+    {
+      "code": "tax_liens",
+      "name": "tax_liens",
+      "kind": "deduction",
+      "catalog": false,
+      "expected": "deductions.tax_liens",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": 100.25
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": 100.25
+      }
+    },
+    {
+      "code": "paid_vacation",
+      "name": "paid_vacation",
+      "kind": "accrued",
+      "catalog": false,
+      "expected": "accrued.paid_vacation",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "quantity": 2,
+            "payment": "100.25"
+          }
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.paid_vacation: debe ser una lista"
+        ],
+        "emitted": "100.25"
+      }
+    },
+    {
+      "code": "refund",
+      "name": "refund",
+      "kind": "accrued",
+      "catalog": false,
+      "expected": "accrued.refund",
+      "frontend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.refund: debe ser numérico"
+        ],
+        "emitted": [
+          {
+            "refund": 100.25
+          }
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.refund: falta el desglose"
+        ]
+      }
+    },
+    {
+      "code": "maternity_leave",
+      "name": "maternity_leave",
+      "kind": "accrued",
+      "catalog": false,
+      "expected": "accrued.maternity_leave",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "start_date": "2026-11-02",
+            "end_date": "2026-11-03",
+            "quantity": 2,
+            "payment": "100.25"
+          }
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.maternity_leave: debe ser una lista"
+        ],
+        "emitted": "100.25"
+      }
+    },
+    {
+      "code": "non_paid_leave",
+      "name": "non_paid_leave",
+      "kind": "accrued",
+      "catalog": false,
+      "expected": "accrued.non_paid_leave",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "start_date": "2026-11-02",
+            "end_date": "2026-11-03",
+            "quantity": 2
+          }
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.non_paid_leave: debe ser una lista"
+        ],
+        "emitted": "0.00"
+      }
+    },
+    {
+      "code": "salary_assistance",
+      "name": "salary_assistance",
+      "kind": "accrued",
+      "catalog": false,
+      "expected": "accrued.aid",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "salary_assistance": 100.25
+          }
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.aid: falta el desglose",
+          "accrued.aid[].salary_assistance: falta el valor"
+        ]
+      }
+    },
+    {
+      "code": "non_salary_assistance",
+      "name": "non_salary_assistance",
+      "kind": "accrued",
+      "catalog": false,
+      "expected": "accrued.aid",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "non_salary_assistance": 100.25
+          }
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.aid: falta el desglose",
+          "accrued.aid[].non_salary_assistance: falta el valor"
+        ]
+      }
+    },
+    {
+      "code": "legal_strike",
+      "name": "legal_strike",
+      "kind": "accrued",
+      "catalog": false,
+      "expected": "accrued.legal_strike",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "start_date": "2026-11-02",
+            "end_date": "2026-11-03",
+            "quantity": 2
+          }
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.legal_strike: debe ser una lista"
+        ],
+        "emitted": "0.00"
+      }
+    },
+    {
+      "code": "other_concepts",
+      "name": "other_concepts",
+      "kind": "accrued",
+      "catalog": false,
+      "expected": "accrued.other_concepts",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "salary_concept": 100.25,
+            "non_salary_concept": 0,
+            "description_concept": "other_concepts"
+          }
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.other_concepts: debe ser una lista"
+        ],
+        "emitted": "100.25"
+      }
+    },
+    {
+      "code": "ordinary_compensation",
+      "name": "ordinary_compensation",
+      "kind": "accrued",
+      "catalog": false,
+      "expected": "accrued.compensations",
+      "frontend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.compensations[0].extraordinary_compensation: obligatorio"
+        ],
+        "emitted": [
+          {
+            "ordinary_compensation": 100.25
+          }
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.compensations: falta el desglose"
+        ]
+      }
+    },
+    {
+      "code": "extraordinary_compensation",
+      "name": "extraordinary_compensation",
+      "kind": "accrued",
+      "catalog": false,
+      "expected": "accrued.compensations",
+      "frontend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.compensations[0].ordinary_compensation: obligatorio"
+        ],
+        "emitted": [
+          {
+            "extraordinary_compensation": 100.25
+          }
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.compensations: falta el desglose"
+        ]
+      }
+    },
+    {
+      "code": "epctv_bonuses",
+      "name": "epctv_bonuses",
+      "kind": "accrued",
+      "catalog": false,
+      "expected": "accrued.epctv_bonuses",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "paymentS": 100.25,
+            "paymentNS": 100.25,
+            "salary_food_payment": 0,
+            "non_salary_food_payment": 0
+          }
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.epctv_bonuses: debe ser una lista"
+        ],
+        "emitted": "100.25"
+      }
+    },
+    {
+      "code": "advances",
+      "name": "advances",
+      "kind": "accrued",
+      "catalog": false,
+      "expected": "accrued.advances",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "advance": 100.25
+          }
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.advances: falta el desglose"
+        ]
+      }
+    },
+    {
+      "code": "endowment",
+      "name": "endowment",
+      "kind": "accrued",
+      "catalog": false,
+      "expected": "accrued.endowment",
+      "frontend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.endowment: debe ser numérico"
+        ],
+        "emitted": [
+          {
+            "endowment": 100.25
+          }
+        ]
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": "100.25"
+      }
+    },
+    {
+      "code": "sustenance_support",
+      "name": "sustenance_support",
+      "kind": "accrued",
+      "catalog": false,
+      "expected": "accrued.sustenance_support",
+      "frontend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.sustenance_support: debe ser numérico"
+        ],
+        "emitted": [
+          {
+            "sustenance_support": 100.25
+          }
+        ]
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": "100.25"
+      }
+    },
+    {
+      "code": "telecommuting",
+      "name": "telecommuting",
+      "kind": "accrued",
+      "catalog": false,
+      "expected": "accrued.telecommuting",
+      "frontend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.telecommuting: debe ser numérico"
+        ],
+        "emitted": [
+          {
+            "telecommuting": 100.25
+          }
+        ]
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": "100.25"
+      }
+    },
+    {
+      "code": "withdrawal_bonus",
+      "name": "withdrawal_bonus",
+      "kind": "accrued",
+      "catalog": false,
+      "expected": "accrued.withdrawal_bonus",
+      "frontend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.withdrawal_bonus: debe ser numérico"
+        ],
+        "emitted": [
+          {
+            "withdrawal_bonus": 100.25
+          }
+        ]
+      },
+      "backend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": "100.25"
+      }
+    },
+    {
+      "code": "third_party_payments",
+      "name": "third_party_payments",
+      "kind": "accrued",
+      "catalog": false,
+      "expected": "accrued.third_party_payments",
+      "frontend": {
+        "status": "OK",
+        "errors": [],
+        "emitted": [
+          {
+            "third_party_payment": 100.25
+          }
+        ]
+      },
+      "backend": {
+        "status": "ERROR",
+        "errors": [
+          "accrued.third_party_payments: falta el desglose"
+        ]
+      }
+    }
+  ]
+}

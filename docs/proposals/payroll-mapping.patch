@@ -1,0 +1,1416 @@
+diff --git a/src/payroll/payroll-accrued-mapping.ts b/src/payroll/payroll-accrued-mapping.ts
+new file mode 100644
+index 0000000..d13ecab
+--- /dev/null
++++ b/src/payroll/payroll-accrued-mapping.ts
+@@ -0,0 +1,99 @@
++/** Reviewed against NextPyme /docs/casuistics/1 on 2026-12-23.
++ * Keep this pure module identical to backend/src/payroll/payroll-accrued-mapping.ts.
++ */
++export interface PayrollAccruedLine {
++  concept: string
++  mapping?: string
++  kind: 'accrued' | 'deduction'
++  amount: string
++  quantity: string
++  percentage?: string
++  paymentNS?: string
++  interestPayment?: string
++  startDate?: string
++  endDate?: string
++  startTime?: string
++  endTime?: string
++  overtimeSurchargeId?: number
++  type?: number
++  description?: string
++  formula?: string
++}
++
++export const payrollOvertimeTargets: Record<string, string> = {
++  overtime_day: 'HEDs', overtime_night: 'HENs', night_surcharge: 'HRNs',
++  overtime_day_holiday: 'HEDDFs', overtime_holiday_day: 'HEDDFs',
++  holiday_day: 'HRDDFs', overtime_holiday_night: 'HENDFs', holiday_night: 'HRNDFs',
++}
++export const payrollAccruedTargets: Record<string, string> = {
++  salary: 'salary', transportation_allowance: 'transportation_allowance',
++  ...payrollOvertimeTargets,
++  vacation: 'common_vacation', common_vacation: 'common_vacation',
++  vacation_paid: 'paid_vacation', paid_vacation: 'paid_vacation',
++  service_bonus: 'service_bonus', premium: 'service_bonus',
++  severance: 'severance', severance_interest: 'severance',
++  disability: 'work_disabilities', parental_leave: 'maternity_leave', maternity_leave: 'maternity_leave',
++  paid_leave: 'paid_leave', unpaid_leave: 'non_paid_leave', non_paid_leave: 'non_paid_leave',
++  salary_bonus: 'bonuses', non_salary_bonus: 'bonuses',
++  salary_assistance: 'aid', non_salary_assistance: 'aid',
++  salary_viatics: 'salary_viatics', non_salary_viatics: 'non_salary_viatics',
++  legal_strike: 'legal_strike', other_concepts: 'other_concepts',
++  ordinary_compensation: 'compensations', extraordinary_compensation: 'compensations',
++  commissions: 'commissions', advances: 'advances', third_party_payments: 'third_party_payments',
++  endowment: 'endowment', sustenance_support: 'sustenance_support', telecommuting: 'telecommuting',
++  retirement_bonus: 'withdrawal_bonus', withdrawal_bonus: 'withdrawal_bonus',
++  compensation: 'compensation', refund: 'refund',
++}
++
++export const payrollAccruedTarget = (key: string) =>
++  Object.prototype.hasOwnProperty.call(payrollAccruedTargets, key) ? payrollAccruedTargets[key] : undefined
++
++export function payrollExtraAccruedAmounts(line: PayrollAccruedLine): string[] {
++  if (line.kind !== 'accrued') return []
++  const key = line.mapping ?? line.concept
++  if (['service_bonus', 'premium'].includes(key)) return [line.paymentNS || '0']
++  if (key === 'severance') return [line.interestPayment || '0']
++  return []
++}
++
++type Row = Record<string, string | number>
++type Accrued = Record<string, string | number | Row[]>
++
++export function buildPayrollAccrued(
++  lines: PayrollAccruedLine[], workedDays: string,
++  format: (value: string) => string, sum: (values: string[]) => string,
++): Accrued {
++  const accrued: Accrued = { worked_days: Number(workedDays), salary: '0.00' }
++  const scalars = new Map<string, string[]>()
++  const push = (field: string, row: Row) => { ((accrued[field] ??= []) as Row[]).push(row) }
++  for (const line of lines) {
++    if (line.kind !== 'accrued') continue
++    const key = line.mapping ?? line.concept
++    const field = payrollAccruedTarget(key)
++    if (!field) throw new Error(`El concepto ${line.concept} (${key}) no tiene un mapeo verificado para NextPyme. No se puede transmitir.`)
++    const payment = format(line.amount)
++    const quantity = Number(line.quantity)
++    if (Object.prototype.hasOwnProperty.call(payrollOvertimeTargets, key)) {
++      push(field, { start_time: line.startTime ?? '', end_time: line.endTime ?? '', quantity, percentage: line.overtimeSurchargeId ?? 0, payment })
++    } else if (['common_vacation', 'work_disabilities', 'maternity_leave', 'paid_leave', 'non_paid_leave', 'legal_strike'].includes(field)) {
++      const unpaid = ['non_paid_leave', 'legal_strike'].includes(field)
++      if (unpaid && payment !== '0.00') throw new Error(`El concepto ${line.concept} no lleva valor de pago en NextPyme; registra cero.`)
++      push(field, { start_date: line.startDate ?? '', end_date: line.endDate ?? '', quantity,
++        ...(unpaid ? {} : { payment }), ...(field === 'work_disabilities' ? { type: line.type ?? 0 } : {}) })
++    } else if (field === 'paid_vacation' || field === 'service_bonus') {
++      push(field, { quantity, payment, ...(field === 'service_bonus' && line.paymentNS ? { paymentNS: format(line.paymentNS) } : {}) })
++    } else if (field === 'severance') {
++      push(field, { payment: key === 'severance_interest' ? '0.00' : payment,
++        percentage: Number(line.percentage || '0'), interest_payment: key === 'severance_interest' ? payment : format(line.interestPayment || '0') })
++    } else if (field === 'bonuses' || field === 'aid') push(field, { [key]: payment })
++    else if (field === 'other_concepts') push(field, { salary_concept: payment, non_salary_concept: '0.00', description_concept: line.description?.trim() || line.formula?.trim() || line.concept })
++    else if (field === 'compensations') push(field, { ordinary_compensation: key === 'ordinary_compensation' ? payment : '0.00', extraordinary_compensation: key === 'extraordinary_compensation' ? payment : '0.00' })
++    else if (['commissions', 'advances', 'third_party_payments'].includes(field)) {
++      const amountField = field === 'commissions' ? 'commission' : field === 'advances' ? 'advance' : 'third_party_payment'
++      push(field, { [amountField]: payment })
++    } else scalars.set(field, [...(scalars.get(field) ?? []), line.amount])
++  }
++  for (const [field, amounts] of scalars) accrued[field] = sum(amounts)
++  accrued.accrued_total = sum(lines.filter(line => line.kind === 'accrued').flatMap(line => [line.amount, ...payrollExtraAccruedAmounts(line)]))
++  return accrued
++}
+diff --git a/src/payroll/payroll-adjustment.spec.ts b/src/payroll/payroll-adjustment.spec.ts
+index 7e5d518..ebc21d6 100644
+--- a/src/payroll/payroll-adjustment.spec.ts
++++ b/src/payroll/payroll-adjustment.spec.ts
+@@ -169,7 +169,7 @@ it('serializa las nuevas vacaciones, licencias, primas, cesantías y comisiones
+     common_vacation: [{ start_date: '2026-10-01', end_date: '2026-10-05', quantity: 5, payment: '200.00' }],
+     paid_vacation: [{ quantity: 2, payment: '100.00' }],
+     service_bonus: [{ quantity: 30, payment: '100.00', paymentNS: '20.00' }],
+-    severance: [{ payment: '100.00', percentage: '12', interest_payment: '12.00' }],
++    severance: [{ payment: '100.00', percentage: 12, interest_payment: '12.00' }],
+     paid_leave: [{ start_date: '2026-10-06', end_date: '2026-10-06', quantity: 1, payment: '50.00' }],
+     commissions: [{ commission: '25.00' }], bonuses: [{ non_salary_bonus: '75.00' }], accrued_total: '1682.00',
+   });
+diff --git a/src/payroll/payroll-concept-contract.ts b/src/payroll/payroll-concept-contract.ts
+new file mode 100644
+index 0000000..f0bf43e
+--- /dev/null
++++ b/src/payroll/payroll-concept-contract.ts
+@@ -0,0 +1,956 @@
++/** NextPyme payroll concept contract reviewed on 2026-12-23.
++ * Source: https://developers.nextpyme.plus/docs/casuistics/1
++ * Numeric decimal strings are accepted by NextPyme and preserve cents.
++ */
++type Field = { types: string[]; required?: boolean; children?: Record<string, Field> }
++export const payrollConceptSchema: Record<string, Record<string, Field>> = {
++  "accrued": {
++    "worked_days": {
++      "types": [
++        "numeric"
++      ]
++    },
++    "salary": {
++      "types": [
++        "numeric"
++      ]
++    },
++    "transportation_allowance": {
++      "types": [
++        "numeric"
++      ]
++    },
++    "salary_viatics": {
++      "types": [
++        "numeric"
++      ]
++    },
++    "non_salary_viatics": {
++      "types": [
++        "numeric"
++      ]
++    },
++    "HEDs": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "start_time": {
++          "types": [
++            "datetime"
++          ],
++          "required": true
++        },
++        "end_time": {
++          "types": [
++            "datetime"
++          ],
++          "required": true
++        },
++        "quantity": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        },
++        "percentage": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        },
++        "payment": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        }
++      }
++    },
++    "HENs": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "start_time": {
++          "types": [
++            "datetime"
++          ],
++          "required": true
++        },
++        "end_time": {
++          "types": [
++            "datetime"
++          ],
++          "required": true
++        },
++        "quantity": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        },
++        "percentage": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        },
++        "payment": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        }
++      }
++    },
++    "HRNs": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "start_time": {
++          "types": [
++            "datetime"
++          ],
++          "required": true
++        },
++        "end_time": {
++          "types": [
++            "datetime"
++          ],
++          "required": true
++        },
++        "quantity": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        },
++        "percentage": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        },
++        "payment": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        }
++      }
++    },
++    "HEDDFs": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "start_time": {
++          "types": [
++            "datetime"
++          ],
++          "required": true
++        },
++        "end_time": {
++          "types": [
++            "datetime"
++          ],
++          "required": true
++        },
++        "quantity": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        },
++        "percentage": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        },
++        "payment": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        }
++      }
++    },
++    "HRDDFs": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "start_time": {
++          "types": [
++            "datetime"
++          ],
++          "required": true
++        },
++        "end_time": {
++          "types": [
++            "datetime"
++          ],
++          "required": true
++        },
++        "quantity": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        },
++        "percentage": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        },
++        "payment": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        }
++      }
++    },
++    "HENDFs": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "start_time": {
++          "types": [
++            "datetime"
++          ],
++          "required": true
++        },
++        "end_time": {
++          "types": [
++            "datetime"
++          ],
++          "required": true
++        },
++        "quantity": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        },
++        "percentage": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        },
++        "payment": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        }
++      }
++    },
++    "HRNDFs": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "start_time": {
++          "types": [
++            "datetime"
++          ],
++          "required": true
++        },
++        "end_time": {
++          "types": [
++            "datetime"
++          ],
++          "required": true
++        },
++        "quantity": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        },
++        "percentage": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        },
++        "payment": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        }
++      }
++    },
++    "common_vacation": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "start_date": {
++          "types": [
++            "date"
++          ],
++          "required": true
++        },
++        "end_date": {
++          "types": [
++            "date"
++          ],
++          "required": true
++        },
++        "quantity": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        },
++        "payment": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        }
++      }
++    },
++    "paid_vacation": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "quantity": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        },
++        "payment": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        }
++      }
++    },
++    "service_bonus": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "quantity": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        },
++        "payment": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        },
++        "paymentNS": {
++          "types": [
++            "numeric"
++          ],
++          "required": false
++        }
++      }
++    },
++    "severance": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "payment": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        },
++        "percentage": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        },
++        "interest_payment": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        }
++      }
++    },
++    "work_disabilities": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "start_date": {
++          "types": [
++            "date"
++          ],
++          "required": true
++        },
++        "end_date": {
++          "types": [
++            "date"
++          ],
++          "required": true
++        },
++        "quantity": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        },
++        "type": {
++          "types": [
++            "integer"
++          ],
++          "required": true
++        },
++        "payment": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        }
++      }
++    },
++    "maternity_leave": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "start_date": {
++          "types": [
++            "date"
++          ],
++          "required": true
++        },
++        "end_date": {
++          "types": [
++            "date"
++          ],
++          "required": true
++        },
++        "quantity": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        },
++        "payment": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        }
++      }
++    },
++    "paid_leave": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "start_date": {
++          "types": [
++            "date"
++          ],
++          "required": true
++        },
++        "end_date": {
++          "types": [
++            "date"
++          ],
++          "required": true
++        },
++        "quantity": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        },
++        "payment": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        }
++      }
++    },
++    "non_paid_leave": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "start_date": {
++          "types": [
++            "date"
++          ],
++          "required": true
++        },
++        "end_date": {
++          "types": [
++            "date"
++          ],
++          "required": true
++        },
++        "quantity": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        }
++      }
++    },
++    "bonuses": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "salary_bonus": {
++          "types": [
++            "numeric"
++          ],
++          "required": false
++        },
++        "non_salary_bonus": {
++          "types": [
++            "numeric"
++          ],
++          "required": false
++        }
++      }
++    },
++    "aid": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "salary_assistance": {
++          "types": [
++            "numeric"
++          ],
++          "required": false
++        },
++        "non_salary_assistance": {
++          "types": [
++            "numeric"
++          ],
++          "required": false
++        }
++      }
++    },
++    "legal_strike": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "start_date": {
++          "types": [
++            "date"
++          ],
++          "required": true
++        },
++        "end_date": {
++          "types": [
++            "date"
++          ],
++          "required": true
++        },
++        "quantity": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        }
++      }
++    },
++    "other_concepts": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "salary_concept": {
++          "types": [
++            "numeric"
++          ],
++          "required": false
++        },
++        "non_salary_concept": {
++          "types": [
++            "numeric"
++          ],
++          "required": false
++        },
++        "description_concept": {
++          "types": [
++            "string"
++          ],
++          "required": true
++        }
++      }
++    },
++    "compensations": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "ordinary_compensation": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        },
++        "extraordinary_compensation": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        }
++      }
++    },
++    "epctv_bonuses": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "paymentS": {
++          "types": [
++            "numeric"
++          ],
++          "required": false
++        },
++        "paymentNS": {
++          "types": [
++            "numeric"
++          ],
++          "required": false
++        },
++        "salary_food_payment": {
++          "types": [
++            "numeric"
++          ],
++          "required": false
++        },
++        "non_salary_food_payment": {
++          "types": [
++            "numeric"
++          ],
++          "required": false
++        }
++      }
++    },
++    "commissions": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "commission": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        }
++      }
++    },
++    "third_party_payments": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "third_party_payment": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        }
++      }
++    },
++    "advances": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "advance": {
++          "types": [
++            "numeric"
++          ],
++          "required": false
++        }
++      }
++    },
++    "endowment": {
++      "types": [
++        "numeric"
++      ]
++    },
++    "sustenance_support": {
++      "types": [
++        "numeric"
++      ]
++    },
++    "telecommuting": {
++      "types": [
++        "numeric"
++      ]
++    },
++    "withdrawal_bonus": {
++      "types": [
++        "numeric"
++      ]
++    },
++    "compensation": {
++      "types": [
++        "numeric"
++      ]
++    },
++    "refund": {
++      "types": [
++        "numeric"
++      ]
++    },
++    "accrued_total": {
++      "types": [
++        "numeric"
++      ]
++    }
++  },
++  "deductions": {
++    "eps_type_law_deductions_id": {
++      "types": [
++        "integer"
++      ]
++    },
++    "eps_deduction": {
++      "types": [
++        "numeric"
++      ]
++    },
++    "pension_type_law_deductions_id": {
++      "types": [
++        "integer"
++      ]
++    },
++    "pension_deduction": {
++      "types": [
++        "numeric"
++      ]
++    },
++    "fondossp_type_law_deductions_id": {
++      "types": [
++        "integer"
++      ]
++    },
++    "fondosp_deduction_SP": {
++      "types": [
++        "numeric"
++      ]
++    },
++    "fondossp_sub_type_law_deductions_id": {
++      "types": [
++        "integer"
++      ]
++    },
++    "fondosp_deduction_sub": {
++      "types": [
++        "numeric"
++      ]
++    },
++    "labor_union": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "percentage": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        },
++        "deduction": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        }
++      }
++    },
++    "sanctions": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "public_sanction": {
++          "types": [
++            "numeric"
++          ],
++          "required": false
++        },
++        "private_sanction": {
++          "types": [
++            "numeric"
++          ],
++          "required": false
++        }
++      }
++    },
++    "orders": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "description": {
++          "types": [
++            "string"
++          ],
++          "required": true
++        },
++        "deduction": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        }
++      }
++    },
++    "third_party_payments": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "third_party_payment": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        }
++      }
++    },
++    "advances": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "advance": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        }
++      }
++    },
++    "other_deductions": {
++      "types": [
++        "array"
++      ],
++      "children": {
++        "other_deduction": {
++          "types": [
++            "numeric"
++          ],
++          "required": true
++        },
++        "description_deduction": {
++          "types": [
++            "string"
++          ],
++          "required": false
++        }
++      }
++    },
++    "voluntary_pension": {
++      "types": [
++        "numeric"
++      ]
++    },
++    "withholding_at_source": {
++      "types": [
++        "numeric"
++      ]
++    },
++    "afc": {
++      "types": [
++        "numeric"
++      ]
++    },
++    "cooperative": {
++      "types": [
++        "numeric"
++      ]
++    },
++    "tax_liens": {
++      "types": [
++        "numeric"
++      ]
++    },
++    "supplementary_plan": {
++      "types": [
++        "numeric"
++      ]
++    },
++    "education": {
++      "types": [
++        "numeric"
++      ]
++    },
++    "refund": {
++      "types": [
++        "numeric"
++      ]
++    },
++    "debt": {
++      "types": [
++        "numeric"
++      ]
++    },
++    "deductions_total": {
++      "types": [
++        "numeric"
++      ]
++    }
++  }
++}
++
++export function payrollConceptPayloadErrors(payload: Record<string, unknown>): string[] {
++  const errors: string[] = []
++  const check = (value: unknown, definition: Field, path: string) => {
++    if (definition.types.includes('array')) {
++      if (!Array.isArray(value)) { errors.push(path + ': debe ser un arreglo'); return }
++      value.forEach((row: unknown, index) => {
++        const rowPath = path + '[' + index + ']'
++        if (!row || typeof row !== 'object' || Array.isArray(row)) { errors.push(rowPath + ': debe ser un objeto'); return }
++        const entry = row as Record<string, unknown>
++        for (const [field, child] of Object.entries(definition.children ?? {}))
++          if (child.required && (entry[field] === undefined || entry[field] === null)) errors.push(rowPath + '.' + field + ': obligatorio')
++        for (const [field, childValue] of Object.entries(entry)) {
++          const child = definition.children?.[field]
++          if (!child || !Object.prototype.hasOwnProperty.call(definition.children, field)) errors.push(rowPath + '.' + field + ': sin mapeo en NextPyme')
++          else check(childValue, child, rowPath + '.' + field)
++        }
++      })
++    } else if (definition.types.some(type => ['numeric', 'integer'].includes(type))) {
++      const numeric = typeof value === 'number' ? Number.isFinite(value) : typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value)
++      if (!numeric || definition.types.includes('integer') && !Number.isSafeInteger(Number(value))) errors.push(path + ': debe ser numérico')
++    } else if (typeof value !== 'string') errors.push(path + ': debe ser texto')
++  }
++  for (const [block, fields] of Object.entries(payrollConceptSchema)) {
++    const value = payload[block]
++    if (!value || typeof value !== 'object' || Array.isArray(value)) continue
++    for (const [field, fieldValue] of Object.entries(value)) {
++      if (!Object.prototype.hasOwnProperty.call(fields, field)) errors.push(block + '.' + field + ': sin mapeo en NextPyme')
++      else check(fieldValue, fields[field], block + '.' + field)
++    }
++  }
++  return errors
++}
+diff --git a/src/payroll/payroll-domain.ts b/src/payroll/payroll-domain.ts
+index 3f75db0..875192b 100644
+--- a/src/payroll/payroll-domain.ts
++++ b/src/payroll/payroll-domain.ts
+@@ -1,4 +1,5 @@
+-import { dayOvertimeErrors, overtimeDefinition } from './payroll-overtime';
++import { buildPayrollAccrued, payrollAccruedTargets, payrollExtraAccruedAmounts } from './payroll-accrued-mapping';
++import { dayOvertimeErrors } from './payroll-overtime';
+ import { payrollWorkedTime } from './payroll-employment';
+ import { employeeBankErrors, workerPaymentType } from './payroll-employee-payment';
+ 
+@@ -196,7 +197,7 @@ export interface PayrollWorker {
+   workerCode?: string;
+ }
+ export const VERIFIED_CONCEPTS = [
+-  'salary',
++  ...Object.keys(payrollAccruedTargets),
+   'salary_bonus',
+   'non_salary_bonus',
+   'transportation_allowance',
+@@ -219,7 +220,7 @@ export function totals(lines: PayrollLine[]) {
+   let accrued = 0n,
+     deductions = 0n;
+   for (const line of lines) {
+-    if (line.kind === 'accrued') accrued += cents(line.amount);
++    if (line.kind === 'accrued') accrued += cents(line.amount) + payrollExtraAccruedAmounts(line).reduce((sum, amount) => sum + cents(amount), 0n);
+     else if (line.kind === 'deduction') deductions += cents(line.amount);
+     else throw new Error('Naturaleza del concepto inválida.');
+   }
+@@ -281,12 +282,13 @@ export function validatePayroll(
+     if (
+       transmission &&
+       state.lines.some(
+-        (l: PayrollLine) => !VERIFIED_CONCEPTS.includes(l.mapping ?? l.concept),
++        (l: PayrollLine) => l.kind === 'accrued' ? !Object.prototype.hasOwnProperty.call(payrollAccruedTargets, l.mapping ?? l.concept) : !VERIFIED_CONCEPTS.includes(l.mapping ?? l.concept),
+       )
+     )
+       errors.push('Hay conceptos pendientes de integración con NextPyme.');
+     if (
+       state.lines.some((l: PayrollLine) =>
++        ['third_party_payments', 'advances', 'refund'].includes(l.mapping ?? l.concept) ? false :
+         (['eps', 'pension', 'solidarity', 'subsistence'].includes(l.mapping ?? l.concept) || Boolean(payrollStructuredDeductionKind(l.mapping ?? l.concept)) || Boolean(payrollArrayDeductionKind(l.mapping ?? l.concept)) || Boolean(payrollScalarDeductionField(l.mapping ?? l.concept)))
+           ? l.kind !== 'deduction'
+           : VERIFIED_CONCEPTS.includes(l.mapping ?? l.concept) &&
+@@ -428,6 +430,11 @@ export function buildPayrollPayload(
+       (lawSelections[key] ??= new Set()).add(selectedLawId);
+     }
+   }
++  for (const line of state.lines) {
++    const key = line.mapping ?? line.concept;
++    if (line.kind === 'deduction' && !Object.prototype.hasOwnProperty.call(lawFields, key) && !payrollStructuredDeductionKind(key) && !payrollArrayDeductionKind(key) && !payrollScalarDeductionField(key))
++      throw new Error(`El concepto ${line.concept} (${key}) no tiene un mapeo verificado para NextPyme. No se puede transmitir.`);
++  }
+   const total = totals(state.lines);
+   const deductions: Record<string, string | number | number[] | Array<Record<string, string | number>>> = {
+     deductions_total: total.deductions,
+@@ -445,50 +452,7 @@ export function buildPayrollPayload(
+     // Preserve conflicting selections for provider validation instead of silently choosing one.
+     deductions[idField] = !validate && lawSelections[key]?.size > 1 ? [...lawSelections[key]] : id!;
+   }
+-  const overtimeMap = new Map<string, Array<{ start_time: string; end_time: string; quantity: number; percentage: number; payment: string }>>();
+-  for (const line of state.lines) {
+-    const key = line.mapping ?? line.concept;
+-    const definition = overtimeDefinition(key);
+-    if (!definition) continue;
+-    const bucket = overtimeMap.get(definition.bodyKey) ?? [];
+-    bucket.push({
+-      start_time: line.startTime!,
+-      end_time: line.endTime!,
+-      quantity: Number(line.quantity),
+-      percentage: line.overtimeSurchargeId!,
+-      payment: money(cents(line.amount)),
+-    });
+-    overtimeMap.set(definition.bodyKey, bucket);
+-  }
+-  const disabilities = state.lines.filter(line => (line.mapping ?? line.concept) === 'disability').map(line => ({
+-    start_date: line.startDate!, end_date: line.endDate!, quantity: Number(line.quantity),
+-    type: line.type!, payment: money(cents(line.amount)),
+-  }));
+-  const accruedPayload: Record<string, string | number | Array<Record<string, string | number>>> = {
+-    salary: money(amounts.salary ?? 0n),
+-    worked_days: Number(state.workedDays),
+-    accrued_total: total.accrued,
+-  };
+-  if (amounts.transportation_allowance !== undefined) {
+-    accruedPayload.transportation_allowance = money(amounts.transportation_allowance);
+-  }
+-  if (disabilities.length) accruedPayload.work_disabilities = disabilities;
+-  const bonuses = state.lines
+-    .filter(line => line.kind === 'accrued' && ['salary_bonus', 'non_salary_bonus'].includes(line.mapping ?? line.concept))
+-    .map(line => ({ [line.mapping ?? line.concept]: money(cents(line.amount)) }));
+-  if (bonuses.length) accruedPayload.bonuses = bonuses;
+-  for (const [key, rows] of overtimeMap.entries()) {
+-    accruedPayload[key] = rows;
+-  }
+-  if (!validate) {
+-    for (const line of state.lines) {
+-      const key = line.mapping ?? line.concept;
+-      if (VERIFIED_CONCEPTS.includes(key)) continue;
+-      const target = line.kind === 'deduction' ? deductions : accruedPayload;
+-      if (!Object.prototype.hasOwnProperty.call(target, key))
+-        Object.defineProperty(target, key, { value: money(amounts[key]), enumerable: true });
+-    }
+-  }
++  const accruedPayload = buildPayrollAccrued(state.lines, state.workedDays, value => money(cents(value)), values => money(values.reduce((sum, value) => sum + cents(value), 0n)));
+   let workedTime: number | string | null;
+   try { workedTime = payrollWorkedTime(state.endDate, worker); }
+   catch (error) {
+diff --git a/src/payroll/payroll-mapping-contract.spec.ts b/src/payroll/payroll-mapping-contract.spec.ts
+new file mode 100644
+index 0000000..0919009
+--- /dev/null
++++ b/src/payroll/payroll-mapping-contract.spec.ts
+@@ -0,0 +1,54 @@
++import { buildPayrollPayload, cents, money, type PayrollLine } from './payroll-domain';
++import { payrollAccruedTargets } from './payroll-accrued-mapping';
++import { payrollConceptPayloadErrors } from './payroll-concept-contract';
++import { payrollPayloadRequiredErrors } from './payroll-payload-required';
++import { buildPayrollReplacementPayload } from './payroll-replacement';
++
++const worker = { workerCode: 'EMP001', firstName: 'Ana', surname: 'Pérez', salary: '4000000', identification: '123', admittanceDate: '2026-01-01', typeWorkerId: 1, subTypeWorkerId: 1, documentTypeId: 3, paymentMethodId: 1, address: 'Calle 1', municipalityId: 439, typeContractId: 1 };
++const salary: PayrollLine = { id: 'salary', concept: 'salary', kind: 'accrued', amount: '4000000', quantity: '30' };
++const state = { period: '2026-11', startDate: '2026-11-01', endDate: '2026-11-30', issueDate: '2026-11-30', workedDays: '30', payrollPeriodId: 4, paymentDates: ['2026-11-30'], lines: [salary,
++  { id: 'eps', concept: 'eps', kind: 'deduction' as const, quantity: '1', amount: '0', typeLawDeductionsId: 31 },
++  { id: 'pension', concept: 'pension', kind: 'deduction' as const, quantity: '1', amount: '0', typeLawDeductionsId: 51 },
++] };
++const sample = (concept: string): PayrollLine => ({ id: concept, concept, kind: 'accrued', amount: ['non_paid_leave', 'unpaid_leave', 'legal_strike'].includes(concept) ? '0' : '250086.25', quantity: '2', startDate: '2026-11-02', endDate: '2026-11-03', startTime: '2026-11-02T08:00:00', endTime: '2026-11-02T10:00:00', overtimeSurchargeId: 19, type: 17, percentage: '12', description: 'Concepto de prueba' });
++
++describe('mapeo completo antes de NextPyme', () => {
++  it.each(Object.keys(payrollAccruedTargets))('construye %s con el contrato correcto en envío normal y validación del proveedor', concept => {
++    const line = sample(concept);
++    for (const internal of [false, true]) {
++      const selected = internal ? { ...line, concept: 'internal_test', mapping: concept } : line;
++      const input = { ...state, lines: [...state.lines, selected] };
++      const provider = buildPayrollPayload(input, worker, 1, 'NI', undefined, { validation: 'provider' });
++      const local = buildPayrollPayload(input, worker, 1, 'NI');
++      expect(provider.accrued).toEqual(local.accrued);
++      expect(payrollPayloadRequiredErrors(provider)).toEqual([]);
++      expect(payrollConceptPayloadErrors(provider)).toEqual([]);
++      expect(provider.accrued).toHaveProperty(payrollAccruedTargets[concept]);
++      expect(provider.accrued.accrued_total).toBe(money(cents(salary.amount) + cents(line.amount)));
++    }
++  });
++
++  it.each(['allowance', 'travel', 'other', 'epctv_bonuses', 'unknown', '__proto__'])('bloquea %s en lugar de inventar un campo para el proveedor', concept => {
++    expect(() => buildPayrollPayload({ ...state, lines: [...state.lines, sample(concept)] }, worker, 1, 'NI', undefined, { validation: 'provider' })).toThrow('no tiene un mapeo verificado');
++  });
++
++  it('preserva dos bonificaciones no salariales y el mismo desglose en una nota de reemplazo', () => {
++    const lines = [...state.lines, sample('non_salary_bonus'), { ...sample('non_salary_bonus'), id: 'second', amount: '0.10' }];
++    const input = { ...state, lines };
++    const original = buildPayrollPayload(input, worker, 1, 'NI', undefined, { validation: 'provider' });
++    const replacement = buildPayrollReplacementPayload({ ...input, noteType: 1 }, worker, 2, 'NA', { predecessor_number: 'NI1', predecessor_cune: 'a'.repeat(96), predecessor_issue_date: '2026-11-30' });
++    expect(original.accrued.bonuses).toEqual([{ non_salary_bonus: '250086.25' }, { non_salary_bonus: '0.10' }]);
++    expect(original.accrued.accrued_total).toBe('4250086.35');
++    expect(replacement.accrued).toEqual(original.accrued);
++    expect(original.accrued).not.toHaveProperty('non_salary_bonus');
++  });
++
++  it('rechaza estructuras que antes podían ignorarse y señala su ruta exacta', () => {
++    const body = buildPayrollPayload(state, worker, 1, 'NI');
++    body.accrued.common_vacation = '100';
++    expect(payrollPayloadRequiredErrors(body).join(' | ')).toContain('accrued.common_vacation');
++    delete body.accrued.common_vacation;
++    body.accrued.bonuses = [{ non_salary_bonus: 100, quantity: 30 }];
++    expect(payrollPayloadRequiredErrors(body).join(' | ')).toContain('accrued.bonuses[0].quantity');
++  });
++});
+diff --git a/src/payroll/payroll-overtime.ts b/src/payroll/payroll-overtime.ts
+index c2aeabc..32863b2 100644
+--- a/src/payroll/payroll-overtime.ts
++++ b/src/payroll/payroll-overtime.ts
+@@ -1,3 +1,4 @@
++import { payrollOvertimeTargets } from './payroll-accrued-mapping';
+ export interface DayOvertimeLine {
+   concept: string
+   mapping?: string
+@@ -9,11 +10,34 @@ export interface DayOvertimeLine {
+ }
+ 
+ export function overtimeDefinition(code: string) {
+-  if (code === 'overtime_day') return { masterName: 'hora extra diurna', label: 'horas extra diurnas', bodyKey: 'HEDs' }
+-  if (code === 'overtime_night') return { masterName: 'hora extra nocturna', label: 'horas extra nocturnas', bodyKey: 'HENs' }
++  if (code === 'overtime_day') return {
++    masterName: 'hora extra diurna',
++    label: 'horas extra diurnas',
++    bodyKey: 'HEDs',
++    aliases: ['hora extra diurna', 'hora extra diurna dominical', 'hora extra diurna festiva', 'hora extra dominical', 'hora extra festiva'],
++  }
++  if (code === 'overtime_day_holiday') return {
++    masterName: 'hora extra diurna dominical',
++    label: 'horas extra diurnas dominicales y festivas',
++    bodyKey: 'HEDDFs',
++    aliases: ['hora extra diurna dominical', 'hora extra diurna festiva', 'hora extra dominical', 'hora extra festiva'],
++  }
++  if (code === 'overtime_night') return {
++    masterName: 'hora extra nocturna',
++    label: 'horas extra nocturnas',
++    bodyKey: 'HENs',
++    aliases: ['hora extra nocturna'],
++  }
++  const names: Record<string, string> = {
++    night_surcharge: 'recargo nocturno', holiday_day: 'recargo diurno dominical o festivo',
++    holiday_night: 'recargo nocturno dominical o festivo',
++    overtime_holiday_day: 'hora extra diurna dominical', overtime_holiday_night: 'hora extra nocturna dominical',
++  }
++  if (Object.prototype.hasOwnProperty.call(names, code)) return {
++    masterName: names[code], label: names[code], bodyKey: payrollOvertimeTargets[code], aliases: [names[code]],
++  }
+   return undefined
+ }
+-
+ export const isPayrollOvertime = (line: Pick<DayOvertimeLine, 'concept' | 'mapping'>) =>
+   Boolean(overtimeDefinition(line.mapping ?? line.concept))
+ export const isDayOvertime = (line: Pick<DayOvertimeLine, 'concept' | 'mapping'>) =>
+diff --git a/src/payroll/payroll-payload-required.ts b/src/payroll/payroll-payload-required.ts
+index 78f7574..1844191 100644
+--- a/src/payroll/payroll-payload-required.ts
++++ b/src/payroll/payroll-payload-required.ts
+@@ -1,8 +1,9 @@
++import { payrollConceptPayloadErrors } from './payroll-concept-contract';
+ import { cents, validDate } from './payroll-domain';
+ 
+ /** Validate the serialized request, including zero amounts, before reserving a transmission. */
+ export function payrollPayloadRequiredErrors(body: Record<string, any>): string[] {
+-  const errors: string[] = [];
++  const errors: string[] = payrollConceptPayloadErrors(body);
+   const value = (key: string) => key.split('.').reduce((node, part) => node?.[part], body);
+   const fail = (key: string) => errors.push(`Completa o corrige ${key} antes de enviar la nómina.`);
+   const text = (key: string) => { if (typeof value(key) !== 'string' || !value(key).trim()) fail(key); };
+diff --git a/src/payroll/payroll-replacement.ts b/src/payroll/payroll-replacement.ts
+index 8396735..4be4ae1 100644
+--- a/src/payroll/payroll-replacement.ts
++++ b/src/payroll/payroll-replacement.ts
+@@ -1,57 +1,8 @@
+-import { buildPayrollPayload, cents, money, totals, type PayrollInput, type PayrollWorker } from './payroll-domain';
++import { buildPayrollPayload, totals, type PayrollInput, type PayrollWorker } from './payroll-domain';
+ import { payrollPredecessor } from './payroll-adjustment';
+ 
+-export function payrollReplacementTotals(lines: PayrollInput['lines']) {
+-  const base = totals(lines);
+-  const extra = lines.filter(line => line.kind === 'accrued').reduce((sum, line) => {
+-    const key = line.mapping ?? line.concept;
+-    return sum + (['service_bonus', 'premium'].includes(key) ? cents(line.paymentNS || '0') : key === 'severance' ? cents(line.interestPayment || '0') : 0n);
+-  }, 0n);
+-  return { accrued: money(cents(base.accrued) + extra), deductions: base.deductions, net: money(cents(base.accrued) + extra - cents(base.deductions)) };
+-}
++export const payrollReplacementTotals = totals;
+ 
+-/** Campos estructurados del ejemplo de payroll-adjust-note proporcionado. */
+ export function buildPayrollReplacementPayload(state: PayrollInput, worker: PayrollWorker, number: number, prefix: string, predecessor: ReturnType<typeof payrollPredecessor>) {
+-  const body = buildPayrollPayload(state, worker, number, prefix, predecessor, { validation: 'provider' });
+-  const accrued = { ...body.accrued } as Record<string, any>;
+-  body.accrued = accrued;
+-  body.deductions = { ...body.deductions };
+-  const push = (key: string, entry: Record<string, any>) => {
+-    if (!Array.isArray(accrued[key])) accrued[key] = [];
+-    accrued[key].push(entry);
+-  };
+-  const mapped = new Set<string>();
+-  const dates = (line: PayrollInput['lines'][number], payment = true) => ({
+-    start_date: line.startDate ?? state.startDate, end_date: line.endDate ?? state.endDate, quantity: Number(line.quantity),
+-    ...(payment ? { payment: money(cents(line.amount)) } : {}),
+-  });
+-  // El serializador general conserva conceptos no verificados como escalares.
+-  // Para el reemplazo se traducen a los objetos y listas del contrato de ajuste.
+-  const entries: Array<[string, Record<string, any>]> = [];
+-  for (const line of state.lines) {
+-    const key = line.mapping ?? line.concept;
+-    const payment = money(cents(line.amount));
+-    let entry: [string, Record<string, any>] | undefined;
+-    if (['vacation', 'common_vacation'].includes(key)) entry = ['common_vacation', dates(line)];
+-    else if (['vacation_paid', 'paid_vacation'].includes(key)) entry = ['paid_vacation', { quantity: Number(line.quantity), payment }];
+-    else if (line.kind === 'accrued' && ['service_bonus', 'premium'].includes(key)) entry = ['service_bonus', { quantity: Number(line.quantity), payment, paymentNS: money(cents(line.paymentNS || '0')) }];
+-    else if (key === 'severance') entry = ['severance', { payment, percentage: line.percentage || '0', interest_payment: money(cents(line.interestPayment || '0')) }];
+-    else if (key === 'severance_interest') entry = ['severance', { payment: '0.00', percentage: line.percentage || '0', interest_payment: payment }];
+-    else if (['parental_leave', 'maternity_leave'].includes(key)) entry = ['maternity_leave', dates(line)];
+-    else if (key === 'paid_leave') entry = ['paid_leave', dates(line)];
+-    else if (['unpaid_leave', 'non_paid_leave'].includes(key)) entry = ['non_paid_leave', dates(line, false)];
+-    else if (['salary_assistance', 'non_salary_assistance'].includes(key)) entry = ['aid', { [key]: payment }];
+-    else if (key === 'legal_strike') entry = ['legal_strike', dates(line, false)];
+-    else if (['other', 'other_concepts', 'allowance', 'travel'].includes(key)) entry = ['other_concepts', { salary_concept: payment, non_salary_concept: '0.00', description_concept: line.description?.trim() || 'Otro ingreso' }];
+-    else if (['ordinary_compensation', 'extraordinary_compensation'].includes(key)) entry = ['compensations', { [key]: payment }];
+-    else if (key === 'commissions' && line.kind === 'accrued') entry = ['commissions', { commission: payment }];
+-    else if (key === 'third_party_payments' && line.kind === 'accrued') entry = ['third_party_payments', { third_party_payment: payment }];
+-    else if (key === 'advances' && line.kind === 'accrued') entry = ['advances', { advance: payment }];
+-    if (entry) { mapped.add(key); entries.push(entry); }
+-    else if (key === 'retirement_bonus') { mapped.add(key); accrued.withdrawal_bonus = money(cents(accrued.withdrawal_bonus ?? '0') + cents(line.amount)); }
+-  }
+-  for (const key of mapped) { delete accrued[key]; if (state.lines.some(line => line.kind === 'deduction' && (line.mapping ?? line.concept) === key)) delete (body.deductions as Record<string, any>)[key]; }
+-  for (const [key, entry] of entries) push(key, entry);
+-  accrued.accrued_total = payrollReplacementTotals(state.lines).accrued;
+-  return body;
++  return buildPayrollPayload(state, worker, number, prefix, predecessor, { validation: 'provider' });
+ }
+diff --git a/src/payroll/payroll.service.spec.ts b/src/payroll/payroll.service.spec.ts
+index 5bb574a..2c87280 100644
+--- a/src/payroll/payroll.service.spec.ts
++++ b/src/payroll/payroll.service.spec.ts
+@@ -375,15 +375,16 @@ describe('nómina: persistencia y transmisión', () => {
+       service.saveDocument(company, actor, 'document-a', state),
+     ).rejects.toThrow('cambios directos');
+   });
+-  it('transmite conceptos sin mapeo para que NextPyme los valide', async () => {
+-    const { service, api } = build({
++  it('bloquea conceptos sin mapeo antes de transmitir o consumir el consecutivo', async () => {
++    const { service, api, query } = build({
+       state: {
+         ...state,
+         lines: [{ ...state.lines[0], concept: 'unsupported_concept' }, ...state.lines.slice(1)],
+       },
+     });
+-    await service.send(company, actor, 'document-a');
+-    expect(api.payrollRequest).toHaveBeenCalledWith('payroll', expect.objectContaining({ accrued: expect.objectContaining({ unsupported_concept: '1000.00', accrued_total: '1000.00' }) }), 'private-token');
++    await expect(service.send(company, actor, 'document-a')).rejects.toThrow('no tiene un mapeo verificado');
++    expect(api.payrollRequest).not.toHaveBeenCalled();
++    expect(query.mock.calls.some(([sql]) => /INSERT INTO jarvis_payroll_transmissions|SET next_number=next_number/.test(sql))).toBe(false);
+   });
+   it('guarda los cambios del editor para enviar sin validación de campos, conservando la validación normal del borrador', async () => {
+     const { service, query } = build();
+@@ -541,13 +542,13 @@ describe('logs de fallos de nómina', () => {
+ 
+   it('actualiza los campos del empleado y registra el rechazo devuelto por NextPyme', async () => {
+     const { service, api, query } = build({ employee_snapshot: { ...worker, address: '', municipalityId: undefined, typeContractId: undefined },
+-      state: { ...state, lines: [...state.lines, { id: 'custom', concept: 'internal_bonus', kind: 'accrued', quantity: '1', amount: '100' }] } });
++      state: { ...state, lines: [...state.lines, { id: 'custom', concept: 'internal_bonus', mapping: 'non_salary_bonus', kind: 'accrued', quantity: '1', amount: '100' }] } });
+     api.payrollRequest.mockRejectedValue({ isAxiosError: true, response: { status: 422, data: { errors: { worker: ['Dirección requerida por NextPyme'] } } } });
+     await expect(service.send(company, actor, 'document-a')).rejects.toThrow('Dirección requerida por NextPyme');
+     expect(errors).toHaveBeenCalledWith(expect.stringContaining('"stage":"PROVIDER_REQUEST"'));
+     expect(errors).toHaveBeenCalledWith(expect.stringContaining('"employee":"employee-a"'));
+     expect(errors).toHaveBeenCalledWith(expect.stringContaining('"month":"2026-10"'));
+-    expect(api.payrollRequest).toHaveBeenCalledWith('payroll', expect.objectContaining({ worker: expect.objectContaining({ address: 'Calle 1', municipality_id: 439, type_contract_id: 1 }), accrued: expect.objectContaining({ internal_bonus: '100.00', accrued_total: '1100.00' }) }), 'private-token');
++    expect(api.payrollRequest).toHaveBeenCalledWith('payroll', expect.objectContaining({ worker: expect.objectContaining({ address: 'Calle 1', municipality_id: 439, type_contract_id: 1 }), accrued: expect.objectContaining({ bonuses: [{ non_salary_bonus: '100.00' }], accrued_total: '1100.00' }) }), 'private-token');
+     expect(query).toHaveBeenCalledWith(expect.stringContaining("status='REJECTED'"), [company, 'document-a', null]);
+   });
+ 

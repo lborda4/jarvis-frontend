@@ -97,3 +97,17 @@ it.each(['third_party_payment_deduction', 'advance', 'other_deduction', 'volunta
   if (concept === 'other_deduction') expect(html).toContain('Descripción (opcional)')
   else expect(html).not.toContain('aria-label="Descripción de la deducción"')
 })
+
+it.each(['salary_bonus', 'non_salary_bonus', 'internal_bonus'])('permite editar %s sin pedir días ni mostrar una cantidad ficticia', code => {
+  const parameters = blankParameters('2026-11-01')
+  if (code.startsWith('internal_')) parameters.concepts.push({ ...parameters.concepts.find(item => item.code === 'non_salary_bonus')!, code, category: 'non_salary_bonus' })
+  const initial = { id: code, concept: code, kind: 'accrued' as const, quantity: '', amount: '250086' }
+  const detail = { state: { ...blankPayroll('2026-11'), lines: [initial] }, employee_snapshot: blankEmployee(), parameter_snapshot: parameters } as PayrollDetail
+  const html = renderToStaticMarkup(<PayrollNoveltyModal detail={detail} concepts={parameters.concepts} initial={initial} busy={false} onClose={() => {}} onSave={async () => {}} />)
+  expect(html).toContain('aria-label="Valor de la novedad"')
+  expect(html).not.toContain('aria-label="Cantidad de la novedad"')
+  expect(html).not.toContain('Fecha inicio')
+  expect(html).not.toContain('Fecha fin')
+  expect(html).toContain('payroll__income-fields payroll__income-fields--dated')
+  expect(html).toContain('<td>—</td>')
+})

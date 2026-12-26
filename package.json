@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
+    "audit:payroll-mappings": "node scripts/audit-payroll-mappings.mjs",
     "check:seo": "node --test scripts/seo.test.mjs",
     "check:theme": "node scripts/check-theme.mjs",
     "test:theme": "node --test scripts/check-theme.test.mjs"

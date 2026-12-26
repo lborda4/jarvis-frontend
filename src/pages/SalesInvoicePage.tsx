@@ -35,7 +35,8 @@ import { invoiceNoteBlockReasonByCufe } from '../services/invoiceNoteEligibility
 import { getColombiaToday } from '../utils/colombiaDate'
 import DocumentNotice from '../components/DocumentNotice'
 import Banner from '../components/Banner'
-import DocumentSendOverlay from '../components/DocumentSendOverlay'
+import DocumentSendOverlay, { type DocumentSendPhase, type DocumentEmailResult } from '../components/DocumentSendOverlay'
+import { observeInvoiceSendProgress } from '../services/invoiceSendProgress'
 import JarvisProductSearch from '../components/JarvisProductSearch'
 import { getApiErrorMessage } from '../services/apiClient'
 import {
@@ -293,6 +294,10 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
 
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitMode, setSubmitMode] = useState<SubmitMode | null>(null)
+  const [sendPhase, setSendPhase] = useState<DocumentSendPhase>('preparing')
+  const [sendCompletion, setSendCompletion] = useState<{ email: DocumentEmailResult; previewPath?: string } | null>(null)
+  const stopSendProgressRef = useRef<(() => void) | undefined>(undefined)
+  useEffect(() => () => stopSendProgressRef.current?.(), [])
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [warningMessage, setWarningMessage] = useState<string | null>(null)
@@ -867,6 +872,8 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
     setErrorMessage(null)
     setSuccessMessage(null)
     setWarningMessage(null)
+    setSendCompletion(null)
+    setSendPhase('preparing')
     if (mode === 'save') {
       setIsSubmitting(true)
       setSubmitMode('save')
@@ -892,7 +899,10 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
       const attachment = await persistAttachment(true)
       const request = { ...buildRequest(attachment ? draftIdRef.current : undefined), draftId: draftIdRef.current, includeAttachmentInEmail: Boolean(attachment) }
       issuanceAttempted = true
+      setSendPhase('dian')
+      if (!isSiigoCompany) stopSendProgressRef.current = observeInvoiceSendProgress(draftIdRef.current, () => setSendPhase('email'))
       const response = await (debitNote ? createJarvisDebitNote : adjustmentNote ? createJarvisSupportCreditNote : isNote ? createJarvisCreditNote : supportDocument ? createJarvisSupportInvoice : createJarvisInvoice)(request)
+      stopSendProgressRef.current?.()
       const consecutive = response.invoice?.consecutive || response.invoice?.number
       setSuccessMessage(`${documentTitle} ${isSiigoCompany && creditNote ? consecutive ?? '' : formatJarvisDocumentNumber(response.invoice?.prefix, consecutive)} ${supportDocument ? "enviado" : "enviada"} a DIAN.`)
       const creditPending = noteDocumentCreditNeedsReview(response.noteDocumentCredit)
@@ -914,10 +924,13 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
       }
       draftIdRef.current = crypto.randomUUID()
       setDraftNumbering(undefined)
-      if (mode === 'send' && response.invoice.historyId && !creditPending && !response.emailWarning) {
-        navigate(`${listPath}/${encodeURIComponent(response.invoice.historyId)}/visualizar`)
-      }
+      setSendPhase('complete')
+      setSendCompletion({
+        email: response.emailWarning || response.emailSent === false ? 'pending' : response.emailSent === true ? 'sent' : 'unknown',
+        previewPath: response.invoice.historyId && !creditPending ? `${listPath}/${encodeURIComponent(response.invoice.historyId)}/visualizar` : undefined,
+      })
     } catch (error) {
+      stopSendProgressRef.current?.()
       if (issuanceAttempted) {
         const result = await inspectInvoiceSubmissionFailure(draftIdRef.current, error)
         if (result.numbering) setDraftNumbering(result.numbering)
@@ -928,7 +941,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
         }
       }
       setErrorMessage(getApiErrorMessage(error, `No se pudo enviar ${documentTitle.toLowerCase()}.`))
-    } finally { setIsSubmitting(false); setSubmitMode(null) }
+    } finally { stopSendProgressRef.current?.(); stopSendProgressRef.current = undefined; setIsSubmitting(false); setSubmitMode(null) }
   }
 
   useEffect(() => {
@@ -1414,8 +1427,16 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
       </form>
 
       <DocumentSendOverlay
-        open={isSubmitting && submitMode === 'send'}
+        open={(isSubmitting && submitMode === 'send') || Boolean(sendCompletion)}
         documentTitle={documentTitle}
+        phase={sendPhase}
+        emailResult={sendCompletion?.email}
+        continueLabel={sendCompletion?.previewPath ? 'Ver documento' : 'Continuar'}
+        onContinue={() => {
+          const previewPath = sendCompletion?.previewPath
+          setSendCompletion(null)
+          if (previewPath) navigate(previewPath)
+        }}
       />
 
       <CreateProductModal
