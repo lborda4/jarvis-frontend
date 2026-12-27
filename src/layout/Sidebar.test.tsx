@@ -4,23 +4,49 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import Sidebar from './Sidebar'
 import type { JarvisModule } from '../types/companyModules'
 
-const state = vi.hoisted(() => ({ modules: undefined as JarvisModule[] | undefined, role: 'user', purchases: false }))
+const state = vi.hoisted(() => ({ modules: undefined as JarvisModule[] | undefined, role: 'user', purchases: false, mekano: false, siigo: false, standalone: false }))
+vi.mock('../context/MekanoAccessContext', () => ({ useMekanoAccess: () => ({ enabled: state.mekano, standalone: state.standalone }) }))
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({
   user: { name: 'Usuario', role: state.role, email: 'user@example.com', company: { id: 'company', name: 'Empresa', jarvisModules: state.modules } },
   companies: [], logout: vi.fn(), switchCompany: vi.fn(),
 }) }))
 vi.mock('../context/IntegrationSetupContext', () => ({ useIntegrationSetup: () => ({
-  isJarvisCompany: !state.purchases, integrationMode: state.purchases ? 'purchases' : 'jarvis', documentQuotas: {},
+  isJarvisCompany: !state.purchases && !state.siigo, integrationMode: state.purchases ? 'purchases' : state.siigo ? 'siigo' : 'jarvis', documentQuotas: {},
   integrationProviders: state.purchases ? ['SIIGO'] : ['JARVIS'],
   hasSupportDocumentAccess: !state.purchases,
   setupPath: '/configuracion/integracion-jarvis',
 }) }))
 
-beforeEach(() => { state.role = 'user'; state.purchases = false })
+beforeEach(() => { state.role = 'user'; state.purchases = false; state.mekano = false; state.siigo = false; state.standalone = false })
 function render(modules?: JarvisModule[], pathname = '/') {
   state.modules = modules
   return renderToStaticMarkup(<MemoryRouter initialEntries={[pathname]}><Sidebar isOpen onClose={() => {}} onOpen={() => {}} /></MemoryRouter>)
 }
+it.each(['jarvis', 'siigo', 'purchases'])('solo muestra Plantilla Mekano con el plan adicional elegido y activo en %s', mode => {
+  state.purchases = mode === 'purchases'; state.siigo = mode === 'siigo'
+  expect(render()).not.toContain('href="/plantilla-mekano"')
+  state.mekano = true
+  expect(render()).toContain('href="/plantilla-mekano"')
+  state.mekano = false
+  expect(render()).not.toContain('href="/plantilla-mekano"')
+})
+it('conserva las pestañas previas al añadir Mekano a un plan existente', () => {
+  const original = render(['BILLING', 'PAYROLL'])
+  state.mekano = true
+  const combined = render(['BILLING', 'PAYROLL'])
+  for (const label of ['Inicio', 'Reportes', 'Documentos electrónicos', 'Nómina electrónica', 'Categorías', 'Configuración']) {
+    expect(original).toContain(label)
+    expect(combined).toContain(label)
+  }
+  expect(combined).toContain('href="/plantilla-mekano"')
+})
+it('muestra únicamente Mekano en el menú operativo si se contrata solo ese plan', () => {
+  state.mekano = true; state.standalone = true
+  const html = render(['BILLING', 'PAYROLL'], '/plantilla-mekano')
+  expect(html).toContain('href="/plantilla-mekano"')
+  for (const href of ['/inicio', '/reportes', '/nomina', '/tu-token', '/configuracion/mi-plan-y-pagos']) expect(html).not.toContain(`href="${href}"`)
+  for (const label of ['Documentos electrónicos', 'Nómina electrónica', 'Categorías', 'Configuración inicial']) expect(html).not.toContain(label)
+})
 it('muestra Tu token sin funciones de causación y deja Configuración al final', () => {
   state.purchases = true; state.role = 'admin'
   const html = render()

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import Autocomplete from './Autocomplete'
 import CompanyPlanCards from './CompanyPlanCards'
 import Button from './Button'
@@ -10,6 +10,8 @@ import { formatMunicipalityLabel } from '../utils/jarvisMunicipality'
 import { isSiigoTokenPlan, compatibleTopUpCodes, isTopUpCompatible, isJarvisPortfolioPlan, jarvisPlanAssignment } from '../utils/adminPlan'
 import { JARVIS_MODULES, type JarvisModule } from '../types/companyModules'
 import { getApiErrorMessage } from '../services/apiClient'
+import { mekanoCatalog, type MekanoProduct } from '../services/mekanoService'
+import { formatCop } from '../utils/adminPlan'
 import { companyCreationName, defaultCompanyPersonType, emptyCompanyPersonalNames, type CompanyCreationDocumentType } from '../utils/companyCreationIdentity'
 import { COMPANY_PERSON_TYPE, ELECTRONIC_DOCUMENT_TYPE, INTEGRATION_PROVIDER, type AdminCityOption, type AdminPlan, type AdminJarvisTopUp, type CompanyPersonType, type ElectronicDocumentType, type IntegrationProvider, type JarvisCredentialsSeed, type CreateAdminCompanyRequest, type CreateAdminCompanyResponse } from '../types/admin'
 
@@ -63,6 +65,15 @@ const siigoPlans = useMemo(
     () => plans.filter((plan) => plan.provider === INTEGRATION_PROVIDER.SIIGO),
     [plans],
   )
+const [mekano, setMekano] = useState(false)
+const [mekanoProduct, setMekanoProduct] = useState<MekanoProduct | null>(null)
+const [mekanoError, setMekanoError] = useState('')
+useEffect(() => {
+  let active = true
+  void mekanoCatalog().then(product => { if (active) setMekanoProduct(product) })
+    .catch(failure => { if (active) setMekanoError(getApiErrorMessage(failure, 'No se pudo consultar el plan de Mekano.')) })
+  return () => { active = false }
+}, [])
 const jarvisPlans = useMemo(
     () => plans.filter((plan) => plan.provider === INTEGRATION_PROVIDER.JARVIS),
     [plans],
@@ -124,7 +135,8 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
       const includesJarvis = selectedIntegrations.includes(
         INTEGRATION_PROVIDER.JARVIS,
       )
-      if (!selectedIntegrations.length) throw new Error('Selecciona una integración.')
+      if (!selectedIntegrations.length && !mekano) throw new Error('Selecciona una integración o el plan Plantilla Mekano.')
+      if (mekano && !mekanoProduct?.active) throw new Error('El plan de Mekano no está disponible.')
       const trimmedIdSoftware = idSoftware.trim()
       if (includesJarvis && !selectedJarvisPlan) throw new Error('Selecciona un plan Jarvis del portafolio.')
       if (includesJarvis && !jarvisModules.length) throw new Error('Selecciona al menos un módulo de Jarvis.')
@@ -145,7 +157,7 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         )
 
       const assignment = includesJarvis ? jarvisPlanAssignment(selectedJarvisPlan!) : undefined
-      const months = includesSiigo ? Number(billingMonths) : assignment?.billingMonths ?? Number(billingMonths)
+      const months = includesSiigo ? Number(billingMonths) : assignment?.billingMonths ?? (mekano && !selectedIntegrations.length ? 12 : Number(billingMonths))
       if (!Number.isInteger(months) || months < 1 || months > 1200) throw new Error('Indica una cantidad entera de meses entre 1 y 1200.')
       const response = await createCompany({
         ...(!advisor ? { commercial: commercial.trim() } : {}),
@@ -168,6 +180,7 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
             }
           : {}),
         integrations: selectedIntegrations,
+        ...(mekano ? { addonCodes: ['MEKANO_TEMPLATE'] } : {}),
         ...(includesSiigo
           ? {
               siigoPlanId,
@@ -189,7 +202,7 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
         ...(selectedCity
           ? { cityCode: selectedCity.code, cityName: selectedCity.name }
           : {}),
-        ...(companyNextPymeToken.trim()
+        ...((includesSiigo || includesJarvis) && companyNextPymeToken.trim()
           ? { nextPymeToken: companyNextPymeToken.trim() }
           : {}),
       })
@@ -221,6 +234,7 @@ const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
       setJarvisPlanId('')
       setJarvisTopUpCodes([])
       setHasTopUps(false)
+      setMekano(false)
     } catch (error) {
       setErrorMessage(
         getApiErrorMessage(error, 'No se pudo crear la empresa.'),
@@ -269,7 +283,7 @@ return <form className="admin-form company-create" onSubmit={handleSubmit}>
       {includesSiigo && <label className="admin-form__field" htmlFor="admin-company-description">Descripción de la empresa<textarea id="admin-company-description" value={description} onChange={event => setDescription(event.target.value.slice(0, 1000))} disabled={isSubmitting} rows={3} maxLength={1000} placeholder="Actividad de la empresa" /></label>}
     </section>
     <section className="admin-card company-create__commercial"><h2><span className="company-create__step" aria-hidden="true">2</span>Elige tu plan</h2>
-      {!selectedIntegrations.length && <p className="company-create__empty">Selecciona una integración para ver sus planes.</p>}
+      {!selectedIntegrations.length && !mekano && <p className="company-create__empty">Selecciona una integración o elige solo Plantilla Mekano.</p>}
       {includesSiigo && <>
         <CompanyPlanCards compact title="Plan Siigo" name="company-plan-siigo" plans={siigoPlans} value={siigoPlanId} onChange={plan => setSiigoPlanId(plan.id)} disabled={isSubmitting} />
         {siigoPlanId && <label className="admin-form__field" htmlFor="admin-company-billing-months">Periodicidad del plan Siigo (meses)<input id="admin-company-billing-months" type="number" min="1" max="1200" step="1" required value={billingMonths} onChange={event => setBillingMonths(event.target.value)} disabled={isSubmitting} /></label>}
@@ -281,6 +295,14 @@ return <form className="admin-form company-create" onSubmit={handleSubmit}>
 
       </>}
       {includesBold && !includesSiigo && !includesJarvis && <p className="company-create__hint">La integración Bold se configura después de crear la empresa.</p>}
+      <fieldset className="company-create__plans"><legend>Plan independiente o adicional</legend>
+        <label className={`company-create__plan${mekano ? ' company-create__plan--selected' : ''}`}>
+          <input type="checkbox" checked={mekano} disabled={isSubmitting || !mekanoProduct?.active} onChange={event => setMekano(event.target.checked)} />
+          <strong>Plantilla Mekano</strong><span>{mekanoProduct ? `${formatCop(mekanoProduct.priceCop)} / año` : 'Consultando disponibilidad…'}</span>
+          <small>Puedes elegir solo Mekano o añadirlo a otro plan. Cada plan conserva sus propios cupos y vencimiento.</small>
+        </label>
+        {mekanoError && <ErrorMessage inline message={mekanoError} />}
+      </fieldset>
 
     </section>
   </div>
@@ -297,6 +319,6 @@ return <form className="admin-form company-create" onSubmit={handleSubmit}>
     <label className="admin-form__field" htmlFor="admin-company-nextpyme-token">Token NextPyme<input id="admin-company-nextpyme-token" type="password" value={companyNextPymeToken} onChange={event => setCompanyNextPymeToken(event.target.value)} placeholder="Usar token global" disabled={isSubmitting} autoComplete="new-password" /></label>
   </div></details>}
   {successMessage && <SuccessMessage message={successMessage} />}{errorMessage && <ErrorMessage message={errorMessage} />}
-  <div className="company-create__actions">{onCancel && <Button variant="outline" disabled={isSubmitting} onClick={onCancel}>Cancelar</Button>}<Button type="submit" disabled={isSubmitting || !selectedIntegrations.length || !nit.trim() || !creationName || creationName.length > 200 || !registrationEmail.trim() || (includesSiigo && (!siigoPlanId || (!tokenOnly && !selectedDocumentTypes.length))) || (includesJarvis && (!selectedJarvisPlan || !jarvisModules.length))}>{isSubmitting ? 'Creando empresa…' : 'Crear empresa'}</Button></div>
+  <div className="company-create__actions">{onCancel && <Button variant="outline" disabled={isSubmitting} onClick={onCancel}>Cancelar</Button>}<Button type="submit" disabled={isSubmitting || (!selectedIntegrations.length && !mekano) || (mekano && !mekanoProduct?.active) || !nit.trim() || !creationName || creationName.length > 200 || !registrationEmail.trim() || (includesSiigo && (!siigoPlanId || (!tokenOnly && !selectedDocumentTypes.length))) || (includesJarvis && (!selectedJarvisPlan || !jarvisModules.length))}>{isSubmitting ? 'Creando empresa…' : 'Crear empresa'}</Button></div>
 </form>
 }

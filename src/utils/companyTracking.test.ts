@@ -41,6 +41,12 @@ describe('seguimiento de empresas', () => {
     expect(companyTrackingStatus(company, '2026-11-30')).toBe('UNCONFIGURED')
     expect(trackingDueDate({ ...company, integrations: [{ ...company.integrations[0], jarvisCertificateTerm: { startsAt: '', endsAt: 'invalid', checkedAt: '' } }] })).toBeNull()
   })
+  it('reutiliza el certificado guardado de Siigo para mostrar y clasificar el vencimiento', () => {
+    const company = { integrations: [{ provider: 'SIIGO', active: true, jarvisCertificateTerm: { startsAt: '2026-12-16T03:00:00Z', endsAt: '2027-12-16T03:00:00Z', checkedAt: '2026-12-16T12:00:00Z' } } as AdminIntegrationItem] }
+    expect(trackingDueDate(company)).toBe('2027-12-15')
+    expect(companyTrackingStatus(company, '2027-12-15')).toBe('DUE_TODAY')
+    expect(trackingDueDate({ integrations: [{ ...company.integrations[0], active: false }] })).toBeNull()
+  })
   it('muestra los meses configurados y conserva los periodos antiguos', () => {
     expect(trackingBillingMonths({ billingCycle: 'MONTHLY' })).toBe(1)
     expect(trackingBillingMonths({ billingCycle: 'ANNUAL' })).toBe(12)

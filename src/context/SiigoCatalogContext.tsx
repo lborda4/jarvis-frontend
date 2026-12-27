@@ -285,9 +285,7 @@ export function SiigoCatalogProvider({ children }: { children: ReactNode }) {
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   const companyId = user?.company?.id
   const cachedBundle = peekCachedQuery<SiigoCatalogBundle>(siigoCatalogCacheKey())
-  const [isLoadingCatalogs, setIsLoadingCatalogs] = useState(
-    () => !cachedBundle,
-  )
+  const [isLoadingCatalogs, setIsLoadingCatalogs] = useState(false)
   const [accountOptions, setAccountOptions] = useState<SiigoAccountOption[]>(
     () => cachedBundle?.accountOptions ?? [],
   )
@@ -386,7 +384,8 @@ export function SiigoCatalogProvider({ children }: { children: ReactNode }) {
 
     try {
       if (!isCachedQueryFresh(siigoCatalogCacheKey(), QUERY_STALE_MS.siigoCatalogBundle)) {
-        await syncSiigoCatalogs().catch(() => undefined)
+        await cachedQuery(companyQueryKey(['siigo', 'catalog-sync']), QUERY_STALE_MS.siigoCatalogBundle,
+          async () => { await syncSiigoCatalogs(); return true }).catch(() => undefined)
         if (!mounted.current || getActiveCompanyId() !== companyId) return
       }
       const catalogs = await loadCatalogsCached()
@@ -398,38 +397,8 @@ export function SiigoCatalogProvider({ children }: { children: ReactNode }) {
 
   }, [applyCatalogState, companyId, isAuthenticated, isSiigoConfigured, isSiigoCompany, isCheckingSetup, isSwitchingCompany])
 
-  useEffect(() => {
-    // Sin caché todavía (login recién resuelto, o cambio de empresa): esta
-    // única llamada dispara ~9 requests al catálogo de SIIGO (cuentas,
-    // medios de pago x2, impuestos x4, centros de costo, productos) más el
-    // sync en background — el navegador solo abre ~6 conexiones
-    // simultáneas por dominio, así que esa ráfaga competía por sockets con
-    // la petición de la página que se está montando en ese mismo instante
-    // (ej. GET /electronic-documents de Factura de compra) y la dejaba en
-    // cola. Bug real reportado: la tabla tardaba ~18s (o se veía vacía) solo
-    // la primera vez que se entraba tras el login; la segunda vez, con el
-    // catálogo ya en caché, cargaba rápido porque no había ráfaga que
-    // competir. Este pequeño delay deja que la petición de la página gane
-    // el socket primero — el catálogo de todas formas no bloquea el render
-    // de la tabla (solo alimenta las opciones de los selects). Si ya hay
-    // caché (aunque esté por vencer), se refresca de una sin delay: en ese
-    // caso `refreshCatalogs` ya sirve el bundle cacheado al instante y no
-    // dispara la ráfaga completa hasta que sí vence.
-    const hasCache = Boolean(
-      peekCachedQuery<SiigoCatalogBundle>(siigoCatalogCacheKey()),
-    )
-
-    if (hasCache) {
-      void refreshCatalogs()
-      return
-    }
-
-    const timeoutId = window.setTimeout(() => {
-      void refreshCatalogs()
-    }, 300)
-
-    return () => window.clearTimeout(timeoutId)
-  }, [refreshCatalogs, companyId])
+  // Catalogs are requested by the workspace that uses them, never by mounting
+  // the application provider. Settings can still refresh them explicitly.
 
   const value = useMemo<SiigoCatalogContextValue>(
     () => ({
@@ -487,6 +456,10 @@ export function useSiigoCatalog(): SiigoCatalogContextValue {
 
 export function useSiigoWorkspaceCatalog(config: DocumentWorkspaceConfig) {
   const catalog = useSiigoCatalog()
+  const { refreshCatalogs } = catalog
+  useEffect(() => {
+    if (config.provider === 'SIIGO') void refreshCatalogs().catch(() => undefined)
+  }, [config.provider, refreshCatalogs])
   const [jarvisPaymentMethods, setJarvisPaymentMethods] = useState<
     SiigoPaymentMethodOption[]
   >([])

@@ -57,3 +57,13 @@ it('muestra la carga inicial sin presentar un resultado vacío como definitivo',
   expect(html).toContain('Cargando catálogo')
   expect(html).not.toContain('No hay resultados')
 })
+
+it('incluye Mekano dentro de planes adicionales con selección por empresa', () => {
+  state.cursor = 0
+  const html = renderToStaticMarkup(<AdminPlans initialView="addons" plans={[plan]} loading={false} onUpdated={vi.fn()} />)
+  expect(html).toContain('Planes adicionales')
+  expect(html).toContain('Plantilla Mekano')
+  expect(html).toContain('Plan adicional opcional')
+  expect(html).toContain('Elegir plan por empresa')
+  expect(html).not.toContain('Crear nuevo plan')
+})

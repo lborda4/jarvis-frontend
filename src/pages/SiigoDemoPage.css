@@ -1,0 +1,8 @@
+.siigo-demo-layout > .admin-sidebar { flex: 0 0 var(--app-sidebar-width); min-width: 0; height: 100%; }
+.siigo-demo-layout .admin-sidebar__sections button[aria-current="page"] { background: var(--jarvis-primary); color: var(--jarvis-white); }
+.siigo-demo-layout .support-import__table-wrap table { min-width: 860px; }
+.siigo-demo-layout .support-import__table-wrap td p { margin: 0 0 .75rem; }
+@media (max-width: 800px) {
+  .siigo-demo-layout { flex-direction: column; }
+  .siigo-demo-layout > .admin-sidebar { flex: 0 0 auto; height: auto; max-height: 60%; }
+}

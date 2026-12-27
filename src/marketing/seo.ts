@@ -13,8 +13,8 @@ const PAGES = {
   },
   home: {
     path: '/',
-    title: 'Jarvis | Facturación, nómina electrónica y automatización contable',
-    description: 'Elige tu solución Jarvis: facturación electrónica, nómina y causación automática con acompañamiento personalizado. Conoce nuestros planes en Colombia.',
+    title: 'Facturación y nómina electrónica en Colombia | Jarvis',
+    description: 'Emite facturas, envía nómina electrónica y agiliza tus compras en Siigo con Jarvis. Compara planes y precios y recibe acompañamiento para empezar en Colombia.',
     name: 'Soluciones Jarvis: facturación, nómina y automatización contable',
   },
   siigo: {

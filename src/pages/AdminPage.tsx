@@ -1,10 +1,9 @@
 import { lazy, Suspense } from 'react'
 import AdminInvoiceAssistant from '../components/AdminInvoiceAssistant'
-import { adminNeedsCompanies } from '../utils/panelDataNeeds'
-import { cachedQuery, invalidateQueryCache } from '../services/queryCache'
+import { adminNeedsCompanies, adminSectionCachePrefixes } from '../utils/panelDataNeeds'
+import { invalidateQueryCache } from '../services/queryCache'
 import AdminSidebar from '../components/AdminSidebar'
 import AdminPlans from '../components/AdminPlans'
-import AdminMekano from '../components/AdminMekano'
 import AdminBoldSettings from '../components/AdminBoldSettings'
 import AdminTracking from '../components/AdminTracking'
 import AdminAdvisors from '../components/AdminAdvisors'
@@ -109,8 +108,10 @@ function AdminPage() {
   const [params, setParams] = useSearchParams()
   const [switchingIntegrationCompanyId, setSwitchingIntegrationCompanyId] = useState<string | null>(null)
   const requestedTab = params.get('tab')
-  const activeAdminTab = requestedTab === 'mekano' || requestedTab === 'quotations' || requestedTab === 'tracking' || requestedTab === 'plans' || requestedTab === 'bold' || requestedTab === 'advisors' || requestedTab === 'jarvis' || requestedTab === 'commissions' || requestedTab === 'bank-payments' || requestedTab === 'dian-notices' || requestedTab === 'invoice-assistant' ? requestedTab : 'tracking'
+  const activeAdminTab = requestedTab === 'mekano' ? 'plans' : requestedTab === 'quotations' || requestedTab === 'tracking' || requestedTab === 'plans' || requestedTab === 'bold' || requestedTab === 'advisors' || requestedTab === 'jarvis' || requestedTab === 'commissions' || requestedTab === 'bank-payments' || requestedTab === 'dian-notices' || requestedTab === 'invoice-assistant' ? requestedTab : 'overview'
   const setActiveAdminTab = (tab: string) => setParams({ tab })
+  const [plansVisited, setPlansVisited] = useState(activeAdminTab === 'plans')
+  useEffect(() => { if (activeAdminTab === 'plans') setPlansVisited(true) }, [activeAdminTab])
   const [creating, setCreating] = useState(false)
   const [companySearch, setCompanySearch] = useState('')
   const [companyPages, setCompanyPages] = useState<Record<string, number>>({})
@@ -125,11 +126,6 @@ function AdminPage() {
   const [cities, setCities] = useState<AdminCityOption[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [dataRevision, setDataRevision] = useState(0)
-  useEffect(() => {
-    const refresh = () => setDataRevision(value => value + 1)
-    window.addEventListener('focus', refresh)
-    return () => window.removeEventListener('focus', refresh)
-  }, [])
   const [updatingIntegrationId, setUpdatingIntegrationId] = useState<
     string | null
   >(null)
@@ -175,15 +171,15 @@ function AdminPage() {
     setIsLoading(true)
     setErrorMessage(null)
     const tasks: Promise<unknown>[] = []
-    const load = <T,>(key: string, fetcher: () => Promise<T>, apply: (value: T) => void) => {
-      tasks.push(cachedQuery('admin:' + key, key === 'cities' ? 24 * 60 * 60_000 : key === 'companies' ? 60_000 : 5 * 60_000, fetcher).then(value => { if (!cancelled) apply(value) }))
+    const load = <T,>(fetcher: () => Promise<T>, apply: (value: T) => void) => {
+      tasks.push(fetcher().then(value => { if (!cancelled) apply(value) }))
     }
-    if (adminNeedsCompanies(activeAdminTab, false, creating)) load('companies', fetchAdminCompanies, value => setCompanies(value.items))
+    if (adminNeedsCompanies(activeAdminTab, false, creating)) load(fetchAdminCompanies, value => setCompanies(value.items))
     if (activeAdminTab === 'plans' || (activeAdminTab === 'jarvis' && (creating || expandedCompany))) {
-      load('plans', fetchAdminPlans, value => setPlans(value.items))
-      load('top-ups', fetchAdminJarvisTopUps, value => setTopUpCatalog(value.items))
+      load(fetchAdminPlans, value => setPlans(value.items))
+      load(fetchAdminJarvisTopUps, value => setTopUpCatalog(value.items))
     }
-    if (activeAdminTab === 'jarvis' && (creating || editingCityCompanyId)) load('cities', fetchAdminCities, value => setCities(value.items))
+    if (activeAdminTab === 'jarvis' && (creating || editingCityCompanyId)) load(fetchAdminCities, value => setCities(value.items))
     void Promise.all(tasks).catch(error => { if (!cancelled) setErrorMessage(getApiErrorMessage(error, 'No se pudieron cargar los datos de esta sección.')) })
       .finally(() => { if (!cancelled) setIsLoading(false) })
     return () => { cancelled = true }
@@ -515,12 +511,12 @@ function AdminPage() {
     <main className={`admin-page${activeAdminTab === 'tracking' ? ' admin-page--tracking' : ''}`}>
       <PageHeader
         eyebrow="Panel interno"
-        title={activeAdminTab === 'mekano' ? 'Plantilla Mekano' : titles[activeAdminTab]}
-        actions={<Button variant="outline" disabled={isLoading} onClick={() => { invalidateQueryCache('admin'); invalidateQueryCache('advisor:commissions'); setIsLoading(true); setErrorMessage(null); setDataRevision(value => value + 1) }}>Actualizar</Button>}
+        title={activeAdminTab === 'overview' ? 'Administración' : titles[activeAdminTab]}
+        actions={activeAdminTab !== 'overview' && <Button variant="outline" disabled={isLoading} onClick={() => { adminSectionCachePrefixes(activeAdminTab).forEach(prefix => invalidateQueryCache(prefix)); setIsLoading(true); setErrorMessage(null); setDataRevision(value => value + 1) }}>Actualizar</Button>}
       />
       {successMessage && <SuccessMessage message={successMessage} />}
       {errorMessage && <ErrorMessage message={errorMessage} />}
-      {activeAdminTab === 'mekano' && <div id="admin-panel-mekano" role="tabpanel" aria-labelledby="admin-tab-mekano"><AdminMekano key={dataRevision} /></div>}
+      {activeAdminTab === 'overview' && <section className="admin-card"><h2>Todo listo para comenzar</h2><p>Elige una sección del menú para continuar.</p></section>}
       <div id="admin-panel-quotations" role="tabpanel" aria-labelledby="admin-tab-quotations" hidden={activeAdminTab !== 'quotations'}>{activeAdminTab === 'quotations' && <Suspense fallback={<LoadingIndicator message="Cargando cotizador..." />}><CommercialQuotation /></Suspense>}</div>
       <div id="admin-panel-invoice-assistant" role="tabpanel" aria-labelledby="admin-tab-invoice-assistant" hidden={activeAdminTab !== 'invoice-assistant'}>{activeAdminTab === 'invoice-assistant' && <AdminInvoiceAssistant />}</div>
       <div id="admin-panel-dian-notices" role="tabpanel" aria-labelledby="admin-tab-dian-notices" hidden={activeAdminTab !== 'dian-notices'}>{activeAdminTab === 'dian-notices' && <AdminDianAnnouncements key={dataRevision} />}</div>
@@ -534,10 +530,10 @@ function AdminPage() {
       </div>
       <div id="admin-panel-plans" role="tabpanel" aria-labelledby="admin-tab-plans" hidden={activeAdminTab !== 'plans'}>
         {/* Keep unsaved plan forms mounted when switching sections or refreshing on focus. */}
-        <AdminPlans plans={plans} topUps={topUpCatalog} loading={isLoading} onDeleted={id => setPlans(current => current.filter(plan => plan.id !== id))} onUpdated={plan => {
+        {(activeAdminTab === 'plans' || plansVisited) && <AdminPlans initialView={requestedTab === 'mekano' ? 'addons' : 'plans'} refreshKey={dataRevision} plans={plans} topUps={topUpCatalog} loading={isLoading} onDeleted={id => setPlans(current => current.filter(plan => plan.id !== id))} onUpdated={plan => {
           setPlans(current => current.some(item => item.id === plan.id) ? current.map(item => item.id === plan.id ? plan : item) : [...current, plan])
           setCompanies(current => current.map(company => ({ ...company, integrations: company.integrations.map(integration => integration.plan?.id === plan.id ? { ...integration, plan } : integration) })))
-        }} />
+        }} />}
       </div>
       <div id="admin-panel-bold" role="tabpanel" aria-labelledby="admin-tab-bold" hidden={activeAdminTab !== 'bold'}>
         {activeAdminTab === 'bold' && <AdminBoldSettings companies={companies} loading={isLoading} />}
@@ -547,7 +543,7 @@ function AdminPage() {
           onUpdated={company => setCompanies(current => current.map(item => item.id === company.id ? company : item))}
           onCreate={openCreate} />}
       </div>
-      <div id="admin-panel-jarvis" role="tabpanel" aria-labelledby="admin-tab-jarvis" hidden={activeAdminTab !== 'jarvis'}>
+      {activeAdminTab === 'jarvis' && <div id="admin-panel-jarvis" role="tabpanel" aria-labelledby="admin-tab-jarvis">
       <div className="business-section-heading"><h2>{creating ? 'Nueva empresa' : 'Directorio de empresas'}</h2><Button variant={creating ? 'outline' : 'primary'} disabled={isLoading} onClick={() => setCreating(value => !value)}>{creating ? 'Volver al directorio' : '+ Crear empresa'}</Button></div>
 {!isLoading && creating && <CreateCompanyForm plans={plans} cities={cities} topUpCatalog={topUpCatalog} onCancel={() => setCreating(false)} createCompany={createAdminCompany} lookupName={lookupAdminCompanyName} onCreated={response => { setCompanies(current => [response.company, ...current]); setCreating(false); setSuccessMessage(`Empresa ${response.company.name} creada.`); if (response.welcome?.status === 'FAILED') setErrorMessage(response.welcome.message) }} />}
       {!creating && <div className="business-filters"><label className="admin-form__field">Buscar empresa<input type="search" placeholder="Nombre, NIT, correo o asesor" value={companySearch} onChange={event => { setCompanySearch(event.target.value); setCompanyPages({}) }} /></label></div>}
@@ -1028,7 +1024,7 @@ function AdminPage() {
         </section>;
       })}
 
-      </div>
+      </div>}
     </main>
     </div>
   )

@@ -89,7 +89,7 @@ export default function AdminMekano() {
       <section className="mekano-card">
         <h2>Plantilla Mekano</h2>
         <p>
-          Producto adicional de Jarvis ·{' '}
+          Plan adicional opcional ·{' '}
           {new Intl.NumberFormat('es-CO', {
             style: 'currency',
             currency: 'COP',
@@ -100,12 +100,13 @@ export default function AdminMekano() {
         <p>
           Incluye clasificación de terceros, cuentas de gastos, referencias por
           impuestos y exportación. Utiliza los documentos descargados por el
-          cliente. Activa o renueva después de verificar el pago; cada operación
-          queda registrada.
+          cliente. Selecciona las empresas que contratan este plan y actívalo
+          después de verificar el pago. Solo las empresas con el plan activo
+          verán la pestaña Plantilla Mekano. Cada operación queda registrada.
         </p>
       </section>
       <section className="mekano-card">
-        <h2>Activación por empresa</h2>
+        <h2>Elegir plan por empresa</h2>
         <div className="mekano-form mekano-grid">
           <label>
             Buscar empresa

@@ -200,6 +200,7 @@ export interface ListAdminPlansResponse {
 }
 
 export interface CreateAdminCompanyRequest {
+  addonCodes?: string[]
   registrationEmail?: string
   jarvisModules?: import('./companyModules').JarvisModule[]
   commercial?: string

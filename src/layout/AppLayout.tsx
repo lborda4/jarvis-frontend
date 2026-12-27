@@ -14,7 +14,10 @@ import { useSubscriptionAccess } from '../context/SubscriptionAccessContext'
 import JarvisBackNavigation from '../components/JarvisBackNavigation'
 import { useAuth } from '../context/AuthContext'
 import { useIntegrationSetup } from '../context/IntegrationSetupContext'
+import { useMekanoAccess } from '../context/MekanoAccessContext'
+import LoadingIndicator from '../components/LoadingIndicator'
 import { hydrateFromStorage } from '../services/realtime/purchaseInvoiceImportJobsStore'
+import { companyNeedsDianNotice } from '../utils/panelDataNeeds'
 import './AppLayout.css'
 
 function AppLayout() {
@@ -23,6 +26,7 @@ function AppLayout() {
   const { isJarvisCompany, integrationMode } = useIntegrationSetup()
   const { user } = useAuth()
   const { readOnly } = useSubscriptionAccess()
+  const { standalone: mekanoOnly, enabled: mekanoEnabled, loading: checkingMekano } = useMekanoAccess()
   const location = useLocation()
   const modules = companyJarvisModules(user?.company?.jarvisModules)
   const requiredModule = jarvisModuleForPath(location.pathname)
@@ -32,6 +36,8 @@ function AppLayout() {
   useEffect(() => {
     void hydrateFromStorage()
   }, [])
+
+  if (checkingMekano && integrationMode === 'unknown') return <LoadingIndicator message="Cargando planes de la empresa…" />
 
   return (
     <div
@@ -44,20 +50,20 @@ function AppLayout() {
       />
 
       <div className="app-layout__content" ref={contentRef}>
-        {integrationMode !== 'purchases' && <GlobalSearch />}
-        <DianServiceNotice key={user?.id} />
-        <SessionBillingNotices key={`billing:${user?.id}:${user?.company?.id}`} />
-        {integrationMode !== 'purchases' && <SubscriptionExpiryNotice key={`${user?.id}:${user?.company?.id}`} provider={isJarvisCompany ? 'JARVIS' : 'SIIGO'} showNotice={false} />}
-        <JarvisDocumentQuotaNotice />
+        {!mekanoOnly && integrationMode !== 'purchases' && <GlobalSearch />}
+        {!mekanoOnly && companyNeedsDianNotice(location.pathname) && <DianServiceNotice key={user?.id} />}
+        {!mekanoOnly && <SessionBillingNotices key={`billing:${user?.id}:${user?.company?.id}`} />}
+        {!mekanoOnly && integrationMode !== 'purchases' && <SubscriptionExpiryNotice key={`${user?.id}:${user?.company?.id}`} provider={isJarvisCompany ? 'JARVIS' : 'SIIGO'} showNotice={false} />}
+        {!mekanoOnly && <JarvisDocumentQuotaNotice />}
         <JarvisBackNavigation key={user?.company?.id} enabled={isJarvisCompany}>
-          {tokenRouteUnavailable ? <Navigate to="/tu-token" replace /> : moduleUnavailable ? <Navigate to="/inicio" replace /> : <Outlet />}
+          {mekanoOnly && !['/plantilla-mekano', '/configuracion/mi-plan-y-pagos'].includes(location.pathname) ? <Navigate to={mekanoEnabled ? '/plantilla-mekano' : '/configuracion/mi-plan-y-pagos?tab=addons'} replace /> : tokenRouteUnavailable ? <Navigate to="/tu-token" replace /> : moduleUnavailable ? <Navigate to="/inicio" replace /> : <Outlet />}
         </JarvisBackNavigation>
       </div>
 
       <ScrollToTopButton scrollContainerRef={contentRef} />
-      {isJarvisCompany && !readOnly && <DashboardCreateMenu key={`${user?.company?.id}:${location.key}`} variant="floating" />}
+      {!mekanoOnly && isJarvisCompany && !readOnly && <DashboardCreateMenu key={`${user?.company?.id}:${location.key}`} variant="floating" />}
 
-      <PurchaseInvoiceImportBadge />
+      {!mekanoOnly && <PurchaseInvoiceImportBadge />}
     </div>
   )
 }

@@ -29,7 +29,7 @@ import type {
 } from '../types/admin'
 import type { IntegrationProvider } from '../types/admin'
 import { apiClient } from './apiClient'
-import { cachedQuery, companyQueryKey, invalidateQueryCache } from './queryCache'
+import { cachedQuery, companyQueryKey, invalidateQueryCache, QUERY_STALE_MS } from './queryCache'
 
 const ADMIN_COMPANIES_ENDPOINT = '/admin/companies'
 
@@ -134,7 +134,8 @@ export async function createAdminPlan(request: CreateAdminPlanRequest): Promise<
   return data.plan
 }
 export async function fetchAdminJarvisTopUps(): Promise<{ items: AdminJarvisTopUp[] }> {
-  return (await apiClient.get<{ items: AdminJarvisTopUp[] }>('/admin/jarvis/top-ups')).data
+  return cachedQuery('admin:top-ups', QUERY_STALE_MS.sessionCatalogs,
+    async () => (await apiClient.get<{ items: AdminJarvisTopUp[] }>('/admin/jarvis/top-ups')).data)
 }
 export async function updateAdminPlan(planId: string, request: { name: string; documentLimit: number | null; commissionClass?: AdminPlan['commissionClass']; commissionPercentage?: number | null; salePriceCop?: number | null }): Promise<AdminPlan> {
   const { data } = await apiClient.patch<{ plan: AdminPlan }>(`${ADMIN_PLANS_ENDPOINT}/${encodeURIComponent(planId)}`, request)
@@ -146,19 +147,13 @@ const BOLD_BINDED_TERMINALS_ENDPOINT = '/bold/payments/binded-terminals'
 const BOLD_CASH_REGISTERS_ENDPOINT = '/bold/cash-registers'
 
 export async function fetchAdminPlans(): Promise<ListAdminPlansResponse> {
-  const response = await apiClient.get<ListAdminPlansResponse>(
-    ADMIN_PLANS_ENDPOINT,
-  )
-
-  return response.data
+  return cachedQuery('admin:plans', QUERY_STALE_MS.sessionCatalogs,
+    async () => (await apiClient.get<ListAdminPlansResponse>(ADMIN_PLANS_ENDPOINT)).data)
 }
 
 export async function fetchAdminCompanies(): Promise<ListAdminCompaniesResponse> {
-  const response = await apiClient.get<ListAdminCompaniesResponse>(
-    ADMIN_COMPANIES_ENDPOINT,
-  )
-
-  return response.data
+  return cachedQuery('admin:companies', QUERY_STALE_MS.companyDirectory,
+    async () => (await apiClient.get<ListAdminCompaniesResponse>(ADMIN_COMPANIES_ENDPOINT)).data)
 }
 
 export async function createAdminCompany(
@@ -231,11 +226,8 @@ export async function lookupAdminCompanyName(
 }
 
 export async function fetchAdminCities(): Promise<ListAdminCitiesResponse> {
-  const response = await apiClient.get<ListAdminCitiesResponse>(
-    ADMIN_CITIES_ENDPOINT,
-  )
-
-  return response.data
+  return cachedQuery('admin:cities', QUERY_STALE_MS.sessionCatalogs,
+    async () => (await apiClient.get<ListAdminCitiesResponse>(ADMIN_CITIES_ENDPOINT)).data)
 }
 
 export async function updateCompanyDescription(

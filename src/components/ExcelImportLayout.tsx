@@ -28,6 +28,7 @@ interface ExcelImportLayoutProps {
   onFile: (file: File) => void
   onImport: () => void
   onClose: () => void
+  backLabel?: string
   children: ReactNode
 }
 
@@ -83,7 +84,7 @@ export default function ExcelImportLayout(props: ExcelImportLayoutProps) {
 
   if (props.presentation === 'page') return <main className={`${props.className} excel-import-page integration-page`}>
     <PageHeader title={props.title} description={props.description}
-      actions={<Button variant="outline" disabled={busy} onClick={onClose}>Volver al listado</Button>} />
+      actions={<Button variant="outline" disabled={busy} onClick={onClose}>{props.backLabel ?? 'Volver al listado'}</Button>} />
     <div className="excel-import-page__actions" role="group" aria-label="Archivos de importación">
       <Button variant="outline" disabled={busy} onClick={props.onDownload}>{props.downloading ? 'Descargando…' : 'Descargar plantilla'}</Button>
       <Button writeAction disabled={busy} onClick={() => inputRef.current?.click()}>Subir Excel</Button>

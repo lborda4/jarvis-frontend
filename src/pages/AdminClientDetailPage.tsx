@@ -11,6 +11,9 @@ import LoadingIndicator from '../components/LoadingIndicator'
 import ErrorMessage from '../components/ErrorMessage'
 import SuccessMessage from '../components/SuccessMessage'
 import CompanyJarvisCommercialEditor from '../components/CompanyJarvisCommercialEditor'
+import CompanyMekanoPlanEditor from '../components/CompanyMekanoPlanEditor'
+import { adminCompanyMekanoStatus, type MekanoStatus } from '../services/mekanoService'
+import { isMekanoPlanEnabled } from '../utils/mekanoAccess'
 import { TrackingEditor } from '../components/AdminTracking'
 import ClientPaymentCard from '../components/ClientPaymentCard'
 import AdminServiceInvoiceButton from '../components/AdminServiceInvoiceButton'
@@ -32,14 +35,14 @@ const dateLabel = (value?: string | null) => value ? new Date(value).toLocaleDat
 const yearOf = (value: string) => Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Bogota', year: 'numeric' }).format(new Date(value)))
 const operationLabels = { APPLIED: 'Aplicada', PROCESSING: 'Procesando', UNCERTAIN: 'Por confirmar', FAILED: 'No aplicada', ORDERED: 'Incluida en el pedido inicial' }
 
-export function ClientSummary({ company, paymentCard, onRecharge, onPlan, onRenew }: { company: AdminCompanyListItem; paymentCard?: ReactNode; onRecharge?: () => void; onPlan?: () => void; onRenew?: () => void }) {
+export function ClientSummary({ company, paymentCard, onRecharge, onPlan, onRenew, mekanoPlan }: { company: AdminCompanyListItem; paymentCard?: ReactNode; onRecharge?: () => void; onPlan?: () => void; onRenew?: () => void; mekanoPlan?: MekanoStatus | null }) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => { const timer = window.setInterval(() => setNow(Date.now()), 60000); return () => window.clearInterval(timer) }, [])
   const jarvis = company.integrations.find(item => item.provider === 'JARVIS')
   const terms = jarvis?.jarvisCertificateTerm
   const dueDate = trackingDueDate(company)
   const expired = terms ? now >= Date.parse(terms.endsAt) : Boolean(dueDate && dueDate <= colombiaToday(new Date(now)))
-  const active = company.integrations.some(item => item.active && item.subscriptionStatus === 'ACTIVE')
+  const active = company.integrations.some(item => item.active && item.subscriptionStatus === 'ACTIVE') || isMekanoPlanEnabled(mekanoPlan ?? null, now)
   return <div className="client-detail__overview">
     <section className="admin-card client-detail__general"><h2>Información general del cliente</h2>
       <dl className="client-detail__facts">{[['NIT', company.nit], ['Tipo de persona', company.personType === 'LEGAL_ENTITY' ? 'Jurídica' : company.personType === 'NATURAL_PERSON' ? 'Natural' : null], ['Ciudad', company.cityName], ['Correo de bienvenida', company.registrationEmail ?? company.email], ['Descripción de la empresa', company.description]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || 'Sin registrar'}</dd></div>)}</dl>
@@ -51,9 +54,10 @@ export function ClientSummary({ company, paymentCard, onRecharge, onPlan, onRene
         <h3>{item.plan!.name}</h3><strong>{item.plan!.commercialTerms ? `${formatCop(item.plan!.commercialTerms.priceCop)} / ${item.provider === 'JARVIS' || item.plan!.commercialTerms.billingMonths === 12 ? 'año' : item.plan!.commercialTerms.billingMonths === 1 ? 'mes' : `${item.plan!.commercialTerms.billingMonths} meses`}` : item.plan!.salePriceCop != null ? `${formatCop(item.plan!.salePriceCop)}${item.provider === 'SIIGO' ? ' / mes' : ''}` : 'Valor sin registrar'}</strong>
         {item.provider === 'JARVIS' && !terms ? <p>Certificado sin consultar</p> : <dl className="client-detail__facts"><div><dt>Inicio</dt><dd>{dateLabel(item.provider === 'JARVIS' ? terms?.startsAt : company.trackingPeriodStart ? company.trackingPeriodStart + 'T12:00:00-05:00' : company.createdAt)}</dd></div><div><dt>Vence</dt><dd>{dateLabel(item.provider === 'JARVIS' ? terms?.endsAt : company.subscriptionDueDate ? company.subscriptionDueDate + 'T00:00:00-05:00' : null)}</dd></div></dl>}
       </article>)}
-      {!company.integrations.some(item => item.plan) && <p>Sin plan asignado.</p>}
+      {mekanoPlan?.canRead && <article className="client-detail__plan"><h3>{mekanoPlan.product.name}</h3><strong>{formatCop(mekanoPlan.product.priceCop)} / año</strong><p>Plan independiente · {isMekanoPlanEnabled(mekanoPlan, now) ? 'Activo' : 'Inactivo o vencido'}</p><p>Vence: {dateLabel(mekanoPlan.expiresAt)}</p></article>}
+      {!company.integrations.some(item => item.plan) && !mekanoPlan?.canRead && <p>Sin plan asignado.</p>}
       <div className="client-detail__group"><h3>Integraciones habilitadas</h3><div className="client-detail__integrations">{company.integrations.map(item => <span key={item.id}>{item.provider} · {item.active ? 'Habilitada' : 'Inactiva'}</span>)}</div></div>
-      <div className="client-detail__actions">{jarvis && onPlan && <Button variant="outline" onClick={onPlan}>Asignar plan</Button>}{onRenew && <Button variant="outline" onClick={onRenew}>Renovar plan</Button>}</div>
+      <div className="client-detail__actions">{onPlan && <Button variant="outline" onClick={onPlan}>Asignar plan</Button>}{onRenew && <Button variant="outline" onClick={onRenew}>Renovar plan</Button>}</div>
     </section>
     <div className="client-detail__aside"><section className="admin-card"><div className="client-detail__section-heading"><h2>Recargas y documentos</h2>{jarvis?.plan && onRecharge && <Button variant="ghost" onClick={onRecharge}>Agregar recarga</Button>}</div>
       {company.integrations.filter(item => item.provider !== 'BOLD').map(item => { const quota = item.documentQuota; return <div className="client-detail__quota" key={item.id}><span>{item.provider} · Documentos disponibles</span><strong>{trackingDocumentBalance(item)}</strong>{quota && quota.documentLimit !== null && quota.documentLimit > 0 && <progress aria-label={`Documentos disponibles en ${item.provider}`} value={quota.remaining ?? 0} max={quota.documentLimit} />}<small>Consumidos: {quota?.documentsUsed ?? 'Sin consultar'}</small></div> })}
@@ -147,11 +151,14 @@ function ClientDetailContent({ companyId }: { companyId?: string }) {
   const profileRef = useRef<HTMLDivElement>(null)
   const { logout } = useAuth()
   const [details, setDetails] = useState<AdminCompanyDetails | null>(null)
+  const [mekanoPlan, setMekanoPlan] = useState<MekanoStatus | null>(null)
   const [plans, setPlans] = useState<AdminPlan[]>([])
   const [catalog, setCatalog] = useState<AdminJarvisTopUp[]>([])
   const [catalogLoading, setCatalogLoading] = useState(false)
   const [tab, setTab] = useState<'profile' | 'topUps' | 'payments' | 'comments' | 'nextpyme'>('profile')
   const [editor, setEditor] = useState<'plan' | 'topUps' | 'renew' | 'payment' | null>(null)
+  const [assignment, setAssignment] = useState<'mekano' | 'primary'>('mekano')
+  const [assigning, setAssigning] = useState(false)
   const [comment, setComment] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -165,6 +172,7 @@ function ClientDetailContent({ companyId }: { companyId?: string }) {
   useEffect(() => {
     if (!companyId) return
     let cancelled = false
+    void adminCompanyMekanoStatus(companyId).then(value => { if (!cancelled) setMekanoPlan(value) }).catch(() => {})
     fetchAdminCompanyDetails(companyId).then(data => {
       if (!cancelled) setDetails(data)
     }).catch(failure => { if (!cancelled) setError(getApiErrorMessage(failure, 'No se pudo cargar el cliente.')) })
@@ -176,21 +184,22 @@ function ClientDetailContent({ companyId }: { companyId?: string }) {
     return () => { cancelled = true; window.removeEventListener('focus', refresh) }
   }, [companyId])
   useEffect(() => {
-    if (editor !== 'plan' && editor !== 'topUps') return
+    if (editor !== 'topUps' && !(editor === 'plan' && assignment === 'primary')) return
     let cancelled = false
     void Promise.all([fetchAdminPlans(), fetchAdminJarvisTopUps()]).then(([availablePlans, topUps]) => {
       if (!cancelled) { setPlans(availablePlans.items); setCatalog(topUps.items) }
     }).catch(failure => { if (!cancelled) { setError(getApiErrorMessage(failure, 'No se pudo cargar el catálogo.')); setEditor(null) } })
       .finally(() => { if (!cancelled) setCatalogLoading(false) })
     return () => { cancelled = true }
-  }, [editor, companyId])
+  }, [editor, assignment, companyId])
   const openCatalogEditor = (value: 'plan' | 'topUps') => {
-    if (editor === value) return
-    setCatalogLoading(true); setEditor(value)
+    if (editor === value || assigning) return
+    setAssignment('mekano'); setCatalogLoading(value === 'topUps'); setEditor(value)
   }
   const saved = (company: AdminCompanyListItem, message = 'Cambios guardados.') => {
     setDetails(current => current ? { ...current, company } : current); setEditor(null); setSuccess(message)
     void fetchAdminCompanyDetails(company.id).then(setDetails).catch(failure => setError(getApiErrorMessage(failure, 'Actualiza la página para consultar el detalle guardado.')))
+    void adminCompanyMekanoStatus(company.id).then(setMekanoPlan).catch(() => {})
   }
   const saveComment = async (event: FormEvent) => {
     event.preventDefault(); if (!details || busy) return
@@ -206,10 +215,14 @@ function ClientDetailContent({ companyId }: { companyId?: string }) {
     {error && <ErrorMessage message={error} />}{success && <SuccessMessage message={success} />}
     {!company ? !error && <LoadingIndicator message="Cargando cliente…" /> : <>
       <PageHeader title={company.name} description={`NIT ${company.nit}${company.responsible?.name ? ` · Contacto: ${company.responsible.name}` : ''}`} actions={<><Button onClick={() => { setTab('payments'); setEditor(null) }}>Registrar pago / recarga</Button></>} />
-      <ClientSummary company={company} onRecharge={() => openCatalogEditor('topUps')} onPlan={() => openCatalogEditor('plan')} onRenew={() => setEditor('renew')}
+      <ClientSummary company={company} mekanoPlan={mekanoPlan} onRecharge={() => openCatalogEditor('topUps')} onPlan={() => openCatalogEditor('plan')} onRenew={() => setEditor('renew')}
         paymentCard={<ClientPaymentCard company={company} activity={details.activity} onPaid={message => saved(company, message)} onRegisterPayment={() => setEditor('payment')} />} />
       {(editor === 'renew' || editor === 'payment') && <TrackingEditor key={editor} inline={editor === 'renew'} initialPaymentReceived={editor === 'payment'} company={company} onClose={() => setEditor(null)} onSaved={saved} />}
-      {(editor === 'plan' || editor === 'topUps') && jarvis && <section className="admin-card"><div className="client-detail__section-heading"><h2>{editor === 'plan' ? 'Asignar plan' : 'Agregar recarga'}</h2><Button variant="outline" onClick={() => setEditor(null)}>Cerrar</Button></div>{catalogLoading ? <LoadingIndicator message="Cargando planes y recargas…" /> : <CompanyJarvisCommercialEditor key={`${editor}:${jarvis.jarvisDocumentCycle?.id ?? jarvis.id}`} initialMode={editor} company={company} integration={jarvis} plans={plans.filter(item => item.provider === 'JARVIS')} catalog={catalog} onSaved={saved} />}</section>}
+      {(editor === 'plan' || editor === 'topUps') && <section className="admin-card"><div className="client-detail__section-heading"><h2>{editor === 'plan' ? 'Asignar plan' : 'Agregar recarga'}</h2><Button variant="outline" disabled={assigning} onClick={() => setEditor(null)}>Cerrar</Button></div>
+        {editor === 'plan' && <><label className="admin-form__field">Plan a asignar<select value={assignment} disabled={assigning} onChange={event => { setCatalogLoading(event.target.value === 'primary'); setAssignment(event.target.value as 'mekano' | 'primary') }}><option value="mekano">Plantilla Mekano · Plan adicional</option>{jarvis && <option value="primary">Cambiar plan principal Jarvis</option>}</select></label>
+          {assignment === 'mekano' && <CompanyMekanoPlanEditor key={company.id} companyId={company.id} onBusyChange={setAssigning} onSaved={message => saved(company, message)} />}</>}
+        {(editor === 'topUps' || assignment === 'primary') && jarvis && (catalogLoading ? <LoadingIndicator message="Cargando planes y recargas…" /> : <CompanyJarvisCommercialEditor key={`${editor}:${jarvis.jarvisDocumentCycle?.id ?? jarvis.id}`} initialMode={editor} company={company} integration={jarvis} plans={plans.filter(item => item.provider === 'JARVIS')} catalog={catalog} onSaved={saved} />)}
+      </section>}
       <div className="client-detail__tabs" role="tablist" aria-label="Detalle del cliente">{([{ id: 'profile', label: 'Editar cliente' }, { id: 'topUps', label: 'Ver recargas' }, { id: 'payments', label: 'Pagos y recargas' }, { id: 'comments', label: 'Comentarios' }, { id: 'nextpyme', label: 'NextPyme' }] as const).map(item => <button id={`client-tab-${item.id}`} aria-controls={`client-panel-${item.id}`} role="tab" aria-selected={tab === item.id} key={item.id} onClick={() => setTab(item.id)}>{item.label}</button>)}</div>
       <div id={`client-panel-${tab}`} className={tab === 'nextpyme' ? 'client-detail__nextpyme' : undefined} role="tabpanel" aria-labelledby={`client-tab-${tab}`}>
         {tab === 'profile' && <div id="editar-cliente" ref={profileRef}><ProfileEditor key={company.id} company={company} onWelcomeSent={email => setDetails(current => current ? { ...current, company: { ...current.company, registrationEmail: email } } : current)} onSaved={data => { setDetails(data); setSuccess('Cliente actualizado.') }} /></div>}

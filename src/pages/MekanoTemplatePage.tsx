@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import Button from '../components/Button'
 import Modal from '../components/Modal'
@@ -10,7 +10,6 @@ import LoadingIndicator from '../components/LoadingIndicator'
 import { getApiErrorMessage } from '../services/apiClient'
 import { shouldShowTablePagination } from '../utils/tablePagination'
 import { triggerBrowserDownload } from '../utils/downloadFile'
-import { WHATSAPP_SUPPORT_HREF } from '../constants/contact'
 import {
   mekanoStatus,
   mekanoConfiguration,
@@ -35,6 +34,7 @@ import {
   type MekanoStatus,
 } from '../services/mekanoService'
 import './MekanoTemplatePage.css'
+import { useMekanoAccess } from '../context/MekanoAccessContext'
 
 const formatCop = (n: number) =>
   new Intl.NumberFormat('es-CO', {
@@ -354,32 +354,6 @@ function MekanoWorkspace() {
       {error && <ErrorMessage message={error} />}
       {notice && <SuccessMessage message={notice} />}
       {loading && <LoadingIndicator message="Cargando Plantilla Mekano…" />}
-      {status && (
-        <section className="mekano-card mekano-product">
-          <div>
-            <strong>
-              {formatCop(status.product.priceCop)} / año por empresa
-            </strong>
-            <p>
-              {status.enabled
-                ? `Activo hasta ${new Date(status.expiresAt!).toLocaleDateString('es-CO')}`
-                : status.canRead
-                  ? 'Producto vencido o inactivo. Puedes consultar tu configuración.'
-                  : 'Activa este producto para preparar tus archivos de Mekano.'}
-            </p>
-          </div>
-          {!status.enabled && (
-            <a
-              className="mekano-link"
-              href={WHATSAPP_SUPPORT_HREF}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Solicitar {status.canRead ? 'renovación' : 'activación'}
-            </a>
-          )}
-        </section>
-      )}
       {status?.canRead && configuration && (
         <>
           <nav className="mekano-tabs" aria-label="Plantilla Mekano">
@@ -1161,5 +1135,8 @@ function MekanoWorkspace() {
 
 export default function MekanoTemplatePage() {
   const { user } = useAuth()
+  const { enabled, loading } = useMekanoAccess()
+  if (loading) return <LoadingIndicator message="Verificando plan de Plantilla Mekano…" />
+  if (!enabled) return <Navigate to="/configuracion/mi-plan-y-pagos?tab=addons" replace />
   return <MekanoWorkspace key={user?.company?.id ?? 'no-company'} />
 }

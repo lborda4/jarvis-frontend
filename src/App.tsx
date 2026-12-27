@@ -4,6 +4,7 @@ import AdminClientDetailPage from './pages/AdminClientDetailPage'
 import AdvisorRegistrationPage from './pages/AdvisorRegistrationPage'
 import AdvisorAccountPage, { AdminAdvisorAccountPage, AdvisorClientDetailRoute } from './pages/AdvisorAccountPage'
 import AdvisorDemoPage from './pages/AdvisorDemoPage'
+import SiigoDemoPage from './pages/SiigoDemoPage'
 import DefaultAppRedirect from './components/DefaultAppRedirect'
 import ProtectedRoute from './components/ProtectedRoute'
 import SupportDocumentRoute from './components/SupportDocumentRoute'
@@ -27,6 +28,7 @@ import { SubscriptionAccessProvider } from './context/SubscriptionAccessContext'
 import { SiigoSetupProvider } from './context/SiigoSetupContext'
 import { SiigoCatalogProvider } from './context/SiigoCatalogContext'
 import { ImportSessionProvider } from './context/ImportSessionContext'
+import { MekanoAccessProvider } from './context/MekanoAccessContext'
 import AppLayout from './layout/AppLayout'
 import BillingPage from './pages/BillingPage'
 import SalesInvoicePage from './pages/SalesInvoicePage'
@@ -46,7 +48,7 @@ import './styles/integration.css'
 
 function CompanyApplicationProviders() {
   const { user } = useAuth()
-  return <SubscriptionAccessProvider key={user?.company?.id}><SiigoSetupProvider><SiigoCatalogProvider><ImportSessionProvider><Outlet /></ImportSessionProvider></SiigoCatalogProvider></SiigoSetupProvider></SubscriptionAccessProvider>
+  return <SubscriptionAccessProvider key={user?.company?.id}><MekanoAccessProvider><SiigoSetupProvider><SiigoCatalogProvider><ImportSessionProvider><Outlet /></ImportSessionProvider></SiigoCatalogProvider></SiigoSetupProvider></MekanoAccessProvider></SubscriptionAccessProvider>
 }
 
 function App() {
@@ -66,6 +68,7 @@ function App() {
             <Route path="/asesor" element={<AdvisorAccountPage />} />
             <Route path="/asesor/clientes/:companyId" element={<AdvisorClientDetailRoute />} />
             <Route path="/asesor/demo" element={<AdvisorDemoPage />} />
+            <Route path="/demo/siigo" element={<SiigoDemoPage />} />
             <Route path="/politica-de-tratamiento-de-datos" element={<PrivacyPolicyPage />} />
             <Route path="/admin" element={<AdminRoute />} />
             <Route path="/admin/asesores/:advisorId" element={<AdminRoute><AdminAdvisorAccountPage /></AdminRoute>} />

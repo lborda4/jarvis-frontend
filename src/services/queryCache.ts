@@ -38,6 +38,8 @@ function saveEntry<T>(key: string, entry: CacheEntry<T>): void {
 let activeCompanyId: string | null = null
 
 export const QUERY_STALE_MS = {
+  sessionCatalogs: 24 * 60 * 60_000,
+  companyDirectory: 5 * 60_000,
   catalogs: 30 * 60_000,
   terceros: 60_000,
   taxes: 60_000,
@@ -48,7 +50,7 @@ export const QUERY_STALE_MS = {
   jarvisHistory: 60_000,
   jarvisConfiguration: 24 * 60 * 60_000,
   jarvisQuota: 60_000,
-  siigoCatalogBundle: 30 * 60_000,
+  siigoCatalogBundle: 24 * 60 * 60_000,
 } as const
 
 export function setActiveCompanyId(companyId: string | null): void {

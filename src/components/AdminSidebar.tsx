@@ -6,6 +6,7 @@ import CompanySelector from './CompanySelector'
 import './AdminSidebar.css'
 
 const sections = [
+  { id: 'overview', label: 'Inicio', Icon: HomeIcon },
   { id: 'tracking', label: 'Clientes', Icon: AdminIcon },
   { id: 'quotations', label: 'Cotizador', Icon: PackageIcon },
   { id: 'advisors', label: 'Asesores', Icon: AdminIcon },
@@ -13,7 +14,6 @@ const sections = [
   { id: 'invoice-assistant', label: 'Asistente WhatsApp', Icon: AdminIcon },
   { id: 'commissions', label: 'Pagos y comisiones', Icon: AdminIcon },
   { id: 'plans', label: 'Planes', Icon: PackageIcon },
-  { id: 'mekano', label: 'Plantilla Mekano', Icon: PackageIcon },
   { id: 'bold', label: 'Bold', Icon: HomeIcon },
 ] as const
 type Section = typeof sections[number]['id']

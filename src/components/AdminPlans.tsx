@@ -12,6 +12,7 @@ import { customCommissionPercentage, planCommissionLabel as commissionLabel } fr
 import CreateAdminPlanModal from './CreateAdminPlanModal'
 import DeleteAdminPlanModal from './DeleteAdminPlanModal'
 import './AdminPlans.css'
+import AdminMekano from './AdminMekano'
 import { isSiigoTokenPlan, formatAdminPlanCapacity, formatAdminPlanPrice, formatCop } from '../utils/adminPlan'
 
 function PlanEditor({ plan, editing, onEdit, onUpdated, onDeleted }: { plan: AdminPlan; editing: boolean; onEdit: (editing: boolean) => void; onUpdated: (plan: AdminPlan) => void; onDeleted: (id: string) => void }) {
@@ -105,8 +106,8 @@ const planProduct = (plan: AdminPlan) => {
 }
 const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('es').trim()
 
-export default function AdminPlans({ plans, topUps = [], loading, onUpdated, onDeleted = () => {} }: { plans: AdminPlan[]; topUps?: AdminJarvisTopUp[]; loading: boolean; onUpdated: (plan: AdminPlan) => void; onDeleted?: (id: string) => void }) {
-  const [view, setView] = useState<'plans' | 'topUps'>('plans')
+export default function AdminPlans({ plans, topUps = [], loading, onUpdated, onDeleted = () => {}, initialView = 'plans', refreshKey = 0 }: { plans: AdminPlan[]; topUps?: AdminJarvisTopUp[]; loading: boolean; onUpdated: (plan: AdminPlan) => void; onDeleted?: (id: string) => void; initialView?: 'plans' | 'addons'; refreshKey?: number }) {
+  const [view, setView] = useState<'plans' | 'topUps' | 'addons'>(initialView)
   const [search, setSearch] = useState(''), [provider, setProvider] = useState(''), [product, setProduct] = useState('')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [creating, setCreating] = useState(false), [createdMessage, setCreatedMessage] = useState('')
@@ -129,13 +130,15 @@ export default function AdminPlans({ plans, topUps = [], loading, onUpdated, onD
       <div className="admin-plans__heading"><div><h2>Catálogo comercial</h2><p>Planes y recargas de tus integraciones.</p></div><div className="admin-plans__tabs" aria-label="Tipo de producto">
         <Button variant={view === 'plans' ? 'primary' : 'ghost'} aria-pressed={view === 'plans'} onClick={() => { setView('plans'); clearFilters() }}>Planes <span>{plans.length}</span></Button>
         <Button variant={view === 'topUps' ? 'primary' : 'ghost'} aria-pressed={view === 'topUps'} onClick={() => { setView('topUps'); clearFilters() }}>Recargas <span>{topUps.length}</span></Button>
+        <Button variant={view === 'addons' ? 'primary' : 'ghost'} aria-pressed={view === 'addons'} onClick={() => { setView('addons'); clearFilters() }}>Planes adicionales</Button>
       </div></div>
-      <div className="admin-plans__filters">
+      {view !== 'addons' && <div className="admin-plans__filters">
         <label className="admin-form__field">Buscar<input type="search" placeholder={view === 'plans' ? 'Nombre o código del plan' : 'Nombre o código de la recarga'} value={search} onChange={event => { setSearch(event.target.value); setEditingId(null) }} /></label>
         {view === 'plans' && <label className="admin-form__field">Integración<select value={provider} onChange={event => { setProvider(event.target.value); setEditingId(null) }}><option value="">Todas</option><option value="JARVIS">Jarvis</option><option value="SIIGO">Siigo</option></select></label>}
         <label className="admin-form__field">Producto<select value={product} onChange={event => { setProduct(event.target.value); setEditingId(null) }}><option value="">Todos</option><option value="Facturación">Facturación</option><option value="Nómina">Nómina</option>{view === 'plans' && <><option value="Facturación + Nómina">Facturación + Nómina</option><option value="Contabilidad">Contabilidad</option><option value="Descarga de compras · Tu token">Descarga de compras</option></>}</select></label>
-      </div>
+      </div>}
     </section>
+    {view === 'addons' ? <AdminMekano key={refreshKey} /> : <>
     <div className="admin-plans__result"><h2>{view === 'plans' ? 'Planes disponibles' : 'Recargas disponibles'} <span>({count})</span></h2>{view === 'plans' ? <Button onClick={() => { setEditingId(null); setCreatedMessage(''); setCreating(true) }}>Crear nuevo plan</Button> : <span>Vigentes durante la suscripción</span>}</div>
     {count ? <div className="admin-plans__grid">
       {view === 'plans' ? visiblePlans.map(plan => <PlanEditor key={plan.id} plan={plan} editing={editingId === plan.id} onEdit={value => setEditingId(value ? plan.id : null)} onUpdated={onUpdated} onDeleted={id => { onDeleted(id); setEditingId(null); setCreatedMessage(`Plan «${plan.name}» eliminado.`) }} />) : visibleTopUps.map(item => <article key={item.code} className="admin-plan-editor admin-plan-editor--topup">
@@ -145,5 +148,6 @@ export default function AdminPlans({ plans, topUps = [], loading, onUpdated, onD
         <div className="admin-plan-editor__footer"><span className="admin-plan-editor__commission">Comisión<strong>{commissionLabel(item.commissionClass)}</strong></span><span className="admin-plan-editor__unit-price">Por recarga</span></div>
       </article>)}
     </div> : loading ? <LoadingIndicator message="Cargando catálogo…" /> : <section className="admin-card admin-plans__empty"><h3>No hay resultados</h3><p>Prueba con otro nombre o cambia los filtros.</p><Button variant="outline" onClick={clearFilters}>Limpiar filtros</Button></section>}
+    </>}
   </div>
 }

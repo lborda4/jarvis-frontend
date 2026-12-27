@@ -4,7 +4,7 @@ import { test } from 'node:test'
 
 const read = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8')
 const pages = [
-  { path: '/', file: 'index.html', heading: 'Elige tu solución', product: null },
+  { path: '/', file: 'index.html', heading: 'Facturación y nómina.', product: null },
   { path: '/siigo', file: 'siigo/index.html', heading: 'Automatización contable con Siigo', product: 'Jarvis para Siigo' },
   { path: '/facturacion-electronica', file: 'facturacion-electronica/index.html', heading: 'Facturación electrónica en Colombia', product: 'Facturación Jarvis' },
   { path: '/nomina-electronica', file: 'nomina-electronica/index.html', heading: 'La nómina de tu equipo,', product: 'Nómina electrónica Jarvis' },
@@ -26,6 +26,14 @@ for (const page of pages) {
     assert.ok(html.includes('content="index, follow, max-image-preview:large"'))
     assert.ok(!html.includes('noindex'))
     assert.ok(!html.includes('<!--seo-head-->') && !html.includes('<!--app-html-->'))
+    if (page.path === '/') {
+      assert.ok(html.includes('Plantilla Mekano'))
+      assert.ok(html.includes('Hasta 100 documentos soporte al mes en el plan inicial'))
+      assert.ok(html.includes('La vista mensual muestra su equivalente aproximado'))
+      for (const [, anchor] of html.matchAll(/href="#([^"]+)"/g)) {
+        assert.ok(html.includes(`id="${anchor}"`), `Home anchor #${anchor} must have a target`)
+      }
+    }
 
     const match = html.match(/<script id="jarvis-structured-data" type="application\/ld\+json">([\s\S]*?)<\/script>/)
     assert.ok(match, 'Structured data must be delivered by the server')

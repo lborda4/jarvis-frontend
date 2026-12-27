@@ -64,6 +64,21 @@ it('ofrece accesos a cada producto y a sus precios desde la portada', () => {
   expect(html).toContain('href="/login"')
 })
 
+it('explica las soluciones, el alcance de Siigo y el plan opcional de Mekano sin inventar resultados', () => {
+  const html = renderLanding('/')
+  expect(html).toMatch(/<h1[^>]*>Facturación y nómina\./)
+  expect(html).toContain('Vista ilustrativa')
+  expect(html).toContain('Hasta 100 documentos soporte al mes en el plan inicial')
+  expect(html).toContain('requiere tu cuenta de Siigo')
+  expect(html).toContain('La vista mensual muestra su equivalente aproximado')
+  expect(html).toContain('Plan adicional por empresa')
+  expect(html).toContain('Plantilla Mekano')
+  expect(html).toContain('Puedes elegir este plan por separado')
+  expect(html).not.toContain('Siempre actualizado')
+  for (const [, anchor] of html.matchAll(/href="#([^"]+)"/g)) expect(html).toContain(`id="${anchor}"`)
+  expect([...html.matchAll(/<h1\b/g)]).toHaveLength(1)
+})
+
 it('muestra nómina anual, recargas y combos en su página independiente', () => {
   const html = renderLanding('/nomina-electronica')
   expect(html).toContain('La nómina de tu equipo,')

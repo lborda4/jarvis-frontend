@@ -1,4 +1,4 @@
-import { BILLING_PLANS, COMPLIANCE_COMBOS, type Product } from './catalog'
+import { BILLING_PLANS, COMPLIANCE_COMBOS, PAYROLL_PLAN, SIIGO_PLANS, type Product } from './catalog'
 
 export const BILLING_SOLUTIONS = [
   { title: 'Factura de venta', description: 'Crea tus facturas electrónicas de venta en Jarvis y envíalas directamente a la DIAN.', icon: 'invoice' as const },
@@ -12,6 +12,10 @@ export const MARKETING_FAQS: Record<Product | 'home', { question: string; answer
   home: [
     { question: '¿Qué solución Jarvis necesita mi negocio?', answer: 'Puedes elegir facturación electrónica para emitir tus documentos directamente con la DIAN, nómina electrónica para gestionar la nómina de tus empleados o causación automática para agilizar tu operación contable con Siigo. Cada solución tiene sus propios planes y acompañamiento personalizado.' },
     { question: '¿Puedo recibir ayuda para elegir e implementar mi solución?', answer: 'Sí. Escríbenos por WhatsApp para revisar las necesidades de facturación, nómina o causación de tu empresa. Te orientamos sobre los planes y te acompañamos durante la implementación.' },
+    { question: '¿Los precios de facturación y nómina son mensuales o anuales?', answer: `Los planes de facturación, nómina y los combos se pagan anualmente. La facturación inicial cuesta ${BILLING_PLANS[0].price} COP al año y la nómina básica ${PAYROLL_PLAN.price} COP al año para hasta 2 empleados. Al elegir Mes ves el equivalente mensual aproximado; el cobro sigue siendo anual. Los planes de cargue masivo a Siigo tienen pago mensual.` },
+    { question: '¿Qué incluye el plan inicial para Siigo y necesito una cuenta?', answer: `Necesitas tu propia cuenta de Siigo. El plan inicial de ${SIIGO_PLANS[0].price} COP al mes incluye el cargue masivo de hasta 100 documentos soporte mensuales desde Excel, con revisión antes del envío. Consulta con un asesor el alcance y precio de la preparación de compras y la asistencia con IA.` },
+    { question: '¿Puedo contratar facturación y nómina juntas?', answer: `Sí. El combo cumplimiento inicial reúne 50 documentos en la primera inscripción y nómina para 2 empleados por ${COMPLIANCE_COMBOS[0].price} COP al año. El combo cumplimiento ilimitado incluye facturación y nómina ilimitadas por ${COMPLIANCE_COMBOS[1].price} COP al año.` },
+    { question: '¿Cómo se contrata Plantilla Mekano?', answer: 'Plantilla Mekano es un plan adicional por empresa para clasificar terceros, configurar referencias y preparar el Excel para Mekano. Puedes contratarlo por separado o adicionarlo a tu plan actual, conservando sus documentos disponibles y su fecha de vencimiento. Escríbenos para conocer el precio y activar el plan.' },
   ],
   siigo: [
     { question: '¿Jarvis reemplaza mi cuenta de Siigo?', answer: 'No. Esta solución se conecta con tu cuenta de Siigo para automatizar tareas. Siigo sigue siendo el sistema contable al que envías los documentos que preparas y revisas en Jarvis.' },

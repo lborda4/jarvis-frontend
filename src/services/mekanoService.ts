@@ -1,5 +1,6 @@
 import { apiClient } from './apiClient'
 import axios from 'axios'
+import { cachedQuery, companyQueryKey, invalidateQueryCache } from './queryCache'
 
 export type MekanoClassification = 'MERCHANDISE' | 'EXPENSE'
 export type MekanoOperation =
@@ -19,6 +20,7 @@ export interface MekanoProduct {
   active: boolean
 }
 export interface MekanoStatus {
+  standalone?: boolean
   product: MekanoProduct
   enabled: boolean
   canRead: boolean
@@ -115,8 +117,14 @@ export interface MekanoHistory {
   created_at: string
 }
 
-export const mekanoStatus = async () =>
-  (await apiClient.get<MekanoStatus>('/mekano/status')).data
+export const mekanoStatus = async (options?: { force?: boolean }) =>
+  cachedQuery(companyQueryKey(['mekano', 'status']), 60_000,
+    async () => (await apiClient.get<MekanoStatus>('/mekano/status')).data, options)
+export const mekanoCatalog = async () => cachedQuery('mekano:catalog', 60_000,
+  async () => (await apiClient.get<MekanoProduct>('/mekano/catalog')).data)
+export const adminCompanyMekanoStatus = async (id: string) =>
+  cachedQuery(`admin:mekano:status:${id}`, 60_000, async () =>
+    (await apiClient.get<MekanoStatus>(`/admin/mekano/companies/${encodeURIComponent(id)}/status`)).data)
 export const mekanoConfiguration = async () =>
   (await apiClient.get<MekanoConfiguration>('/mekano/configuration')).data
 export const mekanoDocuments = async (filters: MekanoFilters, page: number) =>
@@ -177,20 +185,25 @@ export const exportMekano = async (ids: string[]) => {
 export const mekanoHistory = async () =>
   (await apiClient.get<{ items: MekanoHistory[] }>('/mekano/history')).data
     .items
-export const adminMekanoCompanies = async () =>
-  (
+export const adminMekanoCompanies = async (options?: { force?: boolean }) =>
+  cachedQuery('admin:mekano', 60_000, async () => (
     await apiClient.get<{ product: MekanoProduct; items: MekanoCompany[] }>(
       '/admin/mekano/companies',
     )
-  ).data
+  ).data, options)
 export const activateMekano = async (
   id: string,
   active: boolean,
   renew = false,
-) =>
-  (
+  requestId: string = crypto.randomUUID(),
+) => {
+  const result = (
     await apiClient.put(
       `/admin/mekano/companies/${encodeURIComponent(id)}/access`,
-      { active, renew, requestId: crypto.randomUUID() },
+      { active, renew, requestId },
     )
   ).data
+  invalidateQueryCache('admin:mekano')
+  invalidateQueryCache(`company:${id}:mekano`)
+  return result
+}

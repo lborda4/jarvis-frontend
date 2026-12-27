@@ -52,6 +52,20 @@ it('abre la ficha del cliente desde seguimiento y conserva el saldo real', () =>
   expect(summary).toContain('2099')
 })
 
+it('muestra Mekano junto al plan existente conservando el saldo y vencimiento del principal', () => {
+  const mekanoPlan = { product: { code: 'MEKANO_TEMPLATE', name: 'Plantilla Mekano', priceCop: 105000, active: true, billingMode: 'ANNUAL' as const }, enabled: true, canRead: true, expiresAt: '2098-06-01T00:00:00Z' }
+  const combined = renderToStaticMarkup(<ClientSummary company={company} mekanoPlan={mekanoPlan} />)
+  expect(combined).toContain('Facturación electrónica')
+  expect(combined).toContain('Plantilla Mekano')
+  expect(combined).toContain('>42</strong>')
+  expect(combined).toContain('2099')
+  const standalone = renderToStaticMarkup(<ClientSummary company={{ ...company, integrations: [] }} mekanoPlan={mekanoPlan} onPlan={() => {}} />)
+  expect(standalone).toContain('Plantilla Mekano')
+  expect(standalone).toContain('Asignar plan')
+  expect(standalone).not.toContain('Sin plan asignado')
+  expect(standalone).not.toContain('Facturación electrónica')
+})
+
 it('muestra el vencimiento del certificado aunque la periodicidad produzca otra fecha', () => {
   const differentDate = { ...company, subscriptionDueDate: '2097-06-01' }
   const html = renderToStaticMarkup(<MemoryRouter><AdminTracking companies={[differentDate]} loading={false} onUpdated={() => {}} onCreate={() => {}} /></MemoryRouter>)

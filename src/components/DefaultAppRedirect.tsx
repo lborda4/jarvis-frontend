@@ -4,6 +4,7 @@ import { companyJarvisModules } from '../types/companyModules'
 import LoadingIndicator from './LoadingIndicator'
 import JarvisDashboardPage from '../pages/JarvisDashboardPage'
 import { useIntegrationSetup } from '../context/IntegrationSetupContext'
+import { useMekanoAccess } from '../context/MekanoAccessContext'
 import '../pages/AuthPages.css'
 
 function DefaultAppRedirect() {
@@ -16,8 +17,11 @@ function DefaultAppRedirect() {
     isSupportDocumentEnabled,
     integrationMode,
   } = useIntegrationSetup()
+  const { standalone: mekanoOnly, enabled: mekanoEnabled, loading: checkingMekano } = useMekanoAccess()
 
-  if (isCheckingSetup || integrationMode === 'unknown') {
+  if (mekanoOnly) return <Navigate to={mekanoEnabled ? '/plantilla-mekano' : '/configuracion/mi-plan-y-pagos?tab=addons'} replace />
+
+  if (isCheckingSetup || checkingMekano || integrationMode === 'unknown') {
     return (
       <div className="auth-loading-screen">
         <LoadingIndicator message="Cargando..." />

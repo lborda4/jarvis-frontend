@@ -2,11 +2,12 @@ import { Link } from 'react-router-dom'
 import InvoiceApiDocumentation from '../components/InvoiceApiDocumentation'
 import { useState } from 'react'
 import { MarketingHeader, MarketingFooter } from '../components/MarketingShell'
-import { WHATSAPP_DEMO_HREF } from '../constants/contact'
+import { buildWhatsappHref, WHATSAPP_DEMO_HREF, CONTACT_PHONE, CONTACT_PHONE_LABEL } from '../constants/contact'
 import { MARKETING_FAQS } from '../marketing/content'
-import { BILLING_PLANS, PAYROLL_PLAN } from '../marketing/catalog'
+import { BILLING_PLANS, PAYROLL_PLAN, SIIGO_PLANS } from '../marketing/catalog'
 import { ComplianceCombos } from '../components/PortfolioPricing'
 import './SolutionLanding.css'
+import './HomeLanding.css'
 import PricingPeriodToggle from '../components/PricingPeriodToggle'
 import { periodicPrice, type PricingPeriod } from '../marketing/pricingPeriod'
 
@@ -24,25 +25,69 @@ function SolutionIcon({ name }: { name: IconName }) {
 }
 
 const benefits: { icon: IconName; title: string; description: string }[] = [
-  { icon: 'shield', title: 'Cumplimiento normativo', description: 'Siempre actualizado' },
-  { icon: 'support', title: 'Acompañamiento experto', description: 'En todo el proceso' },
-  { icon: 'bolt', title: 'Implementación ágil', description: 'Empieza en poco tiempo' },
-  { icon: 'growth', title: 'Tu negocio más eficiente', description: 'Desde un solo lugar' },
+  { icon: 'shield', title: 'Revisa antes de enviar', description: 'Validaciones para tus documentos' },
+  { icon: 'support', title: 'Acompañamiento cercano', description: 'Desde la configuración inicial' },
+  { icon: 'bolt', title: 'Menos tareas repetitivas', description: 'Cargues desde Excel y automatización' },
+  { icon: 'growth', title: 'Crece a tu ritmo', description: 'Planes y recargas según tu operación' },
 ]
+
+const steps = [
+  { title: 'Encuentra tu solución', description: 'Revisamos qué necesitas: emitir documentos, gestionar la nómina o agilizar el trabajo en Siigo.' },
+  { title: 'Ponla en marcha con ayuda', description: 'Te acompañamos a configurar tu empresa y preparar los datos para empezar a trabajar.' },
+  { title: 'Prepara, revisa y envía', description: 'Trabaja en Jarvis, valida la información antes de enviarla y consulta tus documentos cuando los necesites.' },
+]
+
+function WorkflowPreview() {
+  return <div className="home-preview" aria-label="Ejemplo ilustrativo de preparación de documentos en Jarvis">
+    <div className="home-preview__bar"><span className="home-preview__brand">Jarvis <span>/ Tu espacio de trabajo</span></span><span className="home-preview__avatar" aria-hidden="true">J</span></div>
+    <div className="home-preview__body">
+      <p className="home-preview__eyebrow">MENOS PASOS MANUALES</p>
+      <h2>Todo empieza con tus datos.</h2>
+      <p>Un flujo para preparar, revisar y seguir.</p>
+      <ol className="home-preview__flow">
+        <li><span className="home-preview__icon"><SolutionIcon name="invoice" /></span><div><strong>Prepara la información</strong><span>Tus documentos y archivos de Excel</span></div><span className="home-preview__step">01</span></li>
+        <li><span className="home-preview__icon"><SolutionIcon name="shield" /></span><div><strong>Revisa con tranquilidad</strong><span>Datos organizados antes del envío</span></div><span className="home-preview__step">02</span></li>
+        <li><span className="home-preview__icon"><SolutionIcon name="bolt" /></span><div><strong>Continúa tu operación</strong><span>Emisión DIAN o integración con Siigo</span></div><span className="home-preview__step">03</span></li>
+      </ol>
+      <div className="home-preview__destinations"><span>Facturación</span><span>Nómina</span><span>Siigo</span></div>
+    </div>
+    <p className="home-preview__caption">Vista ilustrativa · Funciones según la solución contratada</p>
+  </div>
+}
 
 export default function SolutionLanding() {
   const [period, setPeriod] = useState<PricingPeriod>('month')
   const billingPrice = periodicPrice(BILLING_PLANS[0].amount, period)
   const payrollPrice = periodicPrice(PAYROLL_PLAN.amount, period)
-  const automationPrice = periodicPrice(35000, period, 'month')
-  return <div className="solution-landing">
-    <MarketingHeader home />
+  const automationPrice = periodicPrice(SIIGO_PLANS[0].amount!, period, 'month')
+  return <div className="solution-landing solution-home">
+    <MarketingHeader home links={[
+      { href: '#precios', label: 'Planes y precios' },
+      { href: '#como-funciona', label: 'Cómo funciona' },
+      { href: '#preguntas-frecuentes', label: 'Preguntas frecuentes' },
+    ]} />
 
     <main id="contenido">
-      <section className="solution-plans" aria-labelledby="solution-title">
-        <div className="solution-intro"><span className="solution-eyebrow">Facturación · Nómina · Contabilidad</span><h1 id="solution-title">Elige tu solución <span>Jarvis</span></h1><p>Factura ante la DIAN, envía tu nómina electrónica o agiliza la causación en Siigo. Elige lo que necesita tu negocio; te acompañamos a ponerlo en marcha.</p></div>
-        <PricingPeriodToggle period={period} onChange={setPeriod} />
-        <div className="solution-cards" id="precios">
+      <section className="home-hero" aria-labelledby="home-title">
+        <div className="home-container home-hero__grid">
+          <div className="home-hero__copy">
+            <p className="home-eyebrow">PARA EMPRESAS Y CONTADORES EN COLOMBIA</p>
+            <h1 id="home-title">Facturación y nómina.<span>Más simples con Jarvis.</span></h1>
+            <p className="home-hero__lead">Emite tus documentos electrónicos, envía la nómina de tu equipo o agiliza tus compras en Siigo. Elige lo que necesitas y cuenta con ayuda para ponerlo en marcha.</p>
+            <div className="home-actions"><a className="solution-button" href="#soluciones">Encuentra tu solución <span aria-hidden="true">↗</span></a><a className="home-hero__demo" href={WHATSAPP_DEMO_HREF} target="_blank" rel="noopener noreferrer">Solicitar una demo <span aria-hidden="true">↗</span></a></div>
+            <p className="home-hero__note"><SolutionIcon name="support" /> Acompañamiento desde la configuración inicial.</p>
+          </div>
+          <WorkflowPreview />
+        </div>
+        <div className="home-container home-hero__foot"><span>ELIGE TU PUNTO DE PARTIDA</span><a href="/facturacion-electronica">Emitir ante la DIAN</a><a href="/nomina-electronica">Gestionar mi nómina</a><a href="/siigo">Automatizar con Siigo</a></div>
+      </section>
+
+      <section className="solution-benefits home-benefits" id="acompanamiento" aria-label="Beneficios de Jarvis">{benefits.map(benefit => <div key={benefit.title}><SolutionIcon name={benefit.icon} /><p><strong>{benefit.title}</strong><span>{benefit.description}</span></p></div>)}</section>
+
+      <section className="solution-plans home-plans" id="soluciones" aria-labelledby="solution-title">
+        <div className="home-section-heading"><div><span className="solution-eyebrow">Cada negocio tiene su forma de avanzar</span><h2 id="solution-title">Elige tu solución Jarvis</h2></div><p>Empieza por lo que tu empresa necesita hoy. Conoce qué incluye cada solución y encuentra el plan que se ajusta a tu operación.</p></div>
+        <div className="home-pricing-heading" id="precios"><p>Planes y precios <span>· Valores en COP</span></p><PricingPeriodToggle period={period} onChange={setPeriod} /></div>
+        <div className="solution-cards">
           <article className="solution-card solution-card--featured" aria-labelledby="billing-title">
             <header className="solution-card__heading"><SolutionIcon name="invoice" /><h2 id="billing-title">Facturación<br />Electrónica</h2></header>
             <p className="solution-card__description">Para emitir tus facturas y documentos electrónicos ante la DIAN.</p>
@@ -53,7 +98,7 @@ export default function SolutionLanding() {
               <ul className="solution-features">
                 <li><strong className="solution-highlight">50 documentos en tu primera inscripción</strong></li>
                 <li>Emisión y envío de facturas</li><li><strong>Certificado digital incluido</strong></li><li>Acompañamiento personalizado</li>
-                <li><strong>Documento soporte, RADIAN y notas de ajuste</strong></li>
+                <li><strong>Documento soporte, RADIAN y notas débito y crédito</strong></li>
               </ul>
               <Link className="solution-button solution-card__cta" to="/facturacion-electronica" aria-label="Conocer más sobre facturación electrónica">Conocer más</Link>
             </div>
@@ -71,23 +116,37 @@ export default function SolutionLanding() {
           </article>
           <article className="solution-card solution-card--automation" aria-labelledby="automation-title">
             <header className="solution-card__heading"><SolutionIcon name="gear" /><h2 id="automation-title">Causación<br />automática</h2></header>
-            <p className="solution-card__description">Para llevar la información de la DIAN a tu operación contable en Siigo.</p>
+            <p className="solution-card__description">Para preparar compras y documentos soporte y agilizar tu trabajo en Siigo con ayuda de IA.</p>
             <div className="solution-card__body">
-              <p className="solution-card__integration">Integración con Siigo</p>
+              <p className="solution-card__integration">Desde · Integración con Siigo</p>
               <p className="solution-price">{automationPrice.price}<span>{automationPrice.suffix}</span></p>
-              <p className="solution-card__terms">Plan inicial · {automationPrice.terms}</p>
-              <ul className="solution-features"><li><strong>Carga de información directa desde la DIAN</strong></li><li>Generación de PDF de la DIAN</li><li>RADIAN masivo (carga por Excel y CUFE)</li><li>Acompañamiento en la causación</li></ul>
+              <p className="solution-card__terms">{automationPrice.terms}</p>
+              <ul className="solution-features"><li><strong>Hasta 100 documentos soporte al mes en el plan inicial</strong></li><li>Cargue masivo desde Excel</li><li>Validaciones antes del envío</li><li>Consulta el alcance de compras e IA con un asesor</li></ul>
               <Link className="solution-button solution-button--outline solution-card__cta" to="/siigo" aria-label="Conocer más sobre causación automática">Conocer más</Link>
             </div>
           </article>
         </div>
-        <p className="solution-price-note">Facturación, nómina y combos con valor anual. Valores en pesos colombianos (COP). Facturación regular: 25 documentos incluidos; los 50 de obsequio aplican solo en la primera inscripción.</p>
+        <p className="solution-price-note">Facturación, nómina y combos se pagan por año. La vista mensual muestra su equivalente aproximado. Siigo se paga por mes; requiere tu cuenta de Siigo. Los 50 documentos de obsequio aplican solo en la primera inscripción; la inscripción regular incluye 25. <Link to="/facturacion-electronica#precios">Ver todos los planes de facturación.</Link></p>
         <ComplianceCombos period={period} />
       </section>
 
-      <section className="solution-benefits" id="acompanamiento" aria-label="Beneficios de Jarvis">{benefits.map(benefit => <div key={benefit.title}><SolutionIcon name={benefit.icon} /><p><strong>{benefit.title}</strong><span>{benefit.description}</span></p></div>)}</section>
-      <section className="solution-more" id="integraciones" aria-labelledby="integration-title"><div><span className="solution-eyebrow">Conecta tu operación</span><h2 id="integration-title">Tus soluciones, en un solo lugar</h2><p>Emite tus documentos electrónicos desde Jarvis, directamente con la DIAN. Si ya trabajas con Siigo, conecta tu cuenta para agilizar tu operación contable.</p></div><div className="solution-more__links"><Link to="/facturacion-electronica#precios">Ver planes de facturación <span aria-hidden="true">↗</span></Link><Link to="/siigo">Conocer la integración con Siigo <span aria-hidden="true">↗</span></Link><a href={WHATSAPP_DEMO_HREF} target="_blank" rel="noopener noreferrer">Hablar con un asesor <span aria-hidden="true">↗</span></a></div></section>
-      <section className="solution-faq" aria-labelledby="solution-faq-title"><h2 id="solution-faq-title">Te ayudamos a elegir</h2>{MARKETING_FAQS.home.map(faq => <details key={faq.question}><summary>{faq.question}</summary><p>{faq.answer}</p></details>)}</section>
+      <section className="home-workflow" id="como-funciona" aria-labelledby="home-workflow-title"><div className="home-container">
+        <div className="home-section-heading"><div><span className="solution-eyebrow">Así empiezas con Jarvis</span><h2 id="home-workflow-title">De la primera pregunta<br />al primer documento.</h2></div><p>No tienes que resolverlo todo a solas. Te orientamos para elegir y configurar tu solución.</p></div>
+        <ol className="home-steps">{steps.map((step, index) => <li key={step.title}><span className="home-steps__number">0{index + 1}</span><h3>{step.title}</h3><p>{step.description}</p></li>)}</ol>
+        <a href={buildWhatsappHref('Hola, quiero ayuda para elegir y poner en marcha mi solución Jarvis')} className="home-text-link" target="_blank" rel="noopener noreferrer">Quiero que me orienten <span aria-hidden="true">↗</span></a>
+      </div></section>
+
+      <section className="home-container home-extensions" id="integraciones" aria-labelledby="home-extensions-title">
+        <div className="home-section-heading"><div><span className="solution-eyebrow">Herramientas para conectar tu trabajo</span><h2 id="home-extensions-title">Tu operación tiene más posibilidades.</h2></div><p>Complementa tu forma de trabajar con herramientas para preparar archivos o integrar la información de tus facturas.</p></div>
+        <div className="home-extensions__grid">
+          <article className="home-extension"><span className="home-extension__tag">Plan adicional por empresa</span><SolutionIcon name="invoice" /><h3>Plantilla Mekano</h3><p>Clasifica terceros, configura tus referencias y prepara el Excel para Mekano. Puedes elegir este plan por separado o adicionarlo a tu plan actual de Jarvis.</p><a href={buildWhatsappHref('Hola, quiero información sobre el plan adicional Plantilla Mekano para mi empresa')} className="home-text-link" target="_blank" rel="noopener noreferrer">Consultar Plantilla Mekano <span aria-hidden="true">↗</span></a></article>
+          <article className="home-extension"><span className="home-extension__tag">Para integrar tu software</span><SolutionIcon name="gear" /><h3>La información de tus facturas, conectada</h3><p>Consulta por CUFE las facturas disponibles en Jarvis y trabaja con sus datos en JSON o su archivo XML. Conoce los ejemplos y el acceso para tu integración.</p><a href="#documentacion" className="home-text-link">Explorar la documentación API <span aria-hidden="true">↗</span></a></article>
+        </div>
+      </section>
+
+      <section className="home-faq-section" id="preguntas-frecuentes" aria-labelledby="solution-faq-title"><div className="home-container home-faq-grid"><div><span className="solution-eyebrow">Resuelve tus dudas</span><h2 id="solution-faq-title">El siguiente paso,<br />con las cosas claras.</h2><p>Esto es lo que conviene saber antes de elegir tu solución.</p><a href={WHATSAPP_DEMO_HREF} className="home-text-link" target="_blank" rel="noopener noreferrer">Hablar con un asesor <span aria-hidden="true">↗</span></a></div><div className="solution-faq">{MARKETING_FAQS.home.map(faq => <details key={faq.question}><summary>{faq.question}</summary><p>{faq.answer}</p></details>)}</div></div></section>
+
+      <section className="home-container home-contact" id="contacto" aria-labelledby="home-contact-title"><div><p className="home-eyebrow">HABLEMOS DE TU EMPRESA</p><h2 id="home-contact-title">Menos pendientes.<br />Más tiempo para avanzar.</h2><p>Cuéntanos cómo trabajas y te ayudamos a encontrar tu solución Jarvis.</p></div><div className="home-contact__actions"><a href={WHATSAPP_DEMO_HREF} className="solution-button" target="_blank" rel="noopener noreferrer">Solicitar una demo <span aria-hidden="true">↗</span></a><a href={`tel:${CONTACT_PHONE}`}>O llámanos al {CONTACT_PHONE_LABEL}</a></div></section>
       <InvoiceApiDocumentation />
     </main>
     <MarketingFooter />

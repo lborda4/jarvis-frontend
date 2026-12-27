@@ -7,6 +7,7 @@ import IntegrationPolicyModal from '../components/IntegrationPolicyModal'
 import { getIntegrationPolicy } from '../constants/integrationPolicies'
 import { useAuth } from '../context/AuthContext'
 import { useIntegrationSetup } from '../context/IntegrationSetupContext'
+import { useMekanoAccess } from '../context/MekanoAccessContext'
 import { WHATSAPP_SUPPORT_HREF } from '../constants/contact'
 import {
   AdminIcon,
@@ -90,6 +91,7 @@ function Sidebar({ isOpen, onClose, onOpen }: SidebarProps) {
     documentsUsed: totalDocumentsUsed,
     documentsRemaining: totalDocumentsRemaining,
   } = useIntegrationSetup()
+  const { enabled: hasMekanoPlan, standalone: mekanoOnly } = useMekanoAccess()
   const activePolicy = getIntegrationPolicy(integrationMode)
   const modules = companyJarvisModules(user?.company?.jarvisModules)
   const hasBilling = modules.includes('BILLING')
@@ -101,7 +103,7 @@ function Sidebar({ isOpen, onClose, onOpen }: SidebarProps) {
     ...(integrationMode !== 'purchases' ? [{ label: 'Configuración inicial', to: setupPath, icon: SettingsIcon }] : []),
     { label: 'Mi plan y pagos', to: '/configuracion/mi-plan-y-pagos', icon: PaymentCardIcon },
   ] }
-  const showUsageIndicator = isConfigured && isSubscriptionActive && !isJarvisCompany && integrationMode !== 'purchases'
+  const showUsageIndicator = !mekanoOnly && isConfigured && isSubscriptionActive && !isJarvisCompany && integrationMode !== 'purchases'
   const activeQuota = !isJarvisCompany ? documentQuotas[location.pathname.startsWith('/factura-compra') ? 'PURCHASE_INVOICE' : 'SUPPORT_DOCUMENT'] : undefined
   const documentLimit = activeQuota ? activeQuota.documentLimit : totalDocumentLimit
   const documentsUsed = activeQuota ? activeQuota.documentsUsed : totalDocumentsUsed
@@ -121,8 +123,8 @@ function Sidebar({ isOpen, onClose, onOpen }: SidebarProps) {
         ? 'warning'
         : 'normal'
 
-  const navItems: NavItem[] = [
-    { label: 'Plantilla Mekano', to: '/plantilla-mekano', icon: DocumentIcon },
+  let navItems: NavItem[] = [
+    ...(hasMekanoPlan ? [{ label: 'Plantilla Mekano', to: '/plantilla-mekano', icon: DocumentIcon }] : []),
     ...(integrationMode === 'purchases' ? [{ label: 'Tu token', to: '/tu-token', icon: DocumentIcon }] : []),
     ...(isJarvisCompany ? [{ label: 'Inicio', to: '/inicio', icon: HomeIcon }] : []),
     ...(isJarvisCompany && hasBilling ? [{ label: 'Reportes', to: '/reportes', icon: DocumentIcon }] : []),
@@ -221,7 +223,8 @@ function Sidebar({ isOpen, onClose, onOpen }: SidebarProps) {
       : []),
   ]
 
-  navItems.push(settingsItem)
+  if (mekanoOnly) navItems = navItems.filter(item => ['/plantilla-mekano', '/admin', '/asesor'].includes(item.to))
+  else navItems.push(settingsItem)
 
   const handleLogout = () => {
     logout()

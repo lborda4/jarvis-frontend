@@ -1,5 +1,7 @@
 import { billingOrderLabel } from '../utils/billingOrder'
 import PurchasesPlanPanel from '../components/PurchasesPlanPanel'
+import MekanoAdditionalPlan from '../components/MekanoAdditionalPlan'
+import { useMekanoAccess } from '../context/MekanoAccessContext'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -27,6 +29,8 @@ import './BillingPage.css'
 const dateLabel = (value: string | null) => value ? new Date(value).toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: 'numeric' }) : 'Sin fecha registrada'
 export default function BillingPage() {
   const { integrationMode } = useIntegrationSetup()
+  const { standalone } = useMekanoAccess()
+  if (standalone) return <main className="integration-page billing-page"><PageHeader title="Mi plan y pagos" /><MekanoAdditionalPlan /></main>
   return integrationMode === 'purchases' ? <PurchasesPlanPanel /> : <BillingContent />
 }
 function BillingContent() {
@@ -37,7 +41,7 @@ function BillingContent() {
 function CompanyBilling() {
   const { setupPath } = useIntegrationSetup()
   const [params, setParams] = useSearchParams()
-  const tab = ['topups','renewal','history'].includes(params.get('tab') ?? '') ? params.get('tab')! : 'topups'
+  const tab = ['topups','renewal','history','addons'].includes(params.get('tab') ?? '') ? params.get('tab')! : 'topups'
   const [overview, setOverview] = useState<BillingOverview | null>(null)
   const [orders, setOrders] = useState<BillingOrders | null>(null)
   const [page, setPage] = useState(1), [revision, setRevision] = useState(0)
@@ -110,8 +114,9 @@ function CompanyBilling() {
         <Banner variant="info" message="Paga con el QR o la llave de Bancolombia. Después de reportar tu transferencia, administración verificará el ingreso antes de activar la compra." />}
       <section className="billing-plans" aria-label="Plan actual">{overview.subscriptions.map(item => <BillingSubscriptionCard key={item.provider} subscription={item} busy={busy} onRenew={() => chooseTab('renewal')} />)}</section>
       {!overview.subscriptions.length && <section className="integration-card"><h2>Tu empresa aún no tiene un plan asignado</h2><p>Comunícate con tu asesor para conocer las opciones disponibles.</p></section>}
-      <div className="billing-tabs" role="group" aria-label="Compras y pagos">{[{id:'topups',label:'Comprar recargas'},{id:'renewal',label:'Renovar plan'},{id:'history',label:'Historial'}].map(item => <Button key={item.id} variant={tab === item.id ? 'primary' : 'outline'} aria-pressed={tab === item.id} disabled={busy} onClick={() => chooseTab(item.id)}>{item.label}</Button>)}</div>
-      {tab !== 'history' && <section className="integration-card billing-purchase">
+      <div className="billing-tabs" role="group" aria-label="Compras y pagos">{[{id:'topups',label:'Comprar recargas'},{id:'renewal',label:'Renovar plan'},{id:'addons',label:'Planes adicionales'},{id:'history',label:'Historial'}].map(item => <Button key={item.id} variant={tab === item.id ? 'primary' : 'outline'} aria-pressed={tab === item.id} disabled={busy} onClick={() => chooseTab(item.id)}>{item.label}</Button>)}</div>
+      {tab === 'addons' && <MekanoAdditionalPlan />}
+      {tab !== 'history' && tab !== 'addons' && <section className="integration-card billing-purchase">
         <div className="billing-section-heading"><div><h2>{tab === 'renewal' ? 'Elige tu plan de renovación' : 'Elige tus recargas'}</h2><p>{tab === 'renewal' ? 'El plan actual se conserva hasta confirmar el pago y autorizar la renovación.' : 'Las recargas corresponden al período de tu plan actual.'}</p></div></div>
         {tab === 'topups' ? overview.topUps.length ? <fieldset className="billing-products"><legend className="billing-sr-only">Recargas compatibles con tu plan</legend>{overview.topUps.map(item => <label key={item.code} className={'billing-product' + (topUps.includes(item.code) ? ' billing-product--selected' : '')}>
           <input type="checkbox" checked={topUps.includes(item.code)} disabled={busy || overview.company.isDemo} onChange={event => { requestId.current = null; setTopUps(current => event.target.checked ? [...current,item.code] : current.filter(code => code !== item.code)) }} />
