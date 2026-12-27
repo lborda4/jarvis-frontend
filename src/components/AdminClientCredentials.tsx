@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { updateCompanyIdSoftware, updateCompanyNextPymeToken } from '../services/adminService'
+import { refreshAdminCompanyCertificate, updateCompanyIdSoftware, updateCompanyNextPymeToken } from '../services/adminService'
 import { getApiErrorMessage } from '../services/apiClient'
 import type { AdminCompanyListItem } from '../types/admin'
 import { trackingDueDate } from '../utils/companyTracking'
@@ -15,11 +15,24 @@ export default function AdminClientCredentials({ company, onUpdated }: {
   const [software, setSoftware] = useState(company.idSoftware ?? '')
   const [token, setToken] = useState('')
   const [tokenRevision, setTokenRevision] = useState(0)
-  const [busy, setBusy] = useState<'software' | 'token' | null>(null)
+  const [busy, setBusy] = useState<'software' | 'token' | 'certificate' | null>(null)
   const busyRef = useRef(false)
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const certificateDueDate = trackingDueDate(company)
+  const canRefreshCertificate = !company.isDemo && company.integrations?.some(item => item.active !== false && (item.provider === 'JARVIS' || item.provider === 'SIIGO'))
+
+  async function refreshCertificate() {
+    if (busyRef.current || !canRefreshCertificate) return
+    busyRef.current = true; setBusy('certificate'); setError(''); setSuccess('')
+    try {
+      const { company: saved } = await refreshAdminCompanyCertificate(company.id)
+      onUpdated({ integrations: saved.integrations, subscriptionDueDate: saved.subscriptionDueDate })
+      setSuccess('Fecha de vencimiento actualizada y guardada.')
+    } catch (failure) {
+      setError(getApiErrorMessage(failure, 'No se pudo actualizar el vencimiento. Verifica el token de integración y que el backend tenga habilitada esta función.'))
+    } finally { busyRef.current = false; setBusy(null) }
+  }
 
   async function save(event: FormEvent, field: 'software' | 'token') {
     event.preventDefault()
@@ -45,7 +58,9 @@ export default function AdminClientCredentials({ company, onUpdated }: {
   return <section className="admin-card" aria-labelledby="admin-client-credentials-title">
     <h2 id="admin-client-credentials-title">Configuración de NextPyme</h2>
     <p>Edita el token de NextPyme y el ID de software de {company.name}.</p>
-    <p>Vencimiento del certificado digital: {certificateDueDate ? new Date(`${certificateDueDate}T12:00:00-05:00`).toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: 'numeric' }) : 'Pendiente de consultar al guardar el token y el ID de software.'}</p>
+    <p aria-live="polite">Vencimiento del certificado digital: {certificateDueDate ? new Date(`${certificateDueDate}T12:00:00-05:00`).toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: 'numeric' }) : 'Sin consultar.'}</p>
+    <div className="client-detail__actions"><Button variant="outline" disabled={Boolean(busy) || !canRefreshCertificate} aria-busy={busy === 'certificate'} onClick={() => void refreshCertificate()}>{busy === 'certificate' ? 'Consultando y guardando…' : 'Actualizar fecha de vencimiento'}</Button></div>
+    <p>{company.isDemo ? 'Las empresas demo no consultan certificados reales.' : !canRefreshCertificate ? 'La actualización requiere una integración activa Jarvis o Siigo.' : 'Consulta el certificado con el NIT y la configuración guardada de esta empresa, y guarda su vigencia sin reasignar el plan.'}</p>
     <div className="admin-form__grid">
       <form className="admin-form" onSubmit={event => void save(event, 'token')}>
         <AdvisorClientTokenField key={tokenRevision} hasToken={Boolean(company.nextPymeToken)} hint={company.nextPymeToken ? `**${company.nextPymeToken.slice(-4)}` : null} value={token} onChange={setToken} disabled={Boolean(busy)} loading={false} />

@@ -28,6 +28,7 @@ import type {
   UpsertBoldCashRegisterResponse,
 } from '../types/admin'
 import type { IntegrationProvider } from '../types/admin'
+import { isAxiosError } from 'axios'
 import { apiClient } from './apiClient'
 import { cachedQuery, companyQueryKey, invalidateQueryCache, QUERY_STALE_MS } from './queryCache'
 
@@ -85,6 +86,24 @@ export async function fetchAdminDocumentPackage(companyId: string): Promise<{ da
 
 export async function assignAdminDocumentPackage(companyId: string, request: { documents: number }): Promise<{ data: unknown }> {
   return (await apiClient.put<{ data: unknown }>(`${ADMIN_COMPANIES_ENDPOINT}/${companyId}/nextpyme/package`, request)).data
+}
+
+export async function refreshAdminCompanyCertificate(companyId: string): Promise<CreateAdminCompanyResponse> {
+  try {
+    const { data } = await apiClient.post<CreateAdminCompanyResponse>(
+      `${ADMIN_COMPANIES_ENDPOINT}/${encodeURIComponent(companyId)}/nextpyme/certificate/refresh`, {},
+    )
+    for (const prefix of ['admin:companies', 'admin:company-details', 'advisor:dashboard']) invalidateQueryCache(prefix)
+    return data
+  } catch (failure) {
+    if (isAxiosError(failure)) {
+      // Only translate our explicit error codes; never expose remote bodies, tokens or database errors.
+      const code = failure.response?.data?.code
+      if (code === 'CERTIFICATE_LOOKUP_FAILED') throw new Error('No se pudo consultar el certificado. Verifica el token guardado y que la empresa tenga un certificado digital válido.', { cause: failure })
+      if (code === 'CERTIFICATE_SAVE_FAILED') throw new Error('No se pudo confirmar el guardado del vencimiento. Revisa el backend y sus migraciones antes de volver a consultar.', { cause: failure })
+    }
+    throw failure
+  }
 }
 
 export async function updateCompanyIdSoftware(companyId: string, request: { idSoftware: string | null }): Promise<CreateAdminCompanyResponse> {

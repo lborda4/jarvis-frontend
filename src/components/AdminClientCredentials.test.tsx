@@ -29,3 +29,19 @@ it('permite configurar clientes sin credenciales sin inventar una máscara', () 
   expect(html).not.toContain('Cambiar token')
   expect(html).not.toContain('value="**')
 })
+
+it.each(['JARVIS', 'SIIGO'])('permite actualizar el certificado de %s sin exigir software ni token propios', provider => {
+  const company = { id: 'company', name: 'Cliente', nextPymeToken: null, idSoftware: null, integrations: [{ provider, active: true }] } as AdminCompanyListItem
+  const html = renderToStaticMarkup(<AdminClientCredentials company={company} onUpdated={() => {}} />)
+  expect(html).toContain('Sin consultar.')
+  expect(html).toContain('NIT y la configuración guardada de esta empresa')
+  const button = html.match(/<button[^>]*>Actualizar fecha de vencimiento<\/button>/)?.[0]
+  expect(button).toBeTruthy()
+  expect(button).not.toContain('disabled')
+})
+
+it.each(['demo', 'inactive', 'no-integration'])('bloquea la consulta real de certificado para %s', kind => {
+  const company = { id: 'company', name: 'Cliente', isDemo: kind === 'demo', integrations: kind === 'no-integration' ? [] : [{ provider: 'JARVIS', active: kind !== 'inactive' }] } as AdminCompanyListItem
+  const html = renderToStaticMarkup(<AdminClientCredentials company={company} onUpdated={() => {}} />)
+  expect(html.match(/<button[^>]*>Actualizar fecha de vencimiento<\/button>/)?.[0]).toContain('disabled')
+})
