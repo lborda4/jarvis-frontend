@@ -99,7 +99,26 @@ export async function refreshAdminCompanyCertificate(companyId: string): Promise
     if (isAxiosError(failure)) {
       // Only translate our explicit error codes; never expose remote bodies, tokens or database errors.
       const code = failure.response?.data?.code
-      if (code === 'CERTIFICATE_LOOKUP_FAILED') throw new Error('No se pudo consultar el certificado. Verifica el token guardado y que la empresa tenga un certificado digital válido.', { cause: failure })
+      if (code === 'CERTIFICATE_LOOKUP_FAILED') {
+        const reasons: Record<string, string> = {
+          AUTHORIZATION: 'La consulta de certificados fue rechazada por autorización. Revisa los permisos de la credencial de esta empresa para esa consulta.',
+          NOT_FOUND: 'La consulta de certificados devolvió HTTP 404. Revisa la ruta configurada del servicio.',
+          INVALID_RESPONSE: 'El servicio respondió, pero no devolvió una fecha de certificado en el formato esperado. Revisa el diagnóstico del backend.',
+          NETWORK_ERROR: 'No se recibió respuesta al consultar el certificado. Revisa la conexión y la disponibilidad del servicio.',
+          INVALID_NIT: 'El NIT guardado de esta empresa no tiene un formato válido para consultar el certificado.',
+          PROVIDER_REJECTED: 'El servicio respondió HTTP 200, pero rechazó la consulta (success: false) y no entregó un certificado válido. Revisa el motivo de rechazo en el diagnóstico del backend.',
+          CERTIFICATE_NOT_FOUND: 'El servicio informa que no encuentra el certificado para el NIT consultado. Revisa el registro del certificado de esta empresa en el servicio.',
+          COMPANY_NOT_FOUND: 'El servicio informa que no encuentra la empresa de la consulta. Revisa el NIT registrado en el servicio.',
+          RATE_LIMIT: 'El servicio indicó que se alcanzó el límite de consultas. Espera antes de volver a intentar.',
+        }
+        const reason = failure.response?.data?.certificateReason
+        const status = failure.response?.data?.upstreamStatus
+        const httpStatus = typeof status === 'number' && Number.isInteger(status) && status >= 100 && status <= 599 ? status : null
+        const message = reason === 'HTTP_ERROR'
+          ? `La consulta de certificados devolvió un error HTTP${httpStatus ? ` ${httpStatus}` : ''}. Revisa la disponibilidad del servicio.`
+          : typeof reason === 'string' && Object.hasOwn(reasons, reason) ? reasons[reason] : 'No se pudo consultar el certificado. Intenta nuevamente o revisa los registros del backend.'
+        throw new Error(message, { cause: failure })
+      }
       if (code === 'CERTIFICATE_SAVE_FAILED') throw new Error('No se pudo confirmar el guardado del vencimiento. Revisa el backend y sus migraciones antes de volver a consultar.', { cause: failure })
     }
     throw failure

@@ -6,11 +6,18 @@ guardadas, y guarda su vigencia antes de mostrar la confirmación. No requiere
 volver a guardar el ID de software ni reasignar el plan. Se permite consultar otra
 vez aunque ya haya una fecha guardada.
 
-El token propio de la empresa tiene prioridad. Cuando falta, se usa el token global
-configurado en la empresa de catálogo con NIT `902086460`, siguiendo la configuración
-existente del backend. Ese NIT identifica la configuración global; la consulta del
-certificado siempre usa el NIT de la empresa seleccionada. No se usa el token de
-ejemplo de un cURL.
+La consulta usa exclusivamente `companies.next_pyme_token` y `companies.nit` de la
+empresa seleccionada, los mismos campos utilizados para la nómina. El backend los
+lee desde la base de datos por el ID de empresa recibido en la ruta. No consulta
+credenciales de otra empresa, ni usa el token global o `integrations.credentials`
+como respaldo para consultar certificados. Si falta el token propio se informa el
+problema. El token del cURL de ejemplo no forma parte del código.
+
+La llamada externa es `GET /certificates-listing/{nit}` con la cabecera
+`Authorization: Bearer <token propio guardado>`. Se eliminan puntos, espacios y el
+dígito de verificación del formato del NIT para construir la ruta. El ID de software
+no se utiliza en esta petición. El navegador envía solo el ID de empresa, no la
+máscara del token que se muestra en pantalla.
 
 La fecha se almacena en `integrations.jarvis_certificate_term` para las integraciones
 activas Jarvis/Siigo. El listado, la ficha y las consultas de vigencia reutilizan ese
@@ -38,9 +45,20 @@ corregir la clasificación de la suscripción como vigente o vencida.
   URL de API del frontend. La ruta es
   `POST /admin/companies/:companyId/nextpyme/certificate/refresh`, protegida por el
   guard de administración. No recibe un NIT ni un token desde el navegador.
-- No se pudo consultar el certificado: revisar el token guardado y que el NIT tenga
-  un certificado digital con fecha válida. Los logs seguros del cliente NextPyme
-  indican el NIT, el estado HTTP y la etapa que falló; no registran tokens ni P12.
+- No se pudo consultar el certificado: el mensaje distingue rechazo de autorización
+  (401/403), ruta no encontrada (404), otros errores HTTP, falta de conexión, NIT
+  inválido y una respuesta que no contiene la fecha en el formato esperado. Un error
+  genérico no demuestra que el token guardado sea incorrecto. Los logs seguros del
+  cliente NextPyme indican NIT, estado HTTP y etapa del fallo; para respuestas sin
+  fecha válida incluyen la estructura y campos de fecha permitidos. No registran
+  tokens, respuestas completas ni P12.
+- HTTP 200 con `success: false`: el servicio rechazó la consulta y no entregó datos
+  utilizables del certificado. Se distingue de un fallo de formato de fecha. El
+  diagnóstico clasifica frases conocidas del mensaje como autorización, certificado
+  no encontrado, empresa no encontrada o límite de consultas; cualquier texto no
+  reconocido se deja como rechazo sin clasificar. El texto arbitrario del servicio
+  no se muestra ni se registra. El filtro HTTP conserva únicamente estos motivos
+  permitidos y el estado HTTP para esta operación de administración.
 - No se pudo confirmar el guardado: revisar conexión a la base de datos, migraciones
   y logs del backend antes de repetir. No se muestra una fecha nueva como confirmada
   si falla el guardado.

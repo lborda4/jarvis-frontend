@@ -60,7 +60,7 @@ export default function AdminClientCredentials({ company, onUpdated }: {
     <p>Edita el token de NextPyme y el ID de software de {company.name}.</p>
     <p aria-live="polite">Vencimiento del certificado digital: {certificateDueDate ? new Date(`${certificateDueDate}T12:00:00-05:00`).toLocaleDateString('es-CO', { timeZone: 'America/Bogota', day: '2-digit', month: '2-digit', year: 'numeric' }) : 'Sin consultar.'}</p>
     <div className="client-detail__actions"><Button variant="outline" disabled={Boolean(busy) || !canRefreshCertificate} aria-busy={busy === 'certificate'} onClick={() => void refreshCertificate()}>{busy === 'certificate' ? 'Consultando y guardando…' : 'Actualizar fecha de vencimiento'}</Button></div>
-    <p>{company.isDemo ? 'Las empresas demo no consultan certificados reales.' : !canRefreshCertificate ? 'La actualización requiere una integración activa Jarvis o Siigo.' : 'Consulta el certificado con el NIT y la configuración guardada de esta empresa, y guarda su vigencia sin reasignar el plan.'}</p>
+    <p>{company.isDemo ? 'Las empresas demo no consultan certificados reales.' : !canRefreshCertificate ? 'La actualización requiere una integración activa Jarvis o Siigo.' : <>Consulta con el NIT {company.nit} y el token de NextPyme guardado de esta misma empresa. Guarda la vigencia sin reasignar el plan.</>}</p>
     <div className="admin-form__grid">
       <form className="admin-form" onSubmit={event => void save(event, 'token')}>
         <AdvisorClientTokenField key={tokenRevision} hasToken={Boolean(company.nextPymeToken)} hint={company.nextPymeToken ? `**${company.nextPymeToken.slice(-4)}` : null} value={token} onChange={setToken} disabled={Boolean(busy)} loading={false} />

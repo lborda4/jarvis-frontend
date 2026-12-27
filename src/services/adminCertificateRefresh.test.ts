@@ -27,9 +27,25 @@ it('propaga el error y conserva el vencimiento anterior si la actualización no 
 })
 
 it.each([
-  ['CERTIFICATE_LOOKUP_FAILED', 'Verifica el token guardado'],
+  ['CERTIFICATE_LOOKUP_FAILED', 'revisa los registros del backend'],
   ['CERTIFICATE_SAVE_FAILED', 'Revisa el backend y sus migraciones'],
 ])('presenta una indicación segura para %s sin exponer el error interno', async (code, message) => {
   post.mockRejectedValue({ isAxiosError: true, response: { status: 502, data: { code, message: 'private remote body and credentials' } } })
   await expect(refreshAdminCompanyCertificate('company')).rejects.toThrow(message)
+})
+
+it.each([
+  ['AUTHORIZATION', 401, 'rechazada por autorización'],
+  ['NOT_FOUND', 404, 'HTTP 404'],
+  ['HTTP_ERROR', 503, 'HTTP 503'],
+  ['INVALID_RESPONSE', 200, 'no devolvió una fecha de certificado en el formato esperado'],
+  ['NETWORK_ERROR', undefined, 'No se recibió respuesta'],
+  ['INVALID_NIT', undefined, 'NIT guardado'],
+  ['PROVIDER_REJECTED', 200, 'rechazó la consulta (success: false)'],
+  ['CERTIFICATE_NOT_FOUND', 200, 'no encuentra el certificado'],
+  ['COMPANY_NOT_FOUND', 200, 'no encuentra la empresa'],
+  ['RATE_LIMIT', 200, 'límite de consultas'],
+])('distingue %s de un token inválido y oculta las respuestas privadas', async (certificateReason, upstreamStatus, message) => {
+  post.mockRejectedValue({ isAxiosError: true, response: { status: 502, data: { code: 'CERTIFICATE_LOOKUP_FAILED', certificateReason, upstreamStatus, message: 'private-response' } } })
+  await expect(refreshAdminCompanyCertificate('company')).rejects.toThrow(String(message))
 })
