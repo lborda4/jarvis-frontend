@@ -30,12 +30,12 @@ it('permite configurar clientes sin credenciales sin inventar una máscara', () 
   expect(html).not.toContain('value="**')
 })
 
-it.each(['JARVIS', 'SIIGO'])('permite consultar el certificado de %s con el token guardado sin exigir ID de software', provider => {
-  const company = { id: 'company', name: 'Cliente', nit: '901987654', nextPymeToken: 'private-company-token', idSoftware: null, integrations: [{ provider, active: true }] } as AdminCompanyListItem
+it.each(['JARVIS', 'SIIGO'])('permite consultar el certificado de %s con el token de Jarvis sin exigir credenciales propias', provider => {
+  const company = { id: 'company', name: 'Cliente', nit: '901987654', nextPymeToken: null, idSoftware: null, integrations: [{ provider, active: true }] } as AdminCompanyListItem
   const html = renderToStaticMarkup(<AdminClientCredentials company={company} onUpdated={() => {}} />)
   expect(html).toContain('Sin consultar.')
   expect(html).toContain('901987654')
-  expect(html).toContain('el token de NextPyme guardado de esta misma empresa')
+  expect(html).toContain('el token de NextPyme de JARVIS COLOMBIA')
   expect(html).not.toContain('private-company-token')
   const button = html.match(/<button[^>]*>Actualizar fecha de vencimiento<\/button>/)?.[0]
   expect(button).toBeTruthy()

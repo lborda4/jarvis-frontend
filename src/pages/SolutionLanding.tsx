@@ -11,7 +11,7 @@ import './HomeLanding.css'
 import PricingPeriodToggle from '../components/PricingPeriodToggle'
 import { periodicPrice, type PricingPeriod } from '../marketing/pricingPeriod'
 
-type IconName = 'invoice' | 'people' | 'gear' | 'shield' | 'support' | 'bolt' | 'growth'
+type IconName = 'invoice' | 'people' | 'gear' | 'shield' | 'support' | 'bolt' | 'growth' | 'download'
 function SolutionIcon({ name }: { name: IconName }) {
   return <svg className={`solution-icon solution-icon--${name}`} viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     {name === 'invoice' && <><path d="M29 5H11a3 3 0 0 0-3 3v32a3 3 0 0 0 3 3h16M29 5l9 9H29V5Zm9 9v12M16 17h13M16 24h13M16 31h8" /><circle cx="35" cy="36" r="9" className="solution-icon__fill" /><path d="m31 36 3 3 5-6" className="solution-icon__check" /></>}
@@ -21,6 +21,7 @@ function SolutionIcon({ name }: { name: IconName }) {
     {name === 'support' && <><path d="M7 27v-6a17 17 0 0 1 34 0v6M41 35c0 7-9 9-15 9" /><rect x="3" y="23" width="8" height="14" rx="4" /><rect x="37" y="23" width="8" height="14" rx="4" /><rect x="20" y="40" width="9" height="6" rx="3" /></>}
     {name === 'bolt' && <path d="m27 3-19 25h14l-2 17 20-26H26l1-16Z" />}
     {name === 'growth' && <><rect x="5" y="30" width="7" height="13" rx="1" /><rect x="21" y="20" width="7" height="23" rx="1" /><rect x="37" y="7" width="7" height="36" rx="1" /></>}
+    {name === 'download' && <><path d="M24 5v25m-9-9 9 9 9-9M8 31v10h32V31" /></>}
   </svg>
 }
 
@@ -137,10 +138,10 @@ export default function SolutionLanding() {
       </div></section>
 
       <section className="home-container home-extensions" id="integraciones" aria-labelledby="home-extensions-title">
-        <div className="home-section-heading"><div><span className="solution-eyebrow">Herramientas para conectar tu trabajo</span><h2 id="home-extensions-title">Tu operación tiene más posibilidades.</h2></div><p>Complementa tu forma de trabajar con herramientas para preparar archivos o integrar la información de tus facturas.</p></div>
+        <div className="home-section-heading"><div><span className="solution-eyebrow">Herramientas para conectar tu trabajo</span><h2 id="home-extensions-title">Tu operación tiene más posibilidades.</h2></div><p>Organiza la información de tus facturas y prepara tus archivos contables con herramientas que simplifican tu trabajo.</p></div>
         <div className="home-extensions__grid">
           <article className="home-extension"><span className="home-extension__tag">Plan adicional por empresa</span><SolutionIcon name="invoice" /><h3>Plantilla Mekano</h3><p>Clasifica terceros, configura tus referencias y prepara el Excel para Mekano. Puedes elegir este plan por separado o adicionarlo a tu plan actual de Jarvis.</p><a href={buildWhatsappHref('Hola, quiero información sobre el plan adicional Plantilla Mekano para mi empresa')} className="home-text-link" target="_blank" rel="noopener noreferrer">Consultar Plantilla Mekano <span aria-hidden="true">↗</span></a></article>
-          <article className="home-extension"><span className="home-extension__tag">Para integrar tu software</span><SolutionIcon name="gear" /><h3>La información de tus facturas, conectada</h3><p>Consulta por CUFE las facturas disponibles en Jarvis y trabaja con sus datos en JSON o su archivo XML. Conoce los ejemplos y el acceso para tu integración.</p><a href="#documentacion" className="home-text-link">Explorar la documentación API <span aria-hidden="true">↗</span></a></article>
+          <article className="home-extension"><span className="home-extension__tag">Tu token · Descargas DIAN</span><SolutionIcon name="download" /><h3>La información de tu token DIAN, en un Excel</h3><p>Con Tu token, descarga en un solo Excel toda la información de las facturas disponibles en tu token de la DIAN. Consulta tus documentos y trabaja con su detalle organizado para revisar y llevar tus registros contables.</p><a href={buildWhatsappHref('Hola, quiero información sobre Tu token para descargar la información de mi token DIAN en Excel')} className="home-text-link" target="_blank" rel="noopener noreferrer">Consultar Tu token <span aria-hidden="true">↗</span></a></article>
         </div>
       </section>
 

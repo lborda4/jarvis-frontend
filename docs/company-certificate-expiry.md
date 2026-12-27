@@ -6,15 +6,22 @@ guardadas, y guarda su vigencia antes de mostrar la confirmación. No requiere
 volver a guardar el ID de software ni reasignar el plan. Se permite consultar otra
 vez aunque ya haya una fecha guardada.
 
-La consulta usa exclusivamente `companies.next_pyme_token` y `companies.nit` de la
-empresa seleccionada, los mismos campos utilizados para la nómina. El backend los
-lee desde la base de datos por el ID de empresa recibido en la ruta. No consulta
-credenciales de otra empresa, ni usa el token global o `integrations.credentials`
-como respaldo para consultar certificados. Si falta el token propio se informa el
-problema. El token del cURL de ejemplo no forma parte del código.
+Al guardar por primera vez o actualizar el token propio de un cliente Jarvis o
+Siigo, también se consulta el certificado con el token de Jarvis y el NIT del
+cliente, aunque todavía no tenga ID de software. Credenciales y vigencia se
+guardan juntas y la respuesta actualiza la fecha en pantalla. Esto también aplica
+al guardado desde la cartera del asesor.
+
+La consulta usa siempre `companies.next_pyme_token` de JARVIS COLOMBIA S.A.S.,
+identificada por el NIT `902086460`. El NIT de la URL corresponde a la empresa
+seleccionada, leída por el ID recibido en la ruta. No requiere un token propio
+del cliente ni utiliza `integrations.credentials` como respaldo. Si falta el
+token de Jarvis se informa el problema. El token del cURL de ejemplo no forma
+parte del código. Las consultas de resoluciones y nómina conservan el token
+propio de cada empresa.
 
 La llamada externa es `GET /certificates-listing/{nit}` con la cabecera
-`Authorization: Bearer <token propio guardado>`. Se eliminan puntos, espacios y el
+`Authorization: Bearer <token guardado de Jarvis>`. Se eliminan puntos, espacios y el
 dígito de verificación del formato del NIT para construir la ruta. El ID de software
 no se utiliza en esta petición. El navegador envía solo el ID de empresa, no la
 máscara del token que se muestra en pantalla.

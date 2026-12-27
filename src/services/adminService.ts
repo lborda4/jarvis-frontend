@@ -101,7 +101,7 @@ export async function refreshAdminCompanyCertificate(companyId: string): Promise
       const code = failure.response?.data?.code
       if (code === 'CERTIFICATE_LOOKUP_FAILED') {
         const reasons: Record<string, string> = {
-          AUTHORIZATION: 'La consulta de certificados fue rechazada por autorización. Revisa los permisos de la credencial de esta empresa para esa consulta.',
+          AUTHORIZATION: 'La consulta de certificados fue rechazada por autorización. Revisa los permisos del token de NextPyme de JARVIS COLOMBIA para esa consulta.',
           NOT_FOUND: 'La consulta de certificados devolvió HTTP 404. Revisa la ruta configurada del servicio.',
           INVALID_RESPONSE: 'El servicio respondió, pero no devolvió una fecha de certificado en el formato esperado. Revisa el diagnóstico del backend.',
           NETWORK_ERROR: 'No se recibió respuesta al consultar el certificado. Revisa la conexión y la disponibilidad del servicio.',

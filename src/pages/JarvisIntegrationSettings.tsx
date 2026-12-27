@@ -4,7 +4,6 @@ import { resolutionConsecutiveError, resolutionConsecutiveValue } from '../utils
 import Button from '../components/Button'
 import { useEffect } from 'react'
 import AdminBillingEnvironmentSettings from '../components/AdminBillingEnvironmentSettings'
-import AdminPayrollNumberingSettings from '../components/AdminPayrollNumberingSettings'
 import CompanyLogoSettings from '../components/CompanyLogoSettings'
 import InvoiceAppearanceSettings from '../components/InvoiceAppearanceSettings'
 import InviteAccountant from '../components/InviteAccountant'
@@ -337,15 +336,7 @@ function JarvisIntegrationSettings() {
         </div>
       )}
 
-      {allRequiredStepsComplete && (
-        <div className="settings-page__ready-notice" role="status">
-          La configuración requerida ya está completa. Puede actualizar los
-          datos cuando lo necesite abriendo cada sección.
-        </div>
-      )}
-
       <AdminBillingEnvironmentSettings disabled={isBusy} onConfigured={reloadBillingConfiguration} />
-      <AdminPayrollNumberingSettings disabled={isBusy} />
 
       {/* Sin barra de pasos, igual que en SIIGO: el acordeón ya numera cada
           paso y muestra su estado (Completo / Bloqueado). */}

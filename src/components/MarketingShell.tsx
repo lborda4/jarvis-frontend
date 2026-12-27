@@ -20,8 +20,8 @@ export function MarketingHeader({ home = false, links, planHref }: {
     <a className="solution-skip" href="#contenido">Saltar al contenido</a>
     <div className="solution-announcement">Software colombiano. Acompañamiento de principio a fin.</div>
     <header className="solution-header">
-      <Link to="/" className={`solution-brand${home ? ' solution-brand--compact' : ''}`} aria-label="Jarvis, inicio">
-        {home ? <><img src="/jarvis-icon.svg" width="40" height="40" alt="" /><span>Jarvis</span></> : <img src="/jarvis-logo-dark.png" width="2048" height="2048" alt="Jarvis" />}
+      <Link to="/" className="solution-brand" aria-label="Jarvis, inicio">
+        <img src="/jarvis-logo-dark.png" width="2048" height="2048" alt="Jarvis — Automatiza. Conecta. Simplifica." />
       </Link>
       <nav className="solution-nav" aria-label="Navegación principal">
         <details className="solution-nav__dropdown"><summary>Soluciones <span aria-hidden="true">⌄</span></summary><div>
