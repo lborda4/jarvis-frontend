@@ -105,6 +105,17 @@
   width: 100%;
   font-size: var(--text-sm);
 }
+.mekano-table--sheet {
+  min-width: 1800px;
+}
+.mekano-table--sheet th,
+.mekano-table--sheet td {
+  white-space: nowrap;
+}
+.mekano-table--sheet .mekano-issues {
+  min-width: 16rem;
+  white-space: normal;
+}
 .mekano-table th {
   padding: 0.8rem;
   text-align: left;

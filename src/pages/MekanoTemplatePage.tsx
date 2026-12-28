@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import Button from '../components/Button'
 import Modal from '../components/Modal'
@@ -33,6 +33,8 @@ import {
   type MekanoSettings,
   type MekanoStatus,
 } from '../services/mekanoService'
+import MekanoImport from '../components/MekanoImport'
+import { mekanoGridHeaders, mekanoGridRows } from '../utils/mekanoGrid'
 import './MekanoTemplatePage.css'
 import { useMekanoAccess } from '../context/MekanoAccessContext'
 
@@ -359,7 +361,7 @@ function MekanoWorkspace() {
           <nav className="mekano-tabs" aria-label="Plantilla Mekano">
             {(
               [
-                ['documents', 'Exportar Excel'],
+                ['documents', 'Documentos'],
                 ['parties', 'Terceros'],
                 ['accounts', 'Cuentas'],
                 ['settings', 'Parámetros'],
@@ -377,17 +379,17 @@ function MekanoWorkspace() {
               </Button>
             ))}
           </nav>
+          {tab === 'documents' && <MekanoImport disabled={disabled} onDocumentsChanged={() => { setPreview(null); setRevision(value => value + 1) }} />}
           {tab === 'documents' && (
             <section className="mekano-card">
               <div className="mekano-heading">
                 <div>
                   <h2>Documentos descargados</h2>
                   <p>
-                    Usa los documentos disponibles en Tu token. La exportación
-                    no realiza nuevas consultas a la DIAN.
+                    Selecciona los documentos y pulsa Revisar selección. Cuando
+                    estén listos, podrás descargar el Excel para Mekano.
                   </p>
                 </div>
-                <Link to="/tu-token">Ir a Tu token</Link>
               </div>
               <div className="mekano-form mekano-filters">
                 <label>
@@ -461,7 +463,7 @@ function MekanoWorkspace() {
                 </Button>
               </div>
               <div className="mekano-table-wrap">
-                <table className="mekano-table">
+                <table className="mekano-table mekano-table--sheet">
                   <thead>
                     <tr>
                       <th>
@@ -490,8 +492,7 @@ function MekanoWorkspace() {
                           }}
                         />
                       </th>
-                      <th>Documento</th>
-                      <th>Tercero</th>
+                      {mekanoGridHeaders.map(header => <th key={header}>{header}</th>)}
                       <th>Clasificación</th>
                       <th>Total</th>
                       <th>Revisión</th>
@@ -499,8 +500,8 @@ function MekanoWorkspace() {
                     </tr>
                   </thead>
                   <tbody>
-                    {result.items.map((doc) => (
-                      <tr key={doc.id}>
+                    {result.items.flatMap((doc) => mekanoGridRows(doc, settings ?? configuration.settings).map((cells, index) => (
+                      <tr key={`${doc.id}:${index}`}>
                         <td>
                           <input
                             type="checkbox"
@@ -509,27 +510,7 @@ function MekanoWorkspace() {
                             onChange={() => toggle(doc.id)}
                           />
                         </td>
-                        <td>
-                          <strong>{doc.invoiceNumber}</strong>
-                          <small>
-                            {doc.issueDate} ·{' '}
-                            {doc.direction === 'ISSUED'
-                              ? 'Emitido'
-                              : doc.direction === 'RECEIVED'
-                                ? 'Recibido'
-                                : 'Revisar empresa'}
-                          </small>
-                          {doc.exported && (
-                            <small>
-                              Exportado: {doc.exported.document_type}{' '}
-                              {doc.exported.prefix} {doc.exported.number}
-                            </small>
-                          )}
-                        </td>
-                        <td>
-                          {doc.partyName}
-                          <small>{doc.partyNit}</small>
-                        </td>
+                        {cells.map((cell, column) => <td key={column}>{column === 9 || column === 10 ? typeof cell === 'number' ? formatCop(cell) : cell : cell}{column === 6 && <small>{doc.partyName}</small>}</td>)}
                         <td>
                           {classificationLabel(doc.classification)}
                           {doc.accountCode && (
@@ -583,14 +564,14 @@ function MekanoWorkspace() {
                           )}
                         </td>
                       </tr>
-                    ))}
+                    )))}
                   </tbody>
                 </table>
               </div>
               {!result.items.length && !loading && (
                 <p>
-                  No hay documentos con estos filtros. Primero descarga los
-                  documentos desde Tu token.
+                  No hay documentos con estos filtros. Sube el Excel de la DIAN
+                  en esta pantalla para consultar sus CUFEs.
                 </p>
               )}
               {shouldShowTablePagination(result.total, result.limit) && (
@@ -728,6 +709,7 @@ function MekanoWorkspace() {
                                   invoiceNumber: 'Regla del tercero',
                                   cufe: '',
                                   issueDate: null,
+                                  dueDate: null,
                                   total: 0,
                                   partyNit: rule.party_nit,
                                   partyName: rule.party_name,
@@ -753,7 +735,7 @@ function MekanoWorkspace() {
               </div>
               {!configuration.rules.length && (
                 <p>
-                  Clasifica un tercero desde Exportar Excel para guardar su
+                  Clasifica un tercero desde Documentos para guardar su
                   regla.
                 </p>
               )}

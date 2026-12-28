@@ -65,6 +65,7 @@ export interface MekanoDocument {
   invoiceNumber: string | null
   cufe: string
   issueDate: string | null
+  dueDate: string | null
   total: number
   partyNit: string
   partyName: string
@@ -82,6 +83,8 @@ export interface MekanoDocument {
     base: number
     tax: number
     value: number
+    quantityIn: number
+    quantityOut: number
   }[]
   exported?: { document_type: string; prefix: string; number: string } | null
 }
@@ -185,6 +188,20 @@ export const exportMekano = async (ids: string[]) => {
 export const mekanoHistory = async () =>
   (await apiClient.get<{ items: MekanoHistory[] }>('/mekano/history')).data
     .items
+
+export interface MekanoImportJob {
+  id: string
+  fileName: string
+  status: 'PENDING' | 'RUNNING' | 'DONE'
+  rows: { cufe: string; rowIndex: number; status?: 'IMPORTED' | 'REUSED' | 'ERROR'; error?: string }[]
+}
+export const importMekanoFile = async (file: File) => {
+  const data = new FormData()
+  data.append('file', file)
+  return (await apiClient.post<{ id: string }>('/mekano/import', data)).data
+}
+export const mekanoImports = async () => (await apiClient.get<MekanoImportJob[]>('/mekano/imports')).data
+export const retryMekanoImport = async (id: string) => (await apiClient.post(`/mekano/imports/${encodeURIComponent(id)}/retry`)).data
 export const adminMekanoCompanies = async (options?: { force?: boolean }) =>
   cachedQuery('admin:mekano', 60_000, async () => (
     await apiClient.get<{ product: MekanoProduct; items: MekanoCompany[] }>(
