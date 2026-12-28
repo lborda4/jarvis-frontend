@@ -1,7 +1,5 @@
 import { cents, type PayrollLine } from './payrollDomain'
 
-export const payrollFixedLawDeductionId = (code: string) => code === 'eps' ? 4 : code === 'pension' ? 6 : ['solidarity', 'subsistence'].includes(code) ? 9 : undefined
-
 export function payrollRequiredDeductionErrors(state: {
   lines: PayrollLine[]; epsTypeLawDeductionsId?: number; pensionTypeLawDeductionsId?: number;
 }) {

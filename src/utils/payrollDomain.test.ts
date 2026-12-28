@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { payrollOvertimeMinuteValue } from './payrollOvertime'
+import payrollProviderSchema from './fixtures/nextpyme-payroll-concepts.json'
 import {
   buildPayrollPayload,
   cents,
@@ -45,6 +47,26 @@ const state = {
     },
   ],
 }
+
+it('envía tres jornadas por recargo en sus siete grupos y suma cada pago una sola vez', () => {
+  const types = [
+    ['overtime_day', 'HEDs', 19], ['overtime_night', 'HENs', 23],
+    ['night_surcharge', 'HRNs', 31], ['overtime_holiday_day', 'HEDDFs', 37],
+    ['holiday_day', 'HRDDFs', 41], ['overtime_holiday_night', 'HENDFs', 43],
+    ['holiday_night', 'HRNDFs', 47],
+  ] as const
+  const lines = types.flatMap(([concept, , overtimeSurchargeId]) => [8, 12, 18].map(day => ({
+    id: concept + day, concept, kind: 'accrued' as const, quantity: '2', amount: '100.25', overtimeSurchargeId,
+    startTime: `2026-10-${String(day).padStart(2, '0')}T17:00:00`, endTime: `2026-10-${String(day).padStart(2, '0')}T19:00:00`,
+  })))
+  const payload = buildPayrollPayload({ ...state, lines: [...state.lines, ...lines] }, worker, 1, 'NI')
+  for (const [concept, key, id] of types) {
+    expect(payload.accrued[key]).toEqual(lines.filter(line => line.concept === concept).map(line => ({
+      start_time: line.startTime, end_time: line.endTime, quantity: 2, percentage: id, payment: '100.25',
+    })))
+  }
+  expect(payload.accrued_total).toBe(2002105.35)
+})
 describe('nómina: precisión y validación', () => {
   it('permite guardar un borrador vacío sin permitir enviarlo', () => {
     const empty = { ...state, lines: [] }
@@ -67,7 +89,7 @@ describe('nómina: precisión y validación', () => {
     expect(validatePayroll(input, worker, true)).toEqual([])
     expect(
       buildPayrollPayload(input, worker, 1, 'NE').accrued.salary,
-    ).toHaveLength(1)
+    ).toBe(2000000.10)
   })
   it('suma centavos sin error binario', () =>
     expect(
@@ -136,10 +158,8 @@ describe('nómina: precisión y validación', () => {
       issue_date: '2026-11-01',
     })
     expect(payload.predecessor).toEqual({})
-    expect(payload.accrued.salary[0]).toEqual({
-      payment: '2000000.10',
-      worked_days: '30.00',
-    })
+    expect(payload.accrued.salary).toBe(2000000.10)
+    expect(payload.accrued.worked_days).toBe(30)
     expect(payload.deductions.eps_deduction).toBe(80000.01)
     expect(payload).not.toHaveProperty('employeeId')
   })
@@ -251,8 +271,8 @@ describe('nómina: precisión y validación', () => {
           kind: 'accrued' as const,
           amount: '250000',
           quantity: '5',
-          startDate: '2024-01-05',
-          endDate: '2024-01-10',
+          startDate: '2026-10-05',
+          endDate: '2026-10-10',
           type: 17,
           mapping: 'disability',
         },
@@ -261,8 +281,8 @@ describe('nómina: precisión y validación', () => {
 
     expect(payload.accrued.work_disabilities).toEqual([
       {
-        start_date: '2024-01-05',
-        end_date: '2024-01-10',
+        start_date: '2026-10-05',
+        end_date: '2026-10-10',
         quantity: 5,
         type: 17,
         payment: '250000.00',
@@ -280,8 +300,8 @@ describe('nómina: precisión y validación', () => {
           kind: 'accrued' as const,
           amount: '4500000',
           quantity: '90',
-          startDate: '2024-01-01',
-          endDate: '2024-04-01',
+          startDate: '2026-10-01',
+          endDate: '2027-01-01',
           mapping: 'maternity_leave',
         },
       ],
@@ -289,8 +309,8 @@ describe('nómina: precisión y validación', () => {
 
     expect(payload.accrued.maternity_leave).toEqual([
       {
-        start_date: '2024-01-01',
-        end_date: '2024-04-01',
+        start_date: '2026-10-01',
+        end_date: '2027-01-01',
         quantity: 90,
         payment: '4500000.00',
       },
@@ -307,8 +327,8 @@ describe('nómina: precisión y validación', () => {
           kind: 'accrued' as const,
           amount: '100000',
           quantity: '2',
-          startDate: '2024-01-01',
-          endDate: '2024-01-02',
+          startDate: '2026-10-01',
+          endDate: '2026-10-02',
           mapping: 'paid_leave',
         },
       ],
@@ -316,8 +336,8 @@ describe('nómina: precisión y validación', () => {
 
     expect(payload.accrued.paid_leave).toEqual([
       {
-        start_date: '2024-01-01',
-        end_date: '2024-01-02',
+        start_date: '2026-10-01',
+        end_date: '2026-10-02',
         quantity: 2,
         payment: '100000.00',
       },
@@ -334,8 +354,8 @@ describe('nómina: precisión y validación', () => {
           kind: 'accrued' as const,
           amount: '0',
           quantity: '3',
-          startDate: '2024-01-01',
-          endDate: '2024-01-03',
+          startDate: '2026-10-01',
+          endDate: '2026-10-03',
           mapping: 'non_paid_leave',
         },
       ],
@@ -343,8 +363,8 @@ describe('nómina: precisión y validación', () => {
 
     expect(payload.accrued.non_paid_leave).toEqual([
       {
-        start_date: '2024-01-01',
-        end_date: '2024-01-03',
+        start_date: '2026-10-01',
+        end_date: '2026-10-03',
         quantity: 3,
       },
     ])
@@ -373,12 +393,8 @@ describe('nómina: precisión y validación', () => {
       ],
     }, worker, 1, 'SETP')
 
-    expect(payload.accrued.salary_viatics).toEqual([
-      { salary_viatics: 50000 },
-    ])
-    expect(payload.accrued.non_salary_viatics).toEqual([
-      { non_salary_viatics: 30000 },
-    ])
+    expect(payload.accrued.salary_viatics).toBe(50000)
+    expect(payload.accrued.non_salary_viatics).toBe(30000)
   })
   it('serializa bonificaciones salariales y no salariales', () => {
     const payload = buildPayrollPayload({
@@ -449,8 +465,8 @@ describe('nómina: precisión y validación', () => {
           kind: 'accrued' as const,
           amount: '0',
           quantity: '2',
-          startDate: '2024-01-01',
-          endDate: '2024-01-02',
+          startDate: '2026-10-01',
+          endDate: '2026-10-02',
           mapping: 'legal_strike',
         },
       ],
@@ -458,8 +474,8 @@ describe('nómina: precisión y validación', () => {
 
     expect(payload.accrued.legal_strike).toEqual([
       {
-        start_date: '2024-01-01',
-        end_date: '2024-01-02',
+        start_date: '2026-10-01',
+        end_date: '2026-10-02',
         quantity: 2,
       },
     ])
@@ -489,6 +505,22 @@ describe('nómina: precisión y validación', () => {
       },
     ])
   })
+  it('conserva ambos valores y la descripción escrita de otros devengados sin enviar cantidad', () => {
+    const payload = buildPayrollPayload({ ...state, lines: [...state.lines, {
+      id: 'other', concept: 'other_concepts', kind: 'accrued', quantity: '1', amount: '80000', nonSalaryAmount: '30000', description: 'Bono extralegal',
+    }] }, worker, 1, 'NI')
+    expect(payload.accrued.other_concepts).toEqual([{ salary_concept: 50000, non_salary_concept: 30000, description_concept: 'Bono extralegal' }])
+    expect(payload.accrued_total).toBe(2080000.10)
+  })
+  it.each([
+    { amount: '80000', nonSalaryAmount: '90000', description: 'Bono' },
+    { amount: '80000', nonSalaryAmount: '-1', description: 'Bono' },
+    { amount: '80000', nonSalaryAmount: '30000', description: '  ' },
+  ])('bloquea un desglose o descripción inválidos: %j', patch => {
+    expect(() => buildPayrollPayload({ ...state, lines: [...state.lines, {
+      id: 'other', concept: 'other_concepts', kind: 'accrued', quantity: '1', ...patch,
+    }] }, worker, 1, 'NI')).toThrow()
+  })
   it('serializa compensaciones ordinarias y extraordinarias', () => {
     const payload = buildPayrollPayload({
       ...state,
@@ -514,8 +546,7 @@ describe('nómina: precisión y validación', () => {
     }, worker, 1, 'SETP')
 
     expect(payload.accrued.compensations).toEqual([
-      { ordinary_compensation: 100000 },
-      { extraordinary_compensation: 50000 },
+      { ordinary_compensation: 100000, extraordinary_compensation: 50000 },
     ])
   })
   it('serializa bonificaciones EPCTV con pagos salariales y de alimentación', () => {
@@ -527,7 +558,8 @@ describe('nómina: precisión y validación', () => {
           id: 'epctv-bonuses',
           concept: 'epctv_bonuses',
           kind: 'accrued' as const,
-          amount: '50000',
+          amount: '110000',
+          epctvPayments: { paymentS: '50000', paymentNS: '30000', salary_food_payment: '20000', non_salary_food_payment: '10000' },
           quantity: '1',
           mapping: 'epctv_bonuses',
         },
@@ -537,9 +569,9 @@ describe('nómina: precisión y validación', () => {
     expect(payload.accrued.epctv_bonuses).toEqual([
       {
         paymentS: 50000,
-        paymentNS: 50000,
-        salary_food_payment: 0,
-        non_salary_food_payment: 0,
+        paymentNS: 30000,
+        salary_food_payment: 20000,
+        non_salary_food_payment: 10000,
       },
     ])
   })
@@ -599,9 +631,7 @@ describe('nómina: precisión y validación', () => {
       ],
     }, worker, 1, 'SETP')
 
-    expect(payload.accrued.endowment).toEqual([
-      { endowment: 50000 },
-    ])
+    expect(payload.accrued.endowment).toBe(50000)
   })
   it('serializa apoyo de sostenimiento', () => {
     const payload = buildPayrollPayload({
@@ -619,9 +649,7 @@ describe('nómina: precisión y validación', () => {
       ],
     }, worker, 1, 'SETP')
 
-    expect(payload.accrued.sustenance_support).toEqual([
-      { sustenance_support: 30000 },
-    ])
+    expect(payload.accrued.sustenance_support).toBe(30000)
   })
   it('serializa indemnización', () => {
     const payload = buildPayrollPayload({
@@ -639,9 +667,7 @@ describe('nómina: precisión y validación', () => {
       ],
     }, worker, 1, 'SETP')
 
-    expect(payload.accrued.compensation).toEqual([
-      { compensation: 1000000 },
-    ])
+    expect(payload.accrued.compensation).toBe(1000000)
   })
   it('incluye el total devengado del período', () => {
     const payload = buildPayrollPayload({
@@ -677,9 +703,7 @@ describe('nómina: precisión y validación', () => {
       ],
     }, worker, 1, 'SETP')
 
-    expect(payload.accrued.refund).toEqual([
-      { refund: 20000 },
-    ])
+    expect(payload.accrued.refund).toBe(20000)
   })
   it('serializa bonificación por retiro', () => {
     const payload = buildPayrollPayload({
@@ -697,9 +721,7 @@ describe('nómina: precisión y validación', () => {
       ],
     }, worker, 1, 'SETP')
 
-    expect(payload.accrued.withdrawal_bonus).toEqual([
-      { withdrawal_bonus: 500000 },
-    ])
+    expect(payload.accrued.withdrawal_bonus).toBe(500000)
   })
   it('serializa teletrabajo', () => {
     const payload = buildPayrollPayload({
@@ -717,9 +739,7 @@ describe('nómina: precisión y validación', () => {
       ],
     }, worker, 1, 'SETP')
 
-    expect(payload.accrued.telecommuting).toEqual([
-      { telecommuting: 50000 },
-    ])
+    expect(payload.accrued.telecommuting).toBe(50000)
   })
   it('serializa pagos a terceros', () => {
     const payload = buildPayrollPayload({
@@ -764,6 +784,68 @@ describe('nómina: precisión y validación', () => {
       lines: [{ ...state.lines[0], quantity: '15' }],
     }, worker, 1, 'SETP')
     expect(payload.period.worked_time).toBe(285)
-    expect(payload.accrued.salary[0].worked_days).toBe('15.00')
+    expect(payload.accrued.worked_days).toBe(15)
   })
+})
+
+it.each(['00', '21'])('sends overtime with seconds %s and preserves original precision when untouched', seconds => {
+  const startTime = seconds === '00' ? payrollOvertimeMinuteValue('2026-10-12', '20', '41') : '2026-10-12T20:41:21'
+  const payload = buildPayrollPayload({ ...state, lines: [...state.lines, {
+    id: 'extra', concept: 'overtime_day', kind: 'accrued' as const, quantity: '1', amount: '10000',
+    overtimeSurchargeId: 19, startTime, endTime: `2026-10-12T21:41:${seconds}`,
+  }] }, worker, 1, 'NE')
+  expect(payload.accrued.HEDs[0]).toMatchObject({ start_time: startTime, end_time: `2026-10-12T21:41:${seconds}`, quantity: 1, payment: '10000.00' })
+})
+
+it('suma el desglose EPCTV una sola vez y agrega alias de valores simples con precisión', () => {
+  const payload = buildPayrollPayload({ ...state, lines: [...state.lines,
+    { id: 'epctv', concept: 'epctv_bonuses', kind: 'accrued', quantity: '1', amount: '110000',
+      epctvPayments: { paymentS: '50000', paymentNS: '30000', salary_food_payment: '20000', non_salary_food_payment: '10000' } },
+    { id: 'a', concept: 'retirement_bonus', kind: 'accrued', quantity: '1', amount: '0.10' },
+    { id: 'b', concept: 'internal_retire', mapping: 'withdrawal_bonus', kind: 'accrued', quantity: '1', amount: '0.20' },
+  ] }, worker, 1, 'NI')
+  expect(payload.accrued.epctv_bonuses).toEqual([{ paymentS: 50000, paymentNS: 30000, salary_food_payment: 20000, non_salary_food_payment: 10000 }])
+  expect(payload.accrued.withdrawal_bonus).toBe(0.3)
+  expect(payload.accrued_total).toBe(2110000.40)
+})
+
+it('separa pagos a terceros, anticipos y reintegros devengados de sus deducciones', () => {
+  const lines = ['third_party_payments', 'advances', 'refund'].flatMap(concept => [
+    { id: concept + '-in', concept, kind: 'accrued' as const, quantity: '1', amount: '100' },
+    { id: concept + '-out', concept, kind: 'deduction' as const, quantity: '1', amount: '20' },
+  ])
+  const payload = buildPayrollPayload({ ...state, lines: [...state.lines, ...lines] }, worker, 1, 'NI')
+  expect(payload.accrued.third_party_payments).toEqual([{ third_party_payment: 100 }])
+  expect(payload.deductions.third_party_payments).toEqual([{ third_party_payment: 20 }])
+  expect(payload.accrued.advances).toEqual([{ advance: 100 }])
+  expect(payload.deductions.advances).toEqual([{ advance: 20 }])
+  expect(payload.accrued.refund).toBe(100)
+  expect(payload.deductions.refund).toBe(20)
+})
+
+it('completa todos los campos obligatorios del esquema de compensaciones al ingresar solo un tipo', () => {
+  const payload = buildPayrollPayload({ ...state, lines: [...state.lines, {
+    id: 'ordinary', concept: 'ordinary_compensation', kind: 'accrued', quantity: '1', amount: '100000',
+  }] }, worker, 1, 'NI')
+  expect(payload.accrued.compensations).toEqual([{ ordinary_compensation: 100000, extraordinary_compensation: 0 }])
+  const definition = payrollProviderSchema.blocks.find(block => block.field === 'accrued')!.children.find(field => field.field === 'compensations')!
+  for (const field of definition.children!.filter(field => field.required)) {
+    expect(payload.accrued.compensations[0]).toHaveProperty(field.field)
+  }
+})
+
+it('incluye prima no salarial e intereses una sola vez y omite el pago en licencias no remuneradas', () => {
+  const payload = buildPayrollPayload({ ...state, lines: [...state.lines,
+    { id: 'prima', concept: 'service_bonus', kind: 'accrued', quantity: '30', amount: '1500000', paymentNS: '100000' },
+    { id: 'ces', concept: 'severance', kind: 'accrued', quantity: '1', amount: '1500000', interestPayment: '15000', percentage: '12' },
+    { id: 'leave', concept: 'unpaid_leave', kind: 'accrued', quantity: '3', amount: '0', startDate: '2026-10-01', endDate: '2026-10-03' },
+  ] }, worker, 1, 'NI')
+  expect(payload.accrued_total).toBe(5115000.10)
+  expect(payload.accrued.accrued_total).toBe(payload.accrued_total)
+  expect(payload.accrued.non_paid_leave).toEqual([{ start_date: '2026-10-01', end_date: '2026-10-03', quantity: 3 }])
+  const schema = payrollProviderSchema.blocks.find(block => block.field === 'accrued')!
+  for (const name of ['service_bonus', 'severance', 'non_paid_leave']) {
+    const definition = schema.children.find(field => field.field === name)!
+    for (const field of definition.children!.filter(field => field.required)) expect(payload.accrued[name][0]).toHaveProperty(field.field)
+  }
 })

@@ -8,26 +8,33 @@ export interface DayOvertimeLine {
   amount: string
 }
 
+/** The editor captures minutes; DIAN still receives the required seconds component. */
+export function payrollOvertimeMinuteValue(date: string, hour: string, minute: string): string {
+  return date ? `${date}T${hour}:${minute}:00` : ''
+}
+
+export function payrollOvertimeClockParts(value: string, fallbackDate: string) {
+  const [date, time = ''] = value.split('T')
+  const [hour = '', minute = '00'] = time.split(':')
+  return {
+    date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : fallbackDate,
+    hour: /^(?:[01]\d|2[0-3])$/.test(hour) ? hour : '',
+    minute: /^[0-5]\d$/.test(minute) ? minute : '00',
+  }
+}
+
+export const payrollOvertimeDefinitions = [
+  { code: 'overtime_day', masterName: 'hora extra diurna', label: 'horas extra diurnas', bodyKey: 'HEDs' },
+  { code: 'overtime_night', masterName: 'hora extra nocturna', label: 'horas extra nocturnas', bodyKey: 'HENs' },
+  { code: 'night_surcharge', masterName: 'hora recargo nocturno', label: 'recargo nocturno', bodyKey: 'HRNs' },
+  { code: 'overtime_holiday_day', masterName: 'hora extra diurna dominical y festivos', label: 'horas extra diurnas dominicales y festivas', bodyKey: 'HEDDFs' },
+  { code: 'holiday_day', masterName: 'hora recargo diurno dominical y festivos', label: 'recargo diurno dominical o festivo', bodyKey: 'HRDDFs' },
+  { code: 'overtime_holiday_night', masterName: 'hora extra nocturna dominical y festivos', label: 'horas extra nocturnas dominicales y festivas', bodyKey: 'HENDFs' },
+  { code: 'holiday_night', masterName: 'hora recargo nocturno dominical y festivos', label: 'recargo nocturno dominical o festivo', bodyKey: 'HRNDFs' },
+] as const
+
 export function overtimeDefinition(code: string) {
-  if (code === 'overtime_day') return {
-    masterName: 'hora extra diurna',
-    label: 'horas extra diurnas',
-    bodyKey: 'HEDs',
-    aliases: ['hora extra diurna', 'hora extra diurna dominical', 'hora extra diurna festiva', 'hora extra dominical', 'hora extra festiva'],
-  }
-  if (code === 'overtime_day_holiday') return {
-    masterName: 'hora extra diurna dominical',
-    label: 'horas extra diurnas dominicales y festivas',
-    bodyKey: 'HEDs',
-    aliases: ['hora extra diurna dominical', 'hora extra diurna festiva', 'hora extra dominical', 'hora extra festiva'],
-  }
-  if (code === 'overtime_night') return {
-    masterName: 'hora extra nocturna',
-    label: 'horas extra nocturnas',
-    bodyKey: 'HENs',
-    aliases: ['hora extra nocturna'],
-  }
-  return undefined
+  return payrollOvertimeDefinitions.find(item => item.code === (code === 'overtime_day_holiday' ? 'overtime_holiday_day' : code))
 }
 export const isPayrollOvertime = (line: Pick<DayOvertimeLine, 'concept' | 'mapping'>) =>
   Boolean(overtimeDefinition(line.mapping ?? line.concept))
@@ -59,12 +66,13 @@ export function overtimeMaster(rows: { id: number; name: string; code?: string |
   const definition = overtimeDefinition(code)
   if (!definition) return undefined
   const normalize = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
-  const aliases = new Set([definition.masterName, ...(definition.aliases ?? [])].map(normalize))
   return rows.find(row => {
     if (!Number.isSafeInteger(row.id) || row.id <= 0) return false
-    const name = normalize(row.name)
-    return [...aliases].some(alias => name === alias || name.includes(alias))
+    return normalize(row.name) === normalize(definition.masterName)
   })
+}
+export function overtimeConceptForSurcharge(row: { id: number; name: string }) {
+  return payrollOvertimeDefinitions.find(definition => overtimeMaster([row], definition.code))?.code
 }
 export const dayOvertimeErrors = overtimeErrors
 export const dayOvertimeMaster = overtimeMaster

@@ -34,6 +34,14 @@ import { cachedQuery, companyQueryKey, invalidateQueryCache, QUERY_STALE_MS } fr
 
 const ADMIN_COMPANIES_ENDPOINT = '/admin/companies'
 
+export async function deleteAdminCompany(companyId: string, confirmationNit: string): Promise<{ deletedCompanyId: string; message: string }> {
+  const { data } = await apiClient.delete<{ deletedCompanyId: string; message: string }>(
+    `${ADMIN_COMPANIES_ENDPOINT}/${encodeURIComponent(companyId)}`, { data: { confirmationNit } },
+  )
+  for (const prefix of ['auth:companies', 'admin:companies', 'admin:company-details', 'admin:advisors', 'advisor:dashboard', 'advisor:commissions', `company:${companyId}`]) invalidateQueryCache(prefix)
+  return data
+}
+
 export interface CompanyWelcomeResponse {
   status: 'SENT' | 'FAILED'
   message: string

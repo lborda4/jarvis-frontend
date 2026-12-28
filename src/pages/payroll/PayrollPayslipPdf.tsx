@@ -1,7 +1,7 @@
 import { Document, Page, StyleSheet, Text, View, pdf } from '@react-pdf/renderer'
 import type { AuthCompany } from '../../types/auth'
 import type { PayrollDetail } from '../../services/payrollService'
-import { totals } from '../../utils/payrollDomain'
+import { totals, payrollLinePayment } from '../../utils/payrollDomain'
 import { payrollQuantity } from '../../utils/payrollQuantity'
 import { disablePdfHyphenation } from '../../utils/pdfTextWrap'
 import { currency, employeeName } from './payrollDefaults'
@@ -86,7 +86,7 @@ export function PayrollPayslipPdf({ detail, company, position }: PayrollPayslipP
       {lines.map((line, index) => <View key={line.id} style={[styles.row, ...(index % 2 ? [styles.alternate] : [])]} wrap={false}>
         <Text style={[styles.cell, styles.concept]}>{label(line)}</Text>
         <Text style={[styles.cell, styles.quantity]}>{payrollQuantity(line.quantity ?? '')}</Text>
-        <Text style={[styles.cell, styles.value]}>{line.kind === 'accrued' ? currency(line.amount) : ''}</Text>
+        <Text style={[styles.cell, styles.value]}>{line.kind === 'accrued' ? currency(payrollLinePayment(line)) : ''}</Text>
         <Text style={[styles.cell, styles.value]}>{line.kind === 'deduction' ? currency(line.amount) : ''}</Text>
       </View>)}
       {!lines.length && <View style={styles.row} wrap={false}><Text style={styles.cell}>Sin conceptos en este período.</Text></View>}

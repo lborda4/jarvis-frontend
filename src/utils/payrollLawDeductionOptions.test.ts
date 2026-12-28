@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { payrollLawOptionsForConcept } from './payrollLawDeductionOptions'
+import { payrollLawOptionsForConcept, resolvePayrollLawDeductionId } from './payrollLawDeductionOptions'
 
 const rows = [
   { id: 11, code: '1', name: 'Salud Tarifa (12.5%) Trabajador' },
@@ -12,6 +12,23 @@ const rows = [
   { id: 81, code: '8', name: 'Pension Alto Riesgo Tarifa (26%) Empleador' },
   { id: 91, code: '9', name: 'Fondo de Solidaridad Empleado' },
 ]
+
+it('resuelve IDs reales del catálogo y conserva las selecciones guardadas válidas', () => {
+  expect(resolvePayrollLawDeductionId(rows, 'eps')).toBe(41)
+  expect(resolvePayrollLawDeductionId(rows, 'eps', 31)).toBe(31)
+  expect(resolvePayrollLawDeductionId(rows, 'pension')).toBe(61)
+  expect(resolvePayrollLawDeductionId(rows, 'solidarity')).toBe(91)
+  expect(resolvePayrollLawDeductionId(rows, 'subsistence')).toBe(91)
+  expect(resolvePayrollLawDeductionId([...rows, { id: 222, name: 'Fondo de Subsistencia', code: '10' }], 'subsistence')).toBe(222)
+  expect(resolvePayrollLawDeductionId([{ id: 700, name: 'Salud', code: '4' }], 'eps')).toBe(700)
+})
+
+it('no inventa IDs al faltar el tipo o existir opciones ambiguas', () => {
+  expect(resolvePayrollLawDeductionId([], 'eps')).toBeUndefined()
+  expect(resolvePayrollLawDeductionId(rows.slice(0, 2), 'eps')).toBeUndefined()
+  expect(resolvePayrollLawDeductionId([{ id: 0, name: 'Salud' }], 'eps')).toBeUndefined()
+  expect(resolvePayrollLawDeductionId(rows, 'loan')).toBeUndefined()
+})
 
 it.each([
   ['eps', [11, 12, 31, 41]], ['pension', [51, 61, 71, 81]],

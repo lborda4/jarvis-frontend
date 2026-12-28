@@ -1,4 +1,5 @@
 import type { Concept } from '../../services/payrollService'
+import { payrollArrayAccruedFields, payrollScalarAccruedFields } from '../../utils/payrollDomain'
 
 export const payrollIncomeCategories = [
   'Salario', 'Vacaciones', 'Horas extras', 'Incapacidades',
@@ -27,4 +28,16 @@ export function isPayrollBonus(concept?: Pick<Concept, 'code' | 'category' | 'ki
   if (!concept || concept.kind !== 'accrued') return false
   const mapping = concept.code.startsWith('internal_') ? concept.category : concept.code
   return ['salary_bonus', 'non_salary_bonus'].includes(mapping)
+}
+
+export function payrollAccruedMapping(concept?: Pick<Concept, 'code' | 'category' | 'kind'>): string {
+  if (!concept || concept.kind !== 'accrued') return ''
+  return concept.code.startsWith('internal_') ? concept.category : concept.code
+}
+
+export function isPayrollAmountOnlyIncome(concept?: Pick<Concept, 'code' | 'category' | 'kind'>): boolean {
+  const mapping = payrollAccruedMapping(concept)
+  if (['salary', 'transportation_allowance'].includes(mapping)) return false
+  return ['salary_bonus', 'non_salary_bonus', 'salary_assistance', 'non_salary_assistance', 'other_concepts', 'epctv_bonuses', 'severance', 'severance_interest'].includes(mapping) ||
+    Object.prototype.hasOwnProperty.call(payrollArrayAccruedFields, mapping) || Object.prototype.hasOwnProperty.call(payrollScalarAccruedFields, mapping)
 }

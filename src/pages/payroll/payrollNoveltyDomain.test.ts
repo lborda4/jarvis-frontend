@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PayrollDocument } from '../../services/payrollService'
 import { blankEmployee, blankParameters, blankPayroll } from './payrollDefaults'
-import { canEditPayrollNovelties, payrollNoveltyDateBounds, payrollNoveltyDateQuantity, payrollNoveltyLine, payrollNoveltyTotals, preparePayrollNovelties, stateForAddedPayrollEmployee } from './payrollNoveltyDomain'
+import { canEditPayrollNovelties, payrollNoveltyDateBounds, payrollNoveltyDateQuantity, payrollNoveltyLine, payrollNoveltyTotals, preparePayrollNovelties, stateForAddedPayrollEmployee, payrollOtherIncomeAmounts } from './payrollNoveltyDomain'
 
 const employee = { ...blankEmployee([], '2026-10-01'), id: 'employee', salary: '1800000', firstName: 'Ana', surname: 'Pérez' }
 const parameters = { ...blankParameters('2026-10-01'), monthlyDays: '30', monthlyHours: '210' }
@@ -10,6 +10,46 @@ const state = { ...blankPayroll('2026-10'), employeeId: employee.id, payrollName
   startDate: '2026-10-01', endDate: '2026-10-15', issueDate: '2026-10-15', workedDays: '15', lines: [salary] }
 const custom = { code: 'internal_commission', kind: 'accrued' as const, name: 'Comisión especial', category: 'commissions', active: true, base: 'manual', factor: '', percentage: '', salaried: true }
 describe('Novedades por empleado', () => {
+  it('permite un rango de maternidad de varios meses y conserva la cantidad ingresada', () => {
+    const concept = parameters.concepts.find(item => item.code === 'parental_leave')!
+    const input = { id: 'leave', quantity: '90', amount: '4500000', percentage: '0', manual: true, startDate: '2026-10-01', endDate: '2027-01-01' }
+    expect(payrollNoveltyLine(state, concept, input)).toMatchObject({ quantity: '90', startDate: input.startDate, endDate: input.endDate })
+    expect(() => payrollNoveltyLine(state, concept, { ...input, quantity: '100' })).toThrow('rango de fechas')
+  })
+  it.each(['ordinary_compensation', 'extraordinary_compensation', 'commissions', 'third_party_payments', 'advances', 'endowment', 'sustenance_support', 'telecommuting', 'retirement_bonus', 'compensation', 'refund'])('normaliza %s como importe sin exigir ni conservar días', code => {
+    const concept = parameters.concepts.find(item => item.code === code)!
+    for (const quantity of ['', '13.5']) expect(payrollNoveltyLine(state, concept, { id: code, quantity, amount: '100.25', percentage: '0', manual: true })).toMatchObject({ quantity: '1', amount: '100.25', concept: code })
+    const custom = { ...concept, code: 'internal_money', category: code }
+    expect(payrollNoveltyLine(state, custom, { id: code, quantity: '', amount: '100.25', percentage: '0', manual: true })).toMatchObject({ quantity: '1', mapping: code })
+  })
+  it('conserva los cuatro valores EPCTV y requiere completar los registros sin desglose', () => {
+    const concept = parameters.concepts.find(item => item.code === 'epctv_bonuses')!
+    const epctvPayments = { paymentS: '50000', paymentNS: '30000', salary_food_payment: '20000', non_salary_food_payment: '10000' }
+    const input = { id: 'epctv', quantity: '', amount: '110000', epctvPayments, percentage: '0', manual: true }
+    expect(payrollNoveltyLine(state, concept, input)).toMatchObject({ quantity: '1', amount: '110000', epctvPayments })
+    expect(() => payrollNoveltyLine(state, concept, { ...input, epctvPayments: undefined })).toThrow('desglose')
+    expect(() => payrollNoveltyLine(state, concept, { ...input, amount: '50000' })).toThrow('total de EPCTV')
+  })
+  it.each(['salary_assistance', 'non_salary_assistance', 'other_concepts'])('guarda %s sin exigir cantidad y normaliza los días antiguos', code => {
+    const concept = parameters.concepts.find(item => item.code === code)!
+    for (const quantity of ['', '0', '13', '13.5']) {
+      const line = payrollNoveltyLine(state, concept, { id: code, quantity, amount: '80000', nonSalaryAmount: '30000', description: 'Bono extralegal', percentage: '0', manual: true })
+      expect(line).toMatchObject({ concept: code, quantity: '1', amount: '80000' })
+    }
+  })
+  it('calcula los días de huelga desde el rango y no agrega dinero al total', () => {
+    const concept = parameters.concepts.find(item => item.code === 'legal_strike')!
+    const line = payrollNoveltyLine(state, concept, { id: 'strike', quantity: '', amount: '', percentage: '0', startDate: '2026-10-01', endDate: '2026-10-02', manual: true })
+    expect(line).toMatchObject({ amount: '0', quantity: '2' })
+    expect(payrollNoveltyTotals([{ state: { ...state, lines: [...state.lines, line] } }])).toEqual(payrollNoveltyTotals([{ state }]))
+    expect(() => payrollNoveltyLine(state, concept, { ...line, startDate: '2026-10-03', percentage: '0', manual: true })).toThrow('fecha')
+  })
+  it('preserva el desglose y la descripción histórica al preparar otros devengados', () => {
+    const line = { ...salary, concept: 'other_concepts', amount: '80000', nonSalaryAmount: '30000', formula: 'Bono extralegal' }
+    expect(payrollOtherIncomeAmounts(line)).toEqual({ salary: '50000.00', nonSalary: '30000' })
+    expect(payrollOtherIncomeAmounts({ ...line, amount: '30000' }).salary).toBe('0.00')
+    expect(preparePayrollNovelties({ ...state, lines: [line] }).lines[0]).toMatchObject({ description: 'Bono extralegal', nonSalaryAmount: '30000', formula: undefined })
+  })
   it.each(['salary_bonus', 'non_salary_bonus', 'internal_bonus'])('registra %s solo con el valor, incluso al editar días guardados anteriormente', code => {
     const concept = code.startsWith('internal_')
       ? { ...custom, code, category: 'non_salary_bonus' }
@@ -23,9 +63,10 @@ describe('Novedades por empleado', () => {
   })
 
   it('guarda los días como enteros y rechaza fracciones sin redondearlas', () => {
-    const input = { id: 'days', quantity: '13.00', amount: '100', percentage: '0', manual: true }
-    expect(payrollNoveltyLine(state, custom, input).quantity).toBe('13')
-    expect(() => payrollNoveltyLine(state, custom, { ...input, quantity: '13.5' })).toThrow('Los días deben ser un número entero.')
+    const input = { id: 'days', quantity: '13.00', amount: '100', percentage: '0', manual: true, startDate: '2026-10-01', endDate: '2026-10-13' }
+    const concept = parameters.concepts.find(item => item.code === 'vacation')!
+    expect(payrollNoveltyLine(state, concept, input).quantity).toBe('13')
+    expect(() => payrollNoveltyLine(state, concept, { ...input, quantity: '13.5' })).toThrow('Los días deben ser un número entero.')
   })
   it('conserva las fracciones de las horas extras', () => {
     const concept = { ...custom, category: 'Horas extras' }
@@ -34,7 +75,8 @@ describe('Novedades por empleado', () => {
   it('resta los días no hábiles del rango de vacaciones y conserva el dato para editar', () => {
     const quantity = payrollNoveltyDateQuantity('2026-10-01', '2026-10-15', '4')
     expect(quantity).toBe('11')
-    expect(payrollNoveltyLine(state, custom, { id: 'vacation', quantity, amount: '100', percentage: '0', manual: true, startDate: '2026-10-01', endDate: '2026-10-15', nonWorkingDays: '4' })).toMatchObject({ quantity: '11', nonWorkingDays: '4' })
+    const concept = parameters.concepts.find(item => item.code === 'vacation')!
+    expect(payrollNoveltyLine(state, concept, { id: 'vacation', quantity, amount: '100', percentage: '0', manual: true, startDate: '2026-10-01', endDate: '2026-10-15', nonWorkingDays: '4' })).toMatchObject({ quantity: '11', nonWorkingDays: '4' })
   })
   it.each(['-1', '1.5', '15', '16', '', 'abc'])('rechaza días no hábiles inválidos: %s', nonWorkingDays => {
     expect(() => payrollNoveltyDateQuantity('2026-10-01', '2026-10-15', nonWorkingDays)).toThrow('días no hábiles')

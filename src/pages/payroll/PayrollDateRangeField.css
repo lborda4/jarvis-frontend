@@ -1,0 +1,7 @@
+.payroll-date-range { display: flex; flex-direction: column; gap: .5rem; min-width: 0; grid-column: span 2; }
+.payroll-date-range > span { font-weight: var(--font-weight-label); }
+.payroll-date-range > .btn { justify-content: flex-start; min-height: var(--control-height); }
+.payroll-date-range .date-range-picker { --drp-bg: var(--jarvis-white); --drp-text: var(--jarvis-text); --drp-muted: var(--jarvis-text-muted); min-width: 0; width: 100%; border: 1px solid var(--jarvis-border); }
+.payroll-date-range .date-range-picker__day:disabled { color: var(--jarvis-gray-400); cursor: not-allowed; }
+.payroll-date-range .date-range-picker__footer { border-color: var(--jarvis-border); font-size: var(--text-sm); }
+@media (max-width: 640px) { .payroll-date-range { grid-column: 1 / -1; } }

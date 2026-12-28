@@ -11,18 +11,22 @@ import {
   totals,
   validDate,
   validatePayroll,
+  type PayrollEpctvPayments,
   type PayrollLine,
+  payrollPeriodAccruedField,
 } from '../../utils/payrollDomain'
 import { payrollEmploymentDays } from '../../utils/payrollEmployment'
 import { prorate } from '../../utils/payrollDomain'
 import { payrollQuantity } from '../../utils/payrollQuantity'
-import { isPayrollBonus, payrollIncomeCategory } from './payrollIncomeCategories'
+import { isPayrollAmountOnlyIncome, payrollAccruedMapping, payrollIncomeCategory } from './payrollIncomeCategories'
 
 export const canEditPayrollNovelties = (document: Pick<PayrollDocument, 'status'>) =>
   ['DRAFT', 'REJECTED'].includes(document.status)
 
 export function preparePayrollNovelties(state: PayrollState): PayrollState {
-  return { ...state, lines: state.lines.map(line => ({ ...line, manual: true, formula: undefined })) }
+  return { ...state, lines: state.lines.map(line => ({ ...line,
+    ...((line.mapping ?? line.concept) === 'other_concepts' && !line.description && line.formula ? { description: line.formula } : {}),
+    manual: true, formula: undefined })) }
 }
 
 export function payrollNoveltyDateBounds(period: string) {
@@ -40,6 +44,13 @@ export function payrollNoveltyDateQuantity(startDate: string, endDate: string, n
   return String(totalDays - Number(nonWorkingDays))
 }
 
+export function payrollOtherIncomeAmounts(line?: PayrollLine) {
+  const nonSalary = line?.nonSalaryAmount ?? ''
+  if (!line) return { salary: '', nonSalary }
+  try { return { salary: money(cents(line.amount) - cents(nonSalary || '0')), nonSalary } }
+  catch { return { salary: line.amount, nonSalary } }
+}
+
 export function payrollNoveltyLine(
   state: PayrollState,
   concept: Concept,
@@ -47,6 +58,8 @@ export function payrollNoveltyLine(
     id: string
     quantity: string
     amount: string
+    nonSalaryAmount?: string
+    epctvPayments?: PayrollEpctvPayments
     percentage: string
     manual: boolean
     formula?: string
@@ -67,17 +80,22 @@ export function payrollNoveltyLine(
   },
 ): PayrollLine {
   const bounds = payrollNoveltyDateBounds(state.period)
-  if ([input.startDate, input.endDate].some(date => date && (date < bounds.min || date > bounds.max)))
+  const periodField = payrollPeriodAccruedField(payrollAccruedMapping(concept))
+  if (periodField !== 'maternity_leave' && [input.startDate, input.endDate].some(date => date && (date < bounds.min || date > bounds.max)))
     throw new Error('Las fechas de la novedad deben estar dentro del mes de la nómina.')
   const zeroLegalDeduction = concept.kind === 'deduction' && ['eps', 'pension', 'solidarity', 'subsistence'].includes(concept.code) && Number.isSafeInteger(input.typeLawDeductionsId) && input.typeLawDeductionsId! > 0
-  // Bonuses carry only an amount in NextPyme; keep one internal unit for PayrollLine.
-  const quantity = isPayrollBonus(concept) ? '1' : input.quantity
-  if ((!zeroLegalDeduction && cents(input.amount) <= 0n) || cents(quantity) <= 0n)
+  const strike = payrollAccruedMapping(concept) === 'legal_strike'
+  // Amount-only concepts use an internal unit; it is never sent as days.
+  const quantity = isPayrollAmountOnlyIncome(concept) ? '1' : strike ? payrollNoveltyDateQuantity(input.startDate ?? '', input.endDate ?? '') : input.quantity
+  const noPayment = strike || periodField === 'non_paid_leave'
+  const amount = noPayment ? '0' : input.amount
+  if ((!zeroLegalDeduction && !noPayment && cents(amount) <= 0n) || cents(quantity) <= 0n)
     throw new Error('La cantidad y el valor deben ser mayores que cero.')
   if (payrollIncomeCategory(concept) !== 'Horas extras' && cents(quantity) % 100n !== 0n)
     throw new Error('Los días deben ser un número entero.')
   const line: PayrollLine = {
     ...input,
+    amount,
     quantity: payrollQuantity(quantity),
     concept: concept.code,
     kind: concept.kind,

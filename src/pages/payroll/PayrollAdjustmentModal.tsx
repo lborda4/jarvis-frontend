@@ -4,7 +4,7 @@ import Modal from '../../components/Modal'
 import DocumentSendOverlay from '../../components/DocumentSendOverlay'
 import { payrollService, type Concept, type PayrollDetail, type PayrollState } from '../../services/payrollService'
 import { getApiErrorMessage } from '../../services/apiClient'
-import { cents, money } from '../../utils/payrollDomain'
+import { cents, money, payrollLinePayment } from '../../utils/payrollDomain'
 import { shouldShowTablePagination } from '../../utils/tablePagination'
 import { currency, employeeName, localDate, statusLabels } from './payrollDefaults'
 import type { PayrollMonth } from './payrollMonths'
@@ -83,8 +83,7 @@ export default function PayrollAdjustmentModal({ month, noteType, concepts, onCl
   }
   const lines = draft?.state.lines ?? []
   const accrued = money(lines.filter(line => line.kind === 'accrued').reduce((sum, line) => {
-    const key = line.mapping ?? line.concept
-    return sum + cents(line.amount) + (['service_bonus', 'premium'].includes(key) ? cents(line.paymentNS || '0') : key === 'severance' ? cents(line.interestPayment || '0') : 0n)
+    return sum + cents(payrollLinePayment(line))
   }, 0n))
   const deductions = money(lines.filter(line => line.kind === 'deduction').reduce((sum, line) => sum + cents(line.amount), 0n))
   const pageSize = 10

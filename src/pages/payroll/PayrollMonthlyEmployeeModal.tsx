@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import Modal from '../../components/Modal'
 import { getApiErrorMessage } from '../../services/apiClient'
 import type { Concept, PayrollDocument } from '../../services/payrollService'
-import { cents, money } from '../../utils/payrollDomain'
+import { cents, money, payrollLinePayment } from '../../utils/payrollDomain'
 import { currency, defaultConcepts, employeeName, statusLabels } from './payrollDefaults'
 import { payrollMonthTotals, type PayrollMonth } from './payrollMonths'
 
@@ -19,9 +19,9 @@ export function payrollEmployeeConcepts(documents: PayrollDocument[], concepts: 
   for (const document of documents) for (const line of document.state.lines) {
     const key = JSON.stringify([line.kind, line.concept, line.description, line.type, line.typeLawDeductionsId])
     const row = rows.get(key)
-    if (row) row.amount += cents(line.amount)
+    if (row) row.amount += cents(payrollLinePayment(line))
     else rows.set(key, { key, label: concepts.find(concept => concept.code === line.concept)?.name ?? defaultConcepts.find(concept => concept.code === (line.mapping ?? line.concept))?.name ?? (line.kind === 'accrued' ? 'Otro ingreso' : 'Otra deducción'),
-      description: line.description, kind: line.kind, amount: cents(line.amount) })
+      description: line.description, kind: line.kind, amount: cents(payrollLinePayment(line)) })
   }
   return [...rows.values()].map(row => ({ ...row, amount: money(row.amount) }))
 }

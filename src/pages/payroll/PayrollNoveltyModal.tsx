@@ -1,15 +1,18 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { payrollService, type Concept, type PayrollDetail, type PayrollState } from '../../services/payrollService'
-import { isPayrollOvertime } from '../../utils/payrollOvertime'
-import { cents, money, payrollArrayDeductionKind, payrollScalarDeductionField, payrollStructuredDeductionKind, validatePayroll, type PayrollLine } from '../../utils/payrollDomain'
+import { isPayrollOvertime, overtimeMaster, overtimeConceptForSurcharge, payrollOvertimeClockParts, payrollOvertimeMinuteValue } from '../../utils/payrollOvertime'
+import { cents, money, payrollArrayDeductionKind, payrollScalarDeductionField, payrollStructuredDeductionKind, validatePayroll, payrollEpctvPayments, payrollEpctvTotal, payrollEpctvFields, payrollPeriodAccruedField, payrollLinePayment, type PayrollLine } from '../../utils/payrollDomain'
 import { shouldShowTablePagination } from '../../utils/tablePagination'
 import { payrollQuantity } from '../../utils/payrollQuantity'
-import { payrollFixedLawDeductionId, payrollRequiredDeductionErrors } from '../../utils/payrollRequiredDeductions'
+import { payrollRequiredDeductionErrors } from '../../utils/payrollRequiredDeductions'
+import { resolvePayrollLawDeductionId, type PayrollLawDeductionOption } from '../../utils/payrollLawDeductionOptions'
 import { currency, employeeName } from './payrollDefaults'
 import { Field, Modal } from './PayrollPage'
 import PayrollMoneyInput from './PayrollMoneyInput'
-import { payrollNoveltyDateBounds, payrollNoveltyDateQuantity, payrollNoveltyLine } from './payrollNoveltyDomain'
-import { isPayrollBonus, isPayrollSalaryAllowance, payrollIncomeCategories, payrollIncomeCategory } from './payrollIncomeCategories'
+import PayrollDateRangeField from './PayrollDateRangeField'
+import PayrollOvertimeTimeField from './PayrollOvertimeTimeField'
+import { payrollNoveltyDateBounds, payrollNoveltyDateQuantity, payrollNoveltyLine, payrollOtherIncomeAmounts } from './payrollNoveltyDomain'
+import { isPayrollAmountOnlyIncome, payrollAccruedMapping, isPayrollSalaryAllowance, payrollIncomeCategories, payrollIncomeCategory } from './payrollIncomeCategories'
 import { payrollDeductionCategories, payrollDeductionCategory, payrollSocialDeductions, type PayrollSocialDeduction } from './payrollDeductionCategories'
 import { payrollSocialAmounts, payrollSocialCode } from './payrollSocialNovelties'
 import { payrollNoveltyKey, replacePayrollNoveltyLine } from './payrollNoveltyEntries'
@@ -31,7 +34,8 @@ export default function PayrollNoveltyModal({ detail, concepts, initial, busy, o
   const allConcepts = [...concepts, ...detail.parameter_snapshot.concepts.filter(item => !concepts.some(current => current.code === item.code))]
   const findConcept = (code: string) => allConcepts.find(item => item.code === code)
   const savedLine = (code: string, kind: PayrollLine['kind'], state = detail.state) =>
-    state.lines.findLast(line => payrollNoveltyKey(line) === payrollNoveltyKey({ concept: code, kind }))
+    isPayrollOvertime({ concept: code, mapping: code.startsWith('internal_') ? findConcept(code)?.category : undefined }) ? undefined :
+      state.lines.findLast(line => payrollNoveltyKey(line) === payrollNoveltyKey({ concept: code, kind }))
   const savedInitial = initial ?? savedLine('salary', 'accrued')
   const [editing, setEditing] = useState(initial)
   const [kind, setKind] = useState<'accrued' | 'deduction'>(initial?.kind ?? 'accrued')
@@ -39,12 +43,18 @@ export default function PayrollNoveltyModal({ detail, concepts, initial, busy, o
   const [deductionCategory, setDeductionCategory] = useState(() => initial ? payrollDeductionCategory(findConcept(initial.concept)) : 'Seguridad social')
   const [socialAmounts, setSocialAmounts] = useState<Record<PayrollSocialDeduction, string>>(() =>
     payrollSocialAmounts(initial ? [...detail.state.lines, initial] : detail.state.lines))
+  const [lawOptions, setLawOptions] = useState<PayrollLawDeductionOption[]>([])
+  const [lawLoading, setLawLoading] = useState(false)
+  const [lawError, setLawError] = useState('')
+  const [lawAttempt, setLawAttempt] = useState(0)
   const [code, setCode] = useState(savedInitial?.concept ?? '')
   const [quantity, setQuantity] = useState(savedInitial?.quantity ?? '')
   const [salaryDays, setSalaryDays] = useState(savedInitial?.concept === 'salary' ? savedInitial.quantity : detail.state.workedDays)
-  const [amount, setAmount] = useState(savedInitial?.amount ?? '')
+  const [amount, setAmount] = useState(payrollAccruedMapping(findConcept(savedInitial?.concept ?? '')) === 'other_concepts' ? payrollOtherIncomeAmounts(savedInitial).salary : savedInitial?.amount ?? '')
+  const [nonSalaryAmount, setNonSalaryAmount] = useState(savedInitial?.nonSalaryAmount ?? '')
+  const [epctvPayments, setEpctvPayments] = useState(() => payrollEpctvPayments(savedInitial))
   const [percentage, setPercentage] = useState(savedInitial?.percentage ?? '')
-  const [description, setDescription] = useState(savedInitial?.description ?? '')
+  const [description, setDescription] = useState(savedInitial?.description ?? (payrollAccruedMapping(findConcept(savedInitial?.concept ?? '')) === 'other_concepts' ? savedInitial?.formula : '') ?? '')
   const [publicSanction, setPublicSanction] = useState(savedInitial?.publicSanction ?? '')
   const [privateSanction, setPrivateSanction] = useState(savedInitial?.privateSanction ?? '')
   const [paymentNS, setPaymentNS] = useState(savedInitial?.paymentNS ?? '')
@@ -87,6 +97,18 @@ export default function PayrollNoveltyModal({ detail, concepts, initial, busy, o
   const activeDeductionCategory = availableDeductionCategories.includes(deductionCategory)
     ? deductionCategory : availableDeductionCategories[0] ?? 'Otras deducciones'
   const socialRows = kind === 'deduction' && activeDeductionCategory === 'Seguridad social'
+  useEffect(() => {
+    if (!socialRows) return
+    let active = true
+    setLawLoading(true)
+    setLawError('')
+    void payrollService.lawDeductions().then(rows => {
+      if (active) setLawOptions(rows)
+    }).catch(() => {
+      if (active) setLawError('No pudimos cargar los tipos de deducción de NextPyme. Intenta nuevamente.')
+    }).finally(() => { if (active) setLawLoading(false) })
+    return () => { active = false }
+  }, [socialRows, lawAttempt])
   const requiredSocialEntry = (code: string) => ['eps', 'pension'].includes(code) &&
     payrollRequiredDeductionErrors({ ...detail.state, lines: detail.state.lines.filter(line => line.id !== editing?.id) })
       .some(error => error.includes(code === 'eps' ? 'EPS' : 'pensión'))
@@ -94,14 +116,24 @@ export default function PayrollNoveltyModal({ detail, concepts, initial, busy, o
   const deductionKey = concept?.code.startsWith('internal_') ? concept.category : concept?.code ?? ''
   const valueDeduction = kind === 'deduction' && Boolean(payrollArrayDeductionKind(deductionKey) || payrollScalarDeductionField(deductionKey))
   const otherDeduction = valueDeduction && payrollArrayDeductionKind(deductionKey) === 'other_deductions'
-  const bonus = isPayrollBonus(concept)
+  const amountOnlyIncome = isPayrollAmountOnlyIncome(concept)
+  const legalStrike = payrollAccruedMapping(concept) === 'legal_strike'
+  const otherIncome = payrollAccruedMapping(concept) === 'other_concepts'
+  const epctv = payrollAccruedMapping(concept) === 'epctv_bonuses'
+  const periodField = payrollPeriodAccruedField(payrollAccruedMapping(concept))
+  const unpaidLeave = periodField === 'non_paid_leave'
+  const serviceBonus = periodField === 'service_bonus'
+  const severance = periodField === 'severance'
+  const crossMonthDates = periodField === 'maternity_leave'
   const choices = concepts.filter(item => item.active && item.kind === kind &&
     (kind === 'deduction' ? payrollDeductionCategory(item) === activeDeductionCategory : payrollIncomeCategory(item) === category) &&
     (!salaryRows || !isPayrollSalaryAllowance(item)))
-  const dated = kind === 'accrued' ? ['Vacaciones', 'Incapacidades', 'Licencias remuneradas'].includes(category) : activeDeductionCategory === 'Licencias no remuneradas'
+  const dated = kind === 'accrued' ? legalStrike || (periodField ? !['paid_vacation', 'service_bonus', 'severance'].includes(periodField) : ['Vacaciones', 'Incapacidades', 'Licencias remuneradas'].includes(category)) : activeDeductionCategory === 'Licencias no remuneradas'
   const overtimeCode = concept ? concept.code.startsWith('internal_') ? concept.category : concept.code : ''
   const overtime = isPayrollOvertime({ concept: overtimeCode })
-  const activeOvertimeMaster = overtimeOptions.find(row => row.id === selectedOvertimeSurchargeId) ?? null
+  const currentOvertimeSurchargeId = selectedOvertimeSurchargeId || overtimeMaster(overtimeOptions, overtimeCode)?.id || ''
+  const availableOvertimeOptions = overtimeOptions.filter(row => choices.some(item =>
+    (item.code.startsWith('internal_') ? item.category : item.code) === overtimeConceptForSurcharge(row)))
   useEffect(() => {
     if (!disability) return
     let active = true
@@ -124,15 +156,12 @@ export default function PayrollNoveltyModal({ detail, concepts, initial, busy, o
       if (!active) return
       setOvertimeOptions(rows)
       setOvertimeError('')
-      if (!selectedOvertimeSurchargeId && rows.length) {
-        setSelectedOvertimeSurchargeId(rows[0].id)
-      }
     }).catch(() => {
       if (active) setOvertimeError('No pudimos cargar los recargos. Inténtalo de nuevo o comunícate con soporte.')
     })
     return () => { active = false }
   }, [overtime, overtimeAttempt])
-  const vacation = kind === 'accrued' && category === 'Vacaciones'
+  const vacation = kind === 'accrued' && (periodField === 'common_vacation' || !periodField && category === 'Vacaciones')
   let vacationDays = ''
   if (vacation) {
     try { vacationDays = payrollNoveltyDateQuantity(startDate, endDate, nonWorkingDays) } catch { /* Mostrar el cálculo cuando el rango y los días sean válidos. */ }
@@ -140,6 +169,8 @@ export default function PayrollNoveltyModal({ detail, concepts, initial, busy, o
   const quantityIsHours = category === 'Horas extras' && kind === 'accrued'
   const selectedQuantity = quantityIsHours ? quantity : payrollQuantity(fixedSalary ? salaryDays : quantity)
   const dateBounds = payrollNoveltyDateBounds(detail.state.period)
+  const overtimeStart = payrollOvertimeClockParts(startTime, detail.state.startDate)
+  const overtimeEnd = payrollOvertimeClockParts(endTime, overtimeStart.date)
   const currentPage = Math.min(page, Math.max(1, Math.ceil(detail.state.lines.length / pageSize)))
   const rows = detail.state.lines.slice((currentPage - 1) * pageSize, currentPage * pageSize)
   const resetForm = (state = detail.state) => {
@@ -150,6 +181,8 @@ export default function PayrollNoveltyModal({ detail, concepts, initial, busy, o
     setQuantity('')
     setSalaryDays(detail.state.workedDays)
     setAmount('')
+    setNonSalaryAmount('')
+    setEpctvPayments(payrollEpctvPayments())
     setPercentage('')
     setDescription('')
     setPublicSanction('')
@@ -168,27 +201,33 @@ export default function PayrollNoveltyModal({ detail, concepts, initial, busy, o
     setError('')
   }
   const prepareSubmission = (preview = false) => {
+    if (overtime && overtimeMaster(overtimeOptions, overtimeCode)?.id !== currentOvertimeSurchargeId)
+      throw new Error('Selecciona el tipo de recargo de esta jornada antes de agregarla.')
     if (disability && (disabilityLoading || disabilityError || !disabilityOptions.some(row => row.id === disabilityType)))
       throw new Error('Selecciona un tipo de incapacidad de la tabla maestra.')
     let next = detail.state
     if (structuredDeduction === 'labor_union' && percentage === '') throw new Error('Ingresa el porcentaje del aporte sindical.')
-    const selectedAmount = structuredDeduction === 'sanctions' ? money(cents(publicSanction || '0') + cents(privateSanction || '0')) : amount
+    const selectedAmount = legalStrike || unpaidLeave ? '0' : epctv ? payrollEpctvTotal(epctvPayments) : otherIncome ? money(cents(amount || '0') + cents(nonSalaryAmount || '0')) : structuredDeduction === 'sanctions' ? money(cents(publicSanction || '0') + cents(privateSanction || '0')) : amount
     const entries: { concept: Concept; quantity: string; amount: string; primary: boolean; percentage?: string; typeLawDeductionsId?: number }[] = []
     if (socialRows) {
       for (const social of payrollSocialDeductions) {
         const socialAmount = socialAmounts[social.code]
-        const socialType = payrollFixedLawDeductionId(social.code)!
         if (socialAmount === '') {
           if (requiredSocialEntry(social.code)) throw new Error(`Completa el valor de ${social.label.toLowerCase()}.`)
           continue
         }
+        if (lawLoading || lawError) throw new Error(lawError || 'Espera mientras se cargan los tipos de deducción de NextPyme.')
+        const saved = detail.state.lines.findLast(line => payrollSocialCode(line) === social.code)
+        const legacyId = social.code === 'eps' ? detail.state.epsTypeLawDeductionsId : social.code === 'pension' ? detail.state.pensionTypeLawDeductionsId : undefined
+        const socialType = resolvePayrollLawDeductionId(lawOptions, social.code, saved?.typeLawDeductionsId ?? legacyId)
+        if (!socialType) throw new Error(`No se pudo identificar el tipo de ${social.label.toLowerCase()} en el catálogo de NextPyme. Revisa la configuración de integración.`)
         const configured = concepts.find(item => item.code === social.code && item.active && item.kind === 'deduction') ??
           (editing?.concept === social.code ? findConcept(social.code) : undefined)
         if (!configured) throw new Error(`Selecciona un concepto activo para ${social.label.toLowerCase()}.`)
         entries.push({ concept: configured, quantity: editing?.concept === social.code ? editing.quantity : '1', amount: socialAmount,
           primary: editing?.concept === social.code, typeLawDeductionsId: Number(socialType) })
       }
-    } else if (concept && (!fixedSalary || amount)) entries.push({ concept, quantity: structuredDeduction || valueDeduction || bonus ? '1' : dated ? payrollNoveltyDateQuantity(startDate, endDate, vacation ? nonWorkingDays : '0') : selectedQuantity, amount: selectedAmount, primary: true })
+    } else if (concept && (!fixedSalary || amount)) entries.push({ concept, quantity: structuredDeduction || valueDeduction || amountOnlyIncome ? '1' : dated ? vacation || legalStrike ? payrollNoveltyDateQuantity(startDate, endDate, vacation ? nonWorkingDays : '0') : quantity || payrollNoveltyDateQuantity(startDate, endDate) : selectedQuantity, amount: selectedAmount, primary: true })
     else if (quantity || amount) throw new Error('Selecciona el tipo de ingreso o deducción.')
     if (salaryRows && (allowanceQuantity || allowanceAmount)) {
       const allowance = findConcept(allowanceCode)
@@ -200,22 +239,24 @@ export default function PayrollNoveltyModal({ detail, concepts, initial, busy, o
       const existing = savedLine(entry.concept.code, entry.concept.kind, next)
       const id = entry.primary && editing ? editing.id : existing?.id ?? (preview ? `preview-${index}` : (draftIds.current[index] ??= crypto.randomUUID()))
       const key = payrollNoveltyKey({ concept: entry.concept.code, kind: entry.concept.kind })
-      next = { ...next, lines: next.lines.filter(item => payrollNoveltyKey(item) !== key || item.id === id) }
+      if (!overtime) next = { ...next, lines: next.lines.filter(item => payrollNoveltyKey(item) !== key || item.id === id) }
       const line = payrollNoveltyLine(next, entry.concept, {
         id,
         quantity: entry.quantity,
         amount: entry.amount,
         percentage: structuredDeduction === 'labor_union' ? percentage : entry.percentage ?? (entry.primary ? percentage || entry.concept.percentage || '0' : '0'),
-        ...(structuredDeduction === 'orders' || otherDeduction ? { description: description.trim() } : {}),
+        ...(structuredDeduction === 'orders' || otherDeduction || otherIncome ? { description: description.trim() } : {}),
+        ...(otherIncome ? { nonSalaryAmount: nonSalaryAmount || '0' } : {}),
+        ...(epctv ? { epctvPayments: { ...epctvPayments } } : {}),
         ...(structuredDeduction === 'sanctions' ? { publicSanction, privateSanction } : {}),
-        paymentNS: code === 'service_bonus' ? paymentNS : undefined,
-        interestPayment: code === 'severance' ? interestPayment : undefined,
+        paymentNS: serviceBonus ? paymentNS : undefined,
+        interestPayment: severance && payrollAccruedMapping(concept) !== 'severance_interest' ? interestPayment : undefined,
         type: disability ? Number(disabilityType) : undefined,
         typeLawDeductionsId: entry.typeLawDeductionsId,
         manual: true,
         ...(dated ? { startDate, endDate } : {}),
         ...(vacation ? { nonWorkingDays } : {}),
-        ...(overtime ? { startTime, endTime, overtimeSurchargeId: Number(selectedOvertimeSurchargeId) || undefined } : {}),
+        ...(overtime ? { startTime, endTime, overtimeSurchargeId: Number(currentOvertimeSurchargeId) || undefined } : {}),
       })
       next = { ...next, lines: replacePayrollNoveltyLine(next.lines, line), ...(line.concept === 'salary' ? { workedDays: line.quantity } : {}) }
     }
@@ -252,9 +293,12 @@ export default function PayrollNoveltyModal({ detail, concepts, initial, busy, o
     setSelectedOvertimeSurchargeId(line?.overtimeSurchargeId ?? '')
     setQuantity(line?.quantity ?? '')
     setSalaryDays(line?.concept === 'salary' ? line.quantity : state.workedDays)
-    setAmount(line?.amount ?? '')
+    const other = payrollAccruedMapping(findConcept(line?.concept ?? '')) === 'other_concepts'
+    setAmount(other ? payrollOtherIncomeAmounts(line).salary : line?.amount ?? '')
+    setNonSalaryAmount(line?.nonSalaryAmount ?? '')
+    setEpctvPayments(payrollEpctvPayments(line))
     setPercentage(line?.percentage ?? '')
-    setDescription(line?.description ?? '')
+    setDescription(line?.description ?? (other ? line?.formula : '') ?? '')
     setPublicSanction(line?.publicSanction ?? '')
     setPrivateSanction(line?.privateSanction ?? '')
     setPaymentNS(line?.paymentNS ?? '')
@@ -352,6 +396,8 @@ export default function PayrollNoveltyModal({ detail, concepts, initial, busy, o
         {availableDeductionCategories.map(value => <button key={value} type="button" aria-pressed={activeDeductionCategory === value} disabled={locked} onClick={() => { resetForm(); setDeductionCategory(value) }}>{value}</button>)}
       </div>}
       {socialRows && <p className="payroll__muted">Ingresa los valores de salud y pensión. Si el valor es cero, ingrésalo expresamente.</p>}
+      {socialRows && lawLoading && <p role="status" className="payroll__muted">Cargando tipos de deducción…</p>}
+      {socialRows && lawError && <p role="alert" className="payroll__notice payroll__notice--error">{lawError} <button type="button" className="payroll__link" disabled={locked} onClick={() => setLawAttempt(value => value + 1)}>Reintentar</button></p>}
       {socialRows ? <div className="payroll__social-fields">
         {payrollSocialDeductions.map(social => {
           const available = concepts.some(item => item.code === social.code && item.kind === 'deduction' && item.active) || editing?.concept === social.code
@@ -360,7 +406,7 @@ export default function PayrollNoveltyModal({ detail, concepts, initial, busy, o
             <PayrollMoneyInput aria-label={social.label} placeholder="Ingresa el valor" required={requiredSocialEntry(social.code)} value={socialAmounts[social.code]} onValueChange={value => setSocialAmounts(current => ({ ...current, [social.code]: value }))} />
           </fieldset>
         })}
-      </div> : <div className={`payroll__income-fields${dated || bonus || valueDeduction && !otherDeduction ? ' payroll__income-fields--dated' : ''}`}>
+      </div> : <div className={`payroll__income-fields${dated || amountOnlyIncome || valueDeduction && !otherDeduction ? ' payroll__income-fields--dated' : ''}`}>
         {disability ? <Field label="Tipo de incapacidad">
           <select aria-label="Tipo de incapacidad" required value={disabilityType} disabled={locked || disabilityLoading || Boolean(disabilityError)} onChange={event => setDisabilityType(event.target.value === '' ? '' : Number(event.target.value))}>
             <option value="">{disabilityLoading ? 'Cargando tipos de incapacidad…' : 'Selecciona el tipo de incapacidad'}</option>
@@ -373,28 +419,34 @@ export default function PayrollNoveltyModal({ detail, concepts, initial, busy, o
             {concept && !choices.some(item => item.code === code) && <option value={code}>{concept.name}</option>}
           </select>}
         </Field>}
-        {!dated && !structuredDeduction && !valueDeduction && !bonus && <Field label={category === 'Horas extras' && kind === 'accrued' ? 'Horas' : 'Días'}>
+        {(!dated || !vacation && !legalStrike) && !structuredDeduction && !valueDeduction && !amountOnlyIncome && <Field label={category === 'Horas extras' && kind === 'accrued' ? 'Horas' : 'Días'}>
           <input aria-label="Cantidad de la novedad" type="number" min={quantityIsHours ? '0.01' : '1'} max={fixedSalary ? '31' : undefined} step={quantityIsHours ? '0.01' : '1'} placeholder="Ingresa la cantidad" value={selectedQuantity} disabled={locked} onChange={event => fixedSalary ? setSalaryDays(event.target.value) : setQuantity(event.target.value)} />
         </Field>}
-        {structuredDeduction === 'sanctions' ? <>
+        {legalStrike || unpaidLeave ? null : epctv ? payrollEpctvFields.map(([key, label]) => <Field key={key} label={label}>
+          <PayrollMoneyInput aria-label={label + ' EPCTV'} placeholder="Ingresa el valor" value={epctvPayments[key]} disabled={locked} onValueChange={value => setEpctvPayments(current => ({ ...current, [key]: value }))} />
+        </Field>) : otherIncome ? <>
+          <Field label="Valor salarial"><PayrollMoneyInput aria-label="Valor salarial del concepto" placeholder="Ingresa el valor salarial" value={amount} disabled={locked} onValueChange={setAmount} /></Field>
+          <Field label="Valor no salarial"><PayrollMoneyInput aria-label="Valor no salarial del concepto" placeholder="Ingresa el valor no salarial" value={nonSalaryAmount} disabled={locked} onValueChange={setNonSalaryAmount} /></Field>
+          <Field label="Descripción"><input aria-label="Descripción del concepto devengado" type="text" required placeholder="Describe el concepto, por ejemplo: bono extralegal" value={description} disabled={locked} onChange={event => setDescription(event.target.value)} /></Field>
+        </> : structuredDeduction === 'sanctions' ? <>
           <Field label="Sanción pública"><PayrollMoneyInput aria-label="Valor de la sanción pública" placeholder="Ingresa el valor" value={publicSanction} disabled={locked} onValueChange={setPublicSanction} /></Field>
           <Field label="Sanción privada"><PayrollMoneyInput aria-label="Valor de la sanción privada" placeholder="Ingresa el valor" value={privateSanction} disabled={locked} onValueChange={setPrivateSanction} /></Field>
-        </> : <Field label={code === 'severance' ? 'Valor de las cesantías' : 'Valor'}>
+        </> : <Field label={severance && payrollAccruedMapping(concept) !== 'severance_interest' ? 'Valor de las cesantías' : 'Valor'}>
           <PayrollMoneyInput aria-label="Valor de la novedad" placeholder={code === 'severance' ? 'Ingresa el valor de las cesantías' : 'Ingresa el valor'} value={amount} disabled={locked} onValueChange={setAmount} />
         </Field>}
         {structuredDeduction === 'labor_union' && <Field label="Porcentaje de aporte sindical (%)"><input aria-label="Porcentaje de aporte sindical" type="number" min="0" max="100" step="0.01" required value={percentage} disabled={locked} onChange={event => setPercentage(event.target.value)} /></Field>}
         {structuredDeduction === 'orders' && <Field label="Descripción de la libranza"><input aria-label="Descripción de la libranza" type="text" required placeholder="Describe la libranza" value={description} disabled={locked} onChange={event => setDescription(event.target.value)} /></Field>}
         {otherDeduction && <Field label="Descripción (opcional)"><input aria-label="Descripción de la deducción" type="text" placeholder="Describe la deducción" value={description} disabled={locked} onChange={event => setDescription(event.target.value)} /></Field>}
-        {code === 'service_bonus' && <Field label="Valor no salarial">
+        {serviceBonus && <Field label="Valor no salarial">
           <PayrollMoneyInput aria-label="Valor no salarial" placeholder="Ingresa el valor no salarial" value={paymentNS} disabled={locked} onValueChange={setPaymentNS} />
         </Field>}
-        {code === 'severance' && <>
+        {severance && <>
           <Field label="Porcentaje de intereses">
             <input aria-label="Porcentaje de intereses" type="number" min="0" max="100" step="0.01" placeholder="Ingresa el porcentaje" value={percentage} disabled={locked} onChange={event => setPercentage(event.target.value)} />
           </Field>
-          <Field label="Valor de los intereses de cesantías">
+          {payrollAccruedMapping(concept) !== 'severance_interest' && <Field label="Valor de los intereses de cesantías">
             <PayrollMoneyInput aria-label="Valor de los intereses de cesantías" placeholder="Ingresa los intereses" value={interestPayment} disabled={locked} onValueChange={setInterestPayment} />
-          </Field>
+          </Field>}
         </>}
         {salaryRows && allowanceChoices.length > 0 && <>
           <label className="payroll__allowance-field"><span className="payroll__sr-only">Tipo de auxilio</span>
@@ -409,27 +461,39 @@ export default function PayrollNoveltyModal({ detail, concepts, initial, busy, o
       {disability && disabilityError && <p className="payroll__notice payroll__notice--error" role="alert">{disabilityError} <button type="button" className="payroll__link" disabled={locked} onClick={() => setDisabilityAttempt(value => value + 1)}>Reintentar</button></p>}
       {(dated || kind === 'deduction' && !socialRows && !structuredDeduction && !valueDeduction) && <div className={`payroll__grid${vacation ? '' : ' payroll__grid--two'} payroll__novelty-extra`}>
         {kind === 'deduction' && !socialRows && !structuredDeduction && !valueDeduction && <Field label="Porcentaje"><input type="number" min="0" max="100" step="0.01" value={percentage || concept?.percentage || ''} disabled={locked} onChange={event => setPercentage(event.target.value)} /></Field>}
-        {dated && <><Field label="Fecha inicio"><input type="date" required min={dateBounds.min} max={dateBounds.max} value={startDate} disabled={locked} onChange={event => setStartDate(event.target.value)} /></Field><Field label="Fecha fin"><input type="date" required min={startDate >= dateBounds.min && startDate <= dateBounds.max ? startDate : dateBounds.min} max={dateBounds.max} value={endDate} disabled={locked} onChange={event => setEndDate(event.target.value)} /></Field></>}
+        {dated && <PayrollDateRangeField startDate={startDate} endDate={endDate} min={crossMonthDates ? '' : dateBounds.min} max={crossMonthDates ? '' : dateBounds.max} disabled={locked} onChange={(start, end) => { setStartDate(start); setEndDate(end); if (!vacation && !legalStrike) setQuantity(payrollNoveltyDateQuantity(start, end)) }} />}
         {vacation && <Field label="Días no hábiles"><input aria-label="Días no hábiles" type="number" required min="0" step="1" value={nonWorkingDays} disabled={locked} onChange={event => setNonWorkingDays(event.target.value)} /></Field>}
       </div>}
       {vacation && <p role="status" className="payroll__muted">{vacationDays ? `Días de vacaciones: ${vacationDays}` : 'Revisa las fechas y los días no hábiles para calcular los días de vacaciones.'}</p>}
-      {overtime && <div className="payroll__grid payroll__novelty-extra">
+      {legalStrike && <p role="status" className="payroll__muted">Días de huelga legal: {(() => { try { return payrollNoveltyDateQuantity(startDate, endDate) } catch { return 'Selecciona las fechas' } })()}</p>}
+      {epctv && editing && !editing.epctvPayments && <p className="payroll__muted">Esta bonificación no tiene desglose guardado. Completa sus cuatro valores antes de guardarla.</p>}
+      {overtime && <div className="payroll__grid payroll__novelty-extra payroll__overtime-fields">
         <Field label="Tipo de recargo de horas extra">
-          <select aria-label="Tipo de recargo de horas extra" value={selectedOvertimeSurchargeId} disabled={locked || overtimeOptions.length === 0} onChange={event => setSelectedOvertimeSurchargeId(event.target.value === '' ? '' : Number(event.target.value))}>
+          <select aria-label="Tipo de recargo de horas extra" value={currentOvertimeSurchargeId} disabled={locked || overtimeOptions.length === 0} onChange={event => {
+            const row = availableOvertimeOptions.find(item => item.id === Number(event.target.value))
+            const mappedCode = row && overtimeConceptForSurcharge(row)
+            const selected = choices.find(item => item.code === mappedCode) ?? choices.find(item => item.category === mappedCode)
+            if (selected) setCode(selected.code)
+            setSelectedOvertimeSurchargeId(row?.id ?? '')
+          }}>
             <option value="">Selecciona un recargo</option>
-            {overtimeOptions.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
+            {availableOvertimeOptions.map(option => <option key={option.id} value={option.id}>{option.name}</option>)}
           </select>
         </Field>
-        <Field label="Fecha y hora de inicio"><input aria-label="Fecha y hora de inicio" type="datetime-local" required step="1" min={`${dateBounds.min}T00:00:00`} max={`${dateBounds.max}T23:59:59`} value={startTime} disabled={locked} onChange={event => setStartTime(event.target.value.length === 16 ? `${event.target.value}:00` : event.target.value)} /></Field>
-        <Field label="Fecha y hora de fin"><input aria-label="Fecha y hora de fin" type="datetime-local" required step="1" min={startTime || `${dateBounds.min}T00:00:00`} max={`${dateBounds.max}T23:59:59`} value={endTime} disabled={locked} onChange={event => setEndTime(event.target.value.length === 16 ? `${event.target.value}:00` : event.target.value)} /></Field>
-        <Field label="Recargo"><input aria-label="Recargo" readOnly value={overtimeError ? 'Recargo no disponible' : activeOvertimeMaster?.name ?? 'Cargando recargo…'} /></Field>
+        <PayrollDateRangeField startDate={overtimeStart.date} endDate={overtimeEnd.date} min={dateBounds.min} max={dateBounds.max} disabled={locked} onChange={(start, end) => {
+          setStartTime(payrollOvertimeMinuteValue(start, overtimeStart.hour, overtimeStart.minute))
+          setEndTime(payrollOvertimeMinuteValue(end, overtimeEnd.hour, overtimeEnd.minute))
+        }} />
+        <PayrollOvertimeTimeField label="Inicio" value={startTime} defaultDate={overtimeStart.date} min={`${dateBounds.min}T00:00:00`} max={`${dateBounds.max}T23:59:59`} disabled={locked} onChange={setStartTime} showDate={false} />
+        <PayrollOvertimeTimeField label="Fin" value={endTime} defaultDate={overtimeEnd.date} min={startTime || `${dateBounds.min}T00:00:00`} max={`${dateBounds.max}T23:59:59`} disabled={locked} onChange={setEndTime} showDate={false} />
         {overtimeError && <p role="alert">{overtimeError} <button type="button" className="payroll__link" onClick={() => setOvertimeAttempt(value => value + 1)}>Reintentar</button></p>}
       </div>}
+      {overtime && <p className="payroll__muted">Agrega cada jornada por separado con su recargo, fechas, horas y valor. Puedes registrar varias jornadas del mismo tipo o de tipos diferentes en esta nómina.</p>}
       {!choices.length && !editing && !(salaryRows && allowanceChoices.length) && <p className="payroll__muted">No hay conceptos activos en esta categoría.</p>}
       {visibleError && <p className="payroll__notice payroll__notice--error" role="alert">{visibleError}</p>}
       <div className="payroll__toolbar payroll__novelty-actions">
         {editing && <button type="button" className="payroll__button" disabled={locked} onClick={() => socialRows ? resetForm() : chooseConcept(selectedCode)}>Cancelar edición</button>}
-        <button className="payroll__button payroll__button--primary" disabled={locked || disability && (disabilityLoading || Boolean(disabilityError) || !disabilityOptions.some(row => row.id === disabilityType)) || overtime && (!selectedOvertimeSurchargeId || Boolean(overtimeError)) || socialRows && !Object.values(socialAmounts).some(value => value !== '')}>{saving ? (deferred ? 'Aplicando…' : 'Guardando…') : editing || (socialRows ? detail.state.lines.some(line => payrollSocialCode(line)) : savedLine(selectedCode, kind) || salaryRows && savedLine(allowanceCode, 'accrued')) ? (deferred ? 'Aplicar cambios' : 'Guardar cambios') : '+ Agregar'}</button>
+        <button className="payroll__button payroll__button--primary" disabled={locked || disability && (disabilityLoading || Boolean(disabilityError) || !disabilityOptions.some(row => row.id === disabilityType)) || overtime && (!currentOvertimeSurchargeId || Boolean(overtimeError)) || socialRows && (lawLoading || Boolean(lawError) || !Object.values(socialAmounts).some(value => value !== ''))}>{saving ? (deferred ? 'Aplicando…' : 'Guardando…') : editing || (socialRows ? detail.state.lines.some(line => payrollSocialCode(line)) : savedLine(selectedCode, kind) || salaryRows && savedLine(allowanceCode, 'accrued')) ? (deferred ? 'Aplicar cambios' : 'Guardar cambios') : overtime ? '+ Agregar jornada' : '+ Agregar'}</button>
       </div>
     </form>
     <section className="payroll__novelty-added" aria-label="Lista de novedades">
@@ -441,9 +505,9 @@ export default function PayrollNoveltyModal({ detail, concepts, initial, busy, o
             {!detail.state.lines.length && <tr><td colSpan={6} className="payroll__empty">Aún no hay novedades registradas</td></tr>}
             {rows.map(line => <tr key={line.id}>
               <td>{findConcept(line.concept)?.name ?? line.concept}</td>
-              <td>{line.startTime && line.endTime ? `${timeLabel(line.startTime)} – ${timeLabel(line.endTime)}` : `${dateLabel(line.startDate ?? detail.state.startDate)} – ${dateLabel(line.endDate ?? detail.state.endDate)}`}</td>
-              <td>{isPayrollBonus(findConcept(line.concept)) ? '—' : payrollQuantity(line.quantity)}</td>
-              <td>{line.kind === 'accrued' ? currency(line.amount) : '—'}</td>
+              <td>{isPayrollAmountOnlyIncome(findConcept(line.concept)) ? '—' : line.startTime && line.endTime ? `${timeLabel(line.startTime)} – ${timeLabel(line.endTime)}` : `${dateLabel(line.startDate ?? detail.state.startDate)} – ${dateLabel(line.endDate ?? detail.state.endDate)}`}</td>
+              <td>{isPayrollAmountOnlyIncome(findConcept(line.concept)) ? '—' : payrollQuantity(line.quantity)}</td>
+              <td>{line.kind === 'accrued' && !['legal_strike', 'non_paid_leave', 'unpaid_leave'].includes(line.mapping ?? line.concept) ? currency(payrollLinePayment(line)) : '—'}</td>
               <td>{line.kind === 'deduction' ? currency(line.amount) : '—'}</td>
               <td><div className="payroll__toolbar"><button type="button" className="payroll__link" disabled={locked} onClick={() => editLine(line)}>Editar</button><button type="button" className="payroll__link" disabled={locked} onClick={() => void removeLine(line)}>Eliminar</button></div></td>
             </tr>)}

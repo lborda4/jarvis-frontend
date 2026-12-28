@@ -10,6 +10,44 @@ vi.mock('./PayrollPage', () => ({
   Modal: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }))
 
+it.each(['vacation_paid', 'service_bonus', 'severance', 'severance_interest', 'salary_viatics', 'non_salary_viatics'])('presenta los campos del contrato para %s', code => {
+  const parameters = blankParameters('2026-11-01')
+  const initial = { id: code, concept: code, kind: 'accrued' as const, quantity: '5', amount: '100000', paymentNS: '20000', interestPayment: '15000', percentage: '12' }
+  const detail = { state: { ...blankPayroll('2026-11'), lines: [initial] }, employee_snapshot: blankEmployee(), parameter_snapshot: parameters } as PayrollDetail
+  const html = renderToStaticMarkup(<PayrollNoveltyModal detail={detail} concepts={parameters.concepts} initial={initial} busy={false} onClose={() => {}} onSave={async () => {}} />)
+  expect(html).not.toContain('Fecha inicio y fecha fin')
+  expect(html).not.toContain('Días no hábiles')
+  if (['vacation_paid', 'service_bonus'].includes(code)) expect(html).toContain('aria-label="Cantidad de la novedad"')
+  else expect(html).not.toContain('aria-label="Cantidad de la novedad"')
+  if (code === 'service_bonus') expect(html).toContain('aria-label="Valor no salarial"')
+  if (code === 'severance') expect(html).toContain('aria-label="Valor de los intereses de cesantías"')
+})
+
+it('licencia no remunerada pide fechas y cantidad sin pedir valor', () => {
+  const parameters = blankParameters('2026-11-01')
+  const initial = { id: 'leave', concept: 'unpaid_leave', kind: 'accrued' as const, quantity: '3', amount: '0', startDate: '2026-11-01', endDate: '2026-11-03' }
+  const detail = { state: { ...blankPayroll('2026-11'), lines: [initial] }, employee_snapshot: blankEmployee(), parameter_snapshot: parameters } as PayrollDetail
+  const html = renderToStaticMarkup(<PayrollNoveltyModal detail={detail} concepts={parameters.concepts} initial={initial} busy={false} onClose={() => {}} onSave={async () => {}} />)
+  expect(html).toContain('Fecha inicio y fecha fin')
+  expect(html).toContain('aria-label="Cantidad de la novedad"')
+  expect(html).not.toContain('aria-label="Valor de la novedad"')
+})
+
+it('muestra tres jornadas independientes y abre solo la seleccionada para editar', () => {
+  const parameters = blankParameters('2026-11-01')
+  const lines = [8, 12, 18].map(day => ({
+    id: `journey-${day}`, concept: 'overtime_day', kind: 'accrued' as const, quantity: '2', amount: '100', overtimeSurchargeId: 19,
+    startTime: `2026-11-${String(day).padStart(2, '0')}T17:00:00`, endTime: `2026-11-${String(day).padStart(2, '0')}T19:00:00`,
+  }))
+  const detail = { state: { ...blankPayroll('2026-11'), lines }, employee_snapshot: blankEmployee(), parameter_snapshot: parameters } as PayrollDetail
+  const html = renderToStaticMarkup(<PayrollNoveltyModal detail={detail} concepts={parameters.concepts} initial={lines[1]} busy={false} onClose={() => {}} onSave={async () => {}} />)
+  for (const day of ['08', '12', '18']) expect(html).toContain(`${day}/11/2026 17:00:00`)
+  expect(html.match(/>Editar<\/button>/g)).toHaveLength(3)
+  expect(html).toContain('Agrega cada jornada por separado')
+  expect(html).toContain('Guardar cambios')
+  expect(html).not.toContain('aria-label="Páginas de novedades"')
+})
+
 it('presenta solo el selector maestro de incapacidad junto con valor y fechas', () => {
   const initial = { id: 'disability', concept: 'disability', kind: 'accrued' as const, quantity: '3', amount: '100', type: 17, startDate: '2026-11-16', endDate: '2026-11-18' }
   const parameters = blankParameters('2026-11-01')
@@ -19,8 +57,9 @@ it('presenta solo el selector maestro de incapacidad junto con valor y fechas', 
   expect(html).not.toContain('aria-label="Tipo de ingreso"')
   expect(html).not.toContain('<input aria-label="Tipo de incapacidad"')
   expect(html).toContain('aria-label="Valor de la novedad"')
-  expect(html).toContain('Fecha inicio')
-  expect(html).toContain('Fecha fin')
+  expect(html).toContain('Fecha inicio y fecha fin')
+  expect(html).toContain('16/11/2026 – 18/11/2026')
+  expect(html).not.toContain('type="date"')
 })
 
 it('presenta solo los valores de las cuatro deducciones sin selectores ni etiquetas repetidas', () => {
@@ -98,9 +137,9 @@ it.each(['third_party_payment_deduction', 'advance', 'other_deduction', 'volunta
   else expect(html).not.toContain('aria-label="Descripción de la deducción"')
 })
 
-it.each(['salary_bonus', 'non_salary_bonus', 'internal_bonus'])('permite editar %s sin pedir días ni mostrar una cantidad ficticia', code => {
+it.each(['salary_bonus', 'non_salary_bonus', 'internal_bonus', 'salary_assistance', 'non_salary_assistance', 'internal_aid'])('permite editar %s sin pedir días ni mostrar una cantidad ficticia', code => {
   const parameters = blankParameters('2026-11-01')
-  if (code.startsWith('internal_')) parameters.concepts.push({ ...parameters.concepts.find(item => item.code === 'non_salary_bonus')!, code, category: 'non_salary_bonus' })
+  if (code.startsWith('internal_')) parameters.concepts.push({ ...parameters.concepts.find(item => item.code === 'non_salary_bonus')!, code, category: code === 'internal_aid' ? 'non_salary_assistance' : 'non_salary_bonus' })
   const initial = { id: code, concept: code, kind: 'accrued' as const, quantity: '', amount: '250086' }
   const detail = { state: { ...blankPayroll('2026-11'), lines: [initial] }, employee_snapshot: blankEmployee(), parameter_snapshot: parameters } as PayrollDetail
   const html = renderToStaticMarkup(<PayrollNoveltyModal detail={detail} concepts={parameters.concepts} initial={initial} busy={false} onClose={() => {}} onSave={async () => {}} />)
@@ -110,4 +149,54 @@ it.each(['salary_bonus', 'non_salary_bonus', 'internal_bonus'])('permite editar 
   expect(html).not.toContain('Fecha fin')
   expect(html).toContain('payroll__income-fields payroll__income-fields--dated')
   expect(html).toContain('<td>—</td>')
+})
+
+it('otros devengados muestra ambos valores y descripción, sin días ni fechas', () => {
+  const parameters = blankParameters('2026-11-01')
+  const initial = { id: 'other', concept: 'other_concepts', kind: 'accrued' as const, quantity: '13', amount: '80000', nonSalaryAmount: '30000', description: 'Bono extralegal' }
+  const detail = { state: { ...blankPayroll('2026-11'), lines: [initial] }, employee_snapshot: blankEmployee(), parameter_snapshot: parameters } as PayrollDetail
+  const html = renderToStaticMarkup(<PayrollNoveltyModal detail={detail} concepts={parameters.concepts} initial={initial} busy={false} onClose={() => {}} onSave={async () => {}} />)
+  expect(html).toContain('aria-label="Valor salarial del concepto"')
+  expect(html).toContain('value="50.000,00"')
+  expect(html).toContain('aria-label="Valor no salarial del concepto"')
+  expect(html).toContain('value="30.000,00"')
+  expect(html).toContain('value="Bono extralegal"')
+  expect(html).not.toContain('aria-label="Cantidad de la novedad"')
+  expect(html).not.toContain('aria-label="Valor de la novedad"')
+  expect(html).not.toContain('Fecha inicio')
+})
+
+it('huelga legal muestra fechas y días calculados sin pedir dinero', () => {
+  const parameters = blankParameters('2026-11-01')
+  const initial = { id: 'strike', concept: 'legal_strike', kind: 'accrued' as const, quantity: '2', amount: '0', startDate: '2026-11-01', endDate: '2026-11-02' }
+  const detail = { state: { ...blankPayroll('2026-11'), lines: [initial] }, employee_snapshot: blankEmployee(), parameter_snapshot: parameters } as PayrollDetail
+  const html = renderToStaticMarkup(<PayrollNoveltyModal detail={detail} concepts={parameters.concepts} initial={initial} busy={false} onClose={() => {}} onSave={async () => {}} />)
+  expect(html).toContain('Fecha inicio y fecha fin')
+  expect(html).toContain('Días de huelga legal: 2')
+  expect(html).not.toContain('aria-label="Valor de la novedad"')
+  expect(html).not.toContain('aria-label="Cantidad de la novedad"')
+})
+
+it.each(['ordinary_compensation', 'extraordinary_compensation', 'commissions', 'third_party_payments', 'advances', 'endowment', 'sustenance_support', 'telecommuting', 'retirement_bonus', 'compensation', 'refund'])('muestra solo valor para %s sin pedir días ni fechas', code => {
+  const parameters = blankParameters('2026-11-01')
+  const initial = { id: code, concept: code, kind: 'accrued' as const, quantity: '15', amount: '50000' }
+  const detail = { state: { ...blankPayroll('2026-11'), lines: [initial] }, employee_snapshot: blankEmployee(), parameter_snapshot: parameters } as PayrollDetail
+  const html = renderToStaticMarkup(<PayrollNoveltyModal detail={detail} concepts={parameters.concepts} initial={initial} busy={false} onClose={() => {}} onSave={async () => {}} />)
+  expect(html).toContain('aria-label="Valor de la novedad"')
+  expect(html).not.toContain('aria-label="Cantidad de la novedad"')
+  expect(html).not.toContain('Fecha inicio')
+  expect(html).not.toContain('Fecha fin')
+})
+
+it('EPCTV muestra cuatro importes independientes y los conserva al editar', () => {
+  const parameters = blankParameters('2026-11-01')
+  const initial = { id: 'epctv', concept: 'epctv_bonuses', kind: 'accrued' as const, quantity: '1', amount: '110000',
+    epctvPayments: { paymentS: '50000', paymentNS: '30000', salary_food_payment: '20000', non_salary_food_payment: '10000' } }
+  const detail = { state: { ...blankPayroll('2026-11'), lines: [initial] }, employee_snapshot: blankEmployee(), parameter_snapshot: parameters } as PayrollDetail
+  const html = renderToStaticMarkup(<PayrollNoveltyModal detail={detail} concepts={parameters.concepts} initial={initial} busy={false} onClose={() => {}} onSave={async () => {}} />)
+  for (const label of ['Pago salarial', 'Pago no salarial', 'Alimentación salarial', 'Alimentación no salarial']) expect(html).toContain(`aria-label="${label} EPCTV"`)
+  for (const value of ['50.000,00', '30.000,00', '20.000,00', '10.000,00']) expect(html).toContain(`value="${value}"`)
+  expect(html).not.toContain('aria-label="Valor de la novedad"')
+  expect(html).not.toContain('aria-label="Cantidad de la novedad"')
+  expect(html).not.toContain('Fecha inicio')
 })

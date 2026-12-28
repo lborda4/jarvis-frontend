@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import AdminSidebar from '../components/AdminSidebar'
 import AdminDocumentPackages from '../components/AdminDocumentPackages'
 import AdminClientCredentials from '../components/AdminClientCredentials'
+import AdminCompanyDelete from '../components/AdminCompanyDelete'
 import AdminCompanyWelcome from '../components/AdminCompanyWelcome'
 import CompanySiigoPlanEditor from '../components/CompanySiigoPlanEditor'
 import PageHeader from '../components/PageHeader'
@@ -149,7 +150,7 @@ function ClientDetailContent({ companyId }: { companyId?: string }) {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const profileRef = useRef<HTMLDivElement>(null)
-  const { logout } = useAuth()
+  const { logout, refreshUser, user } = useAuth()
   const [details, setDetails] = useState<AdminCompanyDetails | null>(null)
   const [mekanoPlan, setMekanoPlan] = useState<MekanoStatus | null>(null)
   const [plans, setPlans] = useState<AdminPlan[]>([])
@@ -232,6 +233,11 @@ function ClientDetailContent({ companyId }: { companyId?: string }) {
         {tab === 'nextpyme' && <><AdminClientCredentials key={`credentials:${company.id}`} company={company} onUpdated={changes => setDetails(current => current ? { ...current, company: { ...current.company, ...changes } } : current)} /><AdminDocumentPackages key={company.id} company={company} /></>}
       </div>
       <CompanySiigoPlanEditor key={`siigo-${company.id}`} company={company} onSaved={() => { void fetchAdminCompanyDetails(company.id).then(setDetails).catch(failure => setError(getApiErrorMessage(failure, 'Actualiza la página para consultar los cambios.'))) }} />
+      {tab === 'profile' && <AdminCompanyDelete company={company} onDeleted={() => {
+        if (user?.company?.id === company.id) { logout(); navigate('/login', { replace: true }); return }
+        void refreshUser().catch(() => {})
+        navigate('/admin?tab=tracking', { replace: true })
+      }} />}
     </>}
   </main></div>
 }

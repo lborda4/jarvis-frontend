@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { payrollFixedLawDeductionId, payrollRequiredDeductionErrors } from './payrollRequiredDeductions'
+import { payrollRequiredDeductionErrors } from './payrollRequiredDeductions'
 import type { PayrollLine } from './payrollDomain'
 
 const lines: PayrollLine[] = [
@@ -7,10 +7,6 @@ const lines: PayrollLine[] = [
   { id: 'pension', concept: 'pension', kind: 'deduction', quantity: '1', amount: '100', typeLawDeductionsId: 51 },
 ]
 describe('EPS y pensión obligatorias para el envío', () => {
-  it('asigna los códigos fijos a las cuatro deducciones', () => {
-    expect(['eps', 'pension', 'solidarity', 'subsistence'].map(payrollFixedLawDeductionId)).toEqual([4, 6, 9, 9])
-    expect(payrollFixedLawDeductionId('other_deduction')).toBeUndefined()
-  })
   it('exige ambos conceptos sin inventar deducciones', () => {
     const state = { lines: [] }
     expect(payrollRequiredDeductionErrors(state)).toHaveLength(2)

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { ChevronLeftIcon, ChevronRightIcon } from './icons/SidebarIcons'
+import { selectDateRange } from '../utils/dateRangeSelection'
 import './DateRangePicker.css'
 
 const WEEKDAY_LABELS = ['D', 'L', 'M', 'M', 'J', 'V', 'S']
@@ -56,9 +57,12 @@ interface DateRangePickerProps {
   dateFrom: string | null
   dateTo: string | null
   onApply: (range: DateRangePickerValue) => void
+  min?: string
+  max?: string
+  autoApply?: boolean
 }
 
-function DateRangePicker({ dateFrom, dateTo, onApply }: DateRangePickerProps) {
+function DateRangePicker({ dateFrom, dateTo, onApply, min, max, autoApply = false }: DateRangePickerProps) {
   const anchor = parseIsoDate(dateFrom) ?? parseIsoDate(dateTo) ?? new Date()
   const [baseYear, setBaseYear] = useState(anchor.getFullYear())
   const [baseMonth, setBaseMonth] = useState(anchor.getMonth())
@@ -93,21 +97,11 @@ function DateRangePicker({ dateFrom, dateTo, onApply }: DateRangePickerProps) {
   const handleDayClick = (date: Date) => {
     const iso = formatIsoDate(date)
 
-    // Sin inicio, o ya había un rango completo: arranca uno nuevo.
-    if (!draftFrom || draftTo) {
-      setDraftFrom(iso)
-      setDraftTo(null)
-      return
-    }
-
-    // Ya hay un inicio elegido — este clic cierra el rango (si el día
-    // elegido queda antes del inicio, se invierten en vez de rechazarlo).
-    if (iso < draftFrom) {
-      setDraftTo(draftFrom)
-      setDraftFrom(iso)
-    } else {
-      setDraftTo(iso)
-    }
+    if (min && iso < min || max && iso > max) return
+    const next = selectDateRange({ dateFrom: draftFrom, dateTo: draftTo }, iso)
+    setDraftFrom(next.dateFrom)
+    setDraftTo(next.dateTo)
+    if (autoApply && next.dateFrom && next.dateTo) onApply(next)
   }
 
   const isInRange = (iso: string): boolean => {
@@ -158,6 +152,9 @@ function DateRangePicker({ dateFrom, dateTo, onApply }: DateRangePickerProps) {
                 .filter(Boolean)
                 .join(' ')}
               onClick={() => handleDayClick(date)}
+              disabled={Boolean(min && iso < min || max && iso > max)}
+              aria-label={iso.split('-').reverse().join('/')}
+              aria-pressed={isEdge}
             >
               {date.getDate()}
             </button>
@@ -193,13 +190,13 @@ function DateRangePicker({ dateFrom, dateTo, onApply }: DateRangePickerProps) {
       </div>
 
       <div className="date-range-picker__footer">
-        <button
+        {autoApply ? <span role="status">{draftFrom && !draftTo ? 'Selecciona la fecha fin' : 'Selecciona la fecha inicio y después la fecha fin'}</span> : <button
           type="button"
           className="date-range-picker__apply"
           onClick={() => onApply({ dateFrom: draftFrom, dateTo: draftTo })}
         >
           Listo
-        </button>
+        </button>}
       </div>
     </div>
   )

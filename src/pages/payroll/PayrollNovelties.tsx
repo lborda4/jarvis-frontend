@@ -8,6 +8,7 @@ import {
 } from '../../services/payrollService'
 import {
   totals,
+  payrollLinePayment,
   validatePayroll,
   type PayrollLine,
 } from '../../utils/payrollDomain'
@@ -454,7 +455,7 @@ export default function PayrollNovelties({
                       </small>
                     </td>
                     <td>{payrollQuantity(line.quantity)}</td>
-                    <td>{currency(line.amount)}</td>
+                    <td>{currency(payrollLinePayment(line))}</td>
                     <td>
                       {['DRAFT', 'REJECTED'].includes(detail.status) && (
                         <div className="payroll__toolbar">

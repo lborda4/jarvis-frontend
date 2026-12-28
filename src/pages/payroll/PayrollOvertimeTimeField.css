@@ -1,0 +1,9 @@
+.payroll__grid.payroll__overtime-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.payroll__overtime-fields > label:first-child { grid-column: 1 / -1; }
+.payroll-overtime-time { display: grid; gap: .75rem; min-width: 0; margin: 0; padding: 1rem; border: 1px solid var(--jarvis-border); border-radius: var(--r-md); background: var(--jarvis-gray-50); }
+.payroll-overtime-time legend { padding-inline: .35rem; color: var(--jarvis-navy); font-size: var(--text-md); font-weight: var(--font-weight-label); }
+.payroll-overtime-time__clock { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: .5rem; align-items: end; }
+.payroll-overtime-time__separator { padding-bottom: .65rem; font-size: var(--text-xl); font-weight: var(--font-weight-label); color: var(--jarvis-text-muted); }
+.payroll-overtime-time__preview { margin: 0; font-size: var(--text-md); color: var(--jarvis-primary); font-weight: var(--font-weight-label); }
+.payroll-overtime-time small { font-size: var(--text-sm); color: var(--jarvis-text-muted); }
+@media (max-width: 640px) { .payroll__grid.payroll__overtime-fields { grid-template-columns: minmax(0, 1fr); } }
