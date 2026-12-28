@@ -1,11 +1,11 @@
 import {
   JARVIS_DOCUMENT_TYPE,
-  JARVIS_DOCUMENT_TYPE_OPTIONS,
   JARVIS_ENTITY_TYPE,
   type CreateJarvisTerceroRequest,
   type JarvisEntityType,
   type JarvisTercero,
 } from '../types/jarvis'
+import { documentIdentificationValue } from './jarvisDocumentIdentifications'
 
 export function entityTypeFromDocumentType(
   documentType?: string | null,
@@ -17,8 +17,9 @@ export function entityTypeFromDocumentType(
 
 export function terceroToForm(tercero: JarvisTercero): CreateJarvisTerceroRequest {
   return {
+    ...(tercero.type_document_identification_id != null ? { type_document_identification_id: tercero.type_document_identification_id } : {}),
     branch_code: tercero.branch_code ?? 0,
-    document_type: JARVIS_DOCUMENT_TYPE_OPTIONS.find((option) => option.value === tercero.document_type)?.value ?? 'NIT',
+    document_type: tercero.document_type ? documentIdentificationValue({ id: 0, code: tercero.document_type, name: '' }) : 'NIT',
     document_number: tercero.document_number,
     name: tercero.name,
     check_digit: tercero.check_digit ?? '',

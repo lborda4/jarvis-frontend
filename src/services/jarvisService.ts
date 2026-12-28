@@ -455,6 +455,11 @@ export function fetchJarvisTerceroPaymentMethods(options?: { force?: boolean }) 
   )
 }
 
+export function fetchJarvisDocumentIdentifications() {
+  return cachedQuery(companyQueryKey(['jarvis', 'document-identifications']), QUERY_STALE_MS.jarvisConfiguration,
+    async () => (await apiClient.get<{ items: import('../utils/jarvisDocumentIdentifications').JarvisDocumentIdentification[] }>(`${JARVIS_TERCEROS_ENDPOINT}/document-identifications`)).data)
+}
+
 export async function fetchJarvisTypeRegimes(options?: { force?: boolean }): Promise<ListJarvisTypeRegimesResponse> {
   return cachedQuery(
       companyQueryKey(['jarvis', 'type-regimes', 'master-codes-v2']),
@@ -484,12 +489,14 @@ export async function createJarvisTercero(
 export async function lookupJarvisTerceroByNit(
   identificationNumber: string,
   documentType: JarvisDocumentType,
+  documentIdentificationId?: number,
 ): Promise<LookupJarvisTerceroNitResponse> {
   const response = await apiClient.post<LookupJarvisTerceroNitResponse>(
     `${JARVIS_TERCEROS_ENDPOINT}/lookup-nit`,
     {
       document_type: documentType,
       identification_number: identificationNumber,
+      ...(documentIdentificationId != null ? { type_document_identification_id: documentIdentificationId } : {}),
     },
   )
 

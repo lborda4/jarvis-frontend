@@ -44,7 +44,7 @@ export const JARVIS_DOCUMENT_TYPE = {
 } as const
 
 export type JarvisDocumentType =
-  (typeof JARVIS_DOCUMENT_TYPE)[keyof typeof JARVIS_DOCUMENT_TYPE]
+  (typeof JARVIS_DOCUMENT_TYPE)[keyof typeof JARVIS_DOCUMENT_TYPE] | (string & {})
 
 export interface SaveJarvisCredentialsRequest {
   ica_rate?: number
@@ -242,6 +242,7 @@ export interface JarvisCredentialsStatusResponse {
 }
 
 export interface JarvisTercero {
+  type_document_identification_id?: number | null
   branch_code?: number
   payment_method_id?: number | null
   copy_emails?: string[]
@@ -269,6 +270,7 @@ export interface JarvisTercerosListResponse {
 }
 
 export interface CreateJarvisTerceroRequest {
+  type_document_identification_id?: number
   branch_code?: number
   payment_method_id?: number
   copy_emails?: string[]

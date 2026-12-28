@@ -34,3 +34,14 @@ it('infiere persona jurídica para NIT y persona natural para cédula', () => {
   expect(entityTypeFromDocumentType('PA')).toBe('natural_person')
 })
 
+it('preserva los tipos adicionales del catálogo al editar un tercero', () => {
+  expect(terceroToForm({ ...tercero, document_type: '48' }).document_type).toBe('48')
+  expect(terceroToForm({ ...tercero, document_type: '13' }).document_type).toBe('CC')
+})
+
+it('conserva el identificador NextPyme al editar, incluso si el código visible es distinto', () => {
+  const form = terceroToForm({ ...tercero, document_type: '48', type_document_identification_id: 808 })
+  expect(form.type_document_identification_id).toBe(808)
+  expect(form.document_type).toBe('48')
+})
+

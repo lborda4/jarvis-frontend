@@ -13,6 +13,7 @@ import {
   fetchJarvisMunicipalities,
   fetchJarvisTypeLiabilities,
   fetchJarvisTypeRegimes,
+  fetchJarvisDocumentIdentifications,
   fetchJarvisTerceros,
   lookupJarvisTerceroByNit,
 } from '../services/jarvisService'
@@ -34,6 +35,7 @@ import {
 import type { SiigoSupplierPersonType } from '../types/siigo'
 import { inferSiigoSupplierIdentity } from '../utils/inferSiigoSupplierIdentity'
 import { entityTypeFromDocumentType, terceroToForm } from '../utils/jarvisTerceroForm'
+import { documentIdentificationOptions, documentIdentificationValue, type JarvisDocumentIdentification } from '../utils/jarvisDocumentIdentifications'
 import { addCopyEmail } from '../utils/copyEmails'
 import { jarvisBranchError, jarvisTerceroKey } from '../utils/jarvisBranch'
 import { formatMunicipalityLabel, isMunicipalityMatch, matchMunicipalityId } from '../utils/jarvisMunicipality'
@@ -119,9 +121,7 @@ export interface CreateJarvisTerceroModalProps {
 }
 
 function resolveDocumentType(value?: string | null): JarvisDocumentType {
-  return JARVIS_DOCUMENT_TYPE_OPTIONS.some((option) => option.value === value)
-    ? (value as JarvisDocumentType)
-    : JARVIS_DOCUMENT_TYPE.NIT
+  return value ? documentIdentificationValue({ id: 0, code: value, name: '' }) : JARVIS_DOCUMENT_TYPE.NIT
 }
 
 function resolveSiigoPersonType(
@@ -151,6 +151,33 @@ function CreateJarvisTerceroModal({
   expectedCompanyId,
 }: CreateJarvisTerceroModalProps) {
   const [form, setForm] = useState<CreateJarvisTerceroRequest>(EMPTY_FORM)
+  const [documentIdentifications, setDocumentIdentifications] = useState<JarvisDocumentIdentification[]>([])
+  const [documentTypesLoading, setDocumentTypesLoading] = useState(true)
+  const [documentTypesError, setDocumentTypesError] = useState('')
+  const [documentTypesAttempt, setDocumentTypesAttempt] = useState(0)
+  const documentOptions = provider === 'JARVIS' ? documentIdentificationOptions(documentIdentifications) : JARVIS_DOCUMENT_TYPE_OPTIONS.map(option => ({ ...option, id: undefined }))
+  const selectedDocumentOption = form.type_document_identification_id != null && provider === 'JARVIS'
+    ? documentOptions.find(option => option.id === form.type_document_identification_id)
+    : documentOptions.find(option => option.value === form.document_type)
+  useEffect(() => {
+    if (!isOpen || provider !== 'JARVIS') return
+    let active = true
+    setDocumentTypesLoading(true); setDocumentTypesError(''); setDocumentIdentifications([])
+    void fetchJarvisDocumentIdentifications().then(({ items }) => {
+      if (!active) return
+      if (!items?.length) throw new Error('No se recibieron tipos de documento de NextPyme.')
+      setDocumentIdentifications(items)
+      setForm(current => {
+        const options = documentIdentificationOptions(items)
+        const selected = current.type_document_identification_id != null
+          ? options.find(option => option.id === current.type_document_identification_id)
+          : options.find(option => option.value === current.document_type)
+        return selected ? { ...current, document_type: selected.value, type_document_identification_id: selected.id } : current
+      })
+    }).catch(error => { if (active) setDocumentTypesError(getApiErrorMessage(error, 'No se pudieron cargar los tipos de documento de NextPyme.')) })
+      .finally(() => { if (active) setDocumentTypesLoading(false) })
+    return () => { active = false }
+  }, [isOpen, provider, documentTypesAttempt])
   const [copyEmails, setCopyEmails] = useState<string[]>([])
   const [copyEmailDraft, setCopyEmailDraft] = useState('')
   const [copyEmailError, setCopyEmailError] = useState('')
@@ -179,7 +206,7 @@ function CreateJarvisTerceroModal({
   const openedKeyRef = useRef<string | null>(null)
 
   const handleLookupDocument = useCallback(
-    async (documentType: JarvisDocumentType, rawDocumentValue: string) => {
+    async (documentType: JarvisDocumentType, rawDocumentValue: string, documentIdentificationId?: number) => {
       const [rawDocumentNumber, rawCheckDigit] = rawDocumentValue.split('-')
       const documentNumber = rawDocumentNumber.replace(/\D/g, '')
       const typedCheckDigit = rawCheckDigit?.replace(/\D/g, '') ?? ''
@@ -204,6 +231,7 @@ function CreateJarvisTerceroModal({
         const response = await lookupJarvisTerceroByNit(
           documentNumber,
           documentType,
+          documentIdentificationId,
         )
         setForm((current) => ({
           ...current,
@@ -354,6 +382,10 @@ function CreateJarvisTerceroModal({
   const handleCreate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (isSaving || isLookingUpNit) return
+    if (provider === 'JARVIS' && (documentTypesLoading || documentTypesError || !selectedDocumentOption?.id)) {
+      setErrorMessage('Selecciona un tipo de documento del catálogo de NextPyme antes de guardar.')
+      return
+    }
     if (terceroCheckDigitError(form.document_type, form.check_digit)) {
       setErrorMessage('Para guardar un tercero con NIT debes completar el dígito de verificación (DV) con un solo número.')
       return
@@ -376,6 +408,7 @@ function CreateJarvisTerceroModal({
     try {
       if (expectedCompanyId !== undefined && expectedCompanyId !== getActiveCompanyId()) throw new Error('La empresa activa cambió. Vuelve a cargar el archivo.')
       const payload: CreateJarvisTerceroRequest = {
+        ...(provider === 'JARVIS' ? { type_document_identification_id: selectedDocumentOption!.id } : {}),
         ...(provider === 'JARVIS' ? { branch_code: form.branch_code ?? 0 } : {}),
         document_type: form.document_type,
         document_number: form.document_number.trim(),
@@ -511,26 +544,31 @@ function CreateJarvisTerceroModal({
               <label htmlFor="tercero-document-type">Tipo de documento</label>
               <select
                 id="tercero-document-type"
-                value={form.document_type}
+                value={provider === 'JARVIS' ? selectedDocumentOption?.id ?? '' : form.document_type}
                 onChange={(event) => {
-                  const nextType = event.target.value as JarvisDocumentType
+                  const selected = documentOptions.find(option => provider === 'JARVIS' ? option.id === Number(event.target.value) : option.value === event.target.value)
+                  if (!selected) return
+                  const nextType = selected.value as JarvisDocumentType
                   setForm((current) => ({
                     ...current,
                     document_type: nextType,
+                    type_document_identification_id: selected.id,
                     entity_type: entityTypeFromDocumentType(nextType),
                   }))
                   setLookupMessage(null)
                   setLookupError(null)
                 }}
-                disabled={isSaving || isLookingUpNit}
+                disabled={isSaving || isLookingUpNit || provider === 'JARVIS' && documentTypesLoading}
                 required
               >
-                {JARVIS_DOCUMENT_TYPE_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
+                {provider === 'JARVIS' && !selectedDocumentOption?.id && <option value="">{documentTypesLoading ? 'Cargando tipos de documento…' : 'Selecciona un tipo disponible'}</option>}
+                {documentOptions.map((option) => (
+                  <option key={option.id ?? option.value} value={provider === 'JARVIS' ? option.id : option.value}>
                     {option.label}
                   </option>
                 ))}
               </select>
+              {provider === 'JARVIS' && documentTypesError && <p role="alert">{documentTypesError} <Button type="button" variant="ghost" onClick={() => setDocumentTypesAttempt(value => value + 1)}>Reintentar</Button></p>}
             </div>
 
             <div className="terceros-page__field">
@@ -581,7 +619,7 @@ function CreateJarvisTerceroModal({
                   className="terceros-page__autocomplete-button"
                   disabled={isSaving || isLookingUpNit || form.document_number.split('-')[0].replace(/\D/g, '').length < 5}
                   aria-busy={isLookingUpNit}
-                  onClick={() => void handleLookupDocument(form.document_type, form.document_number.trim())}
+                  onClick={() => void handleLookupDocument(form.document_type, form.document_number.trim(), provider === 'JARVIS' ? selectedDocumentOption?.id : undefined)}
                 >
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5L12 3Z" />
