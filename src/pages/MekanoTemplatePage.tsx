@@ -510,7 +510,7 @@ function MekanoWorkspace() {
                             onChange={() => toggle(doc.id)}
                           />
                         </td>
-                        {cells.map((cell, column) => <td key={column}>{column === 9 || column === 10 ? typeof cell === 'number' ? formatCop(cell) : cell : cell}{column === 6 && <small>{doc.partyName}</small>}</td>)}
+                        {cells.map((cell, column) => <td key={column}>{column === 15 || column === 16 ? typeof cell === 'number' ? formatCop(cell) : cell : cell}{column === 8 && <small>{doc.partyName}</small>}</td>)}
                         <td>
                           {classificationLabel(doc.classification)}
                           {doc.accountCode && (
@@ -886,15 +886,13 @@ function MekanoWorkspace() {
                 Confirma estos códigos con tu contador antes de exportar. Los
                 valores iniciales son ejemplos de la plantilla.
               </p>
+              <p>Valores fijos: vendedor NA, centro C1 y usuario SUPERVISOR. El vencimiento siempre será 30 días después de la fecha de la factura.</p>
               <div className="mekano-form mekano-grid">
                 {(
                   [
                     ['prefix', 'Prefijo', 5],
                     ['warehouse', 'Bodega', 5],
-                    ['costCenter', 'Centro', 5],
                     ['bankCode', 'Banco', 15],
-                    ['seller', 'Vendedor', 15],
-                    ['userCode', 'Usuario Mekano', 10],
                     ['scenario', 'Escenario', 10],
                   ] as const
                 ).map(([key, label, max]) => (
