@@ -141,6 +141,7 @@ export interface CreateJarvisInvoiceItem {
 }
 
 export interface CreateJarvisInvoiceRequest {
+  supportNonResident?: boolean
   recipientEmail?: string
   draftId?: string
   customerBranchCode?: number

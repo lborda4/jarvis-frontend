@@ -21,6 +21,10 @@ const invoice: JarvisInvoiceDetail = {
 }
 
 describe('duplicar factura o documento soporte', () => {
+  it('conserva la condición fiscal explícita del proveedor al duplicar el soporte', () => {
+    const source = { ...invoice, sourceRequest: { ...invoice.sourceRequest!, supportNonResident: true } }
+    expect(duplicateInvoicePrefill(source, [], '2026-11-06').request.supportNonResident).toBe(true)
+  })
   it('conserva los datos y el plazo sin reutilizar consecutivos, referencias ni adjuntos del original', () => {
     const original = structuredClone(invoice)
     const copy = duplicateInvoicePrefill(invoice, [], '2026-11-06')

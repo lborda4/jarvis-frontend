@@ -12,7 +12,8 @@ import { ImportIcon, PlusIcon } from '../components/icons/ImportIcons'
 import { TERCEROS_BULK_IMPORT_ENABLED } from '../constants/featureFlags'
 import { useIntegrationSetup } from '../context/IntegrationSetupContext'
 import { getApiErrorMessage } from '../services/apiClient'
-import { deleteJarvisTercero, fetchJarvisTerceros } from '../services/jarvisService'
+import { deleteJarvisTercero, fetchJarvisTerceros, fetchJarvisDocumentIdentifications } from '../services/jarvisService'
+import { documentIdentificationName, type JarvisDocumentIdentification } from '../utils/jarvisDocumentIdentifications'
 import {
   companyQueryKey,
   peekCachedQuery,
@@ -63,6 +64,14 @@ function TercerosPage() {
   const urlSearch = searchParams.get('buscar')?.trim() ?? ''
   const initialQueryHandledRef = useRef(false)
   const [items, setItems] = useState<JarvisTercero[]>([])
+  const [documentIdentifications, setDocumentIdentifications] = useState<JarvisDocumentIdentification[]>([])
+  useEffect(() => {
+    let active = true
+    void fetchJarvisDocumentIdentifications().then(({ items }) => {
+      if (active) setDocumentIdentifications(items)
+    }).catch(() => { if (active) setDocumentIdentifications([]) })
+    return () => { active = false }
+  }, [])
   const [total, setTotal] = useState(0)
   const [search, setSearch] = useState(urlSearch)
   const [isLoading, setIsLoading] = useState(true)
@@ -270,7 +279,7 @@ function TercerosPage() {
                       ) : null}
                     </td>
                     <td>
-                      {item.document_type} {item.document_number}
+                      {documentIdentificationName(item, documentIdentifications)} {item.document_number}
                       {item.check_digit ? `-${item.check_digit}` : ''}
                     </td>
                     <td>{item.branch_code ?? 0}</td>

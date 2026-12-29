@@ -14,6 +14,7 @@ export function duplicateInvoicePrefill(invoice: JarvisInvoiceDetail, taxes: Sal
     customerIdentification: original.customerIdentification,
     customerBranchCode: original.customerBranchCode ?? 0,
     customerName: original.customerName,
+    supportNonResident: original.supportNonResident,
     currency: original.currency,
     observations: original.observations,
     headNote: original.headNote,

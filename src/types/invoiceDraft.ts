@@ -22,6 +22,7 @@ export interface InvoiceDraftLine {
 export type InvoiceDraftCustomer = Pick<JarvisTercero, 'id' | 'document_type' | 'document_number' | 'name' | 'branch_code'> & { check_digit?: string | null }
 
 export interface InvoiceDraftState {
+  supportNonResident?: boolean
   adminServiceInvoice?: boolean
   recipientEmail?: string
   importDelivery?: { status: 'sending' | 'sent'; invoiceId?: string }

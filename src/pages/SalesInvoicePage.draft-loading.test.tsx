@@ -26,7 +26,7 @@ vi.mock('react', async importOriginal => {
       }]
     },
     useEffect: (effect: () => void | (() => void), dependencies?: unknown[]) => {
-      if (dependencies?.includes('existing-draft') && dependencies.includes('ELECTRONIC_INVOICE')) harness.load = effect
+      if (dependencies?.includes('existing-draft') && (dependencies.includes('ELECTRONIC_INVOICE') || dependencies.includes('SUPPORT_DOCUMENT'))) harness.load = effect
     },
   }
 })
@@ -55,10 +55,19 @@ const state: InvoiceDraftState = {
   lines: [{ id: 'line', productSearch: 'Servicio guardado', code: 'SERV', description: 'Servicio guardado', quantity: '2', unitValue: '100', priceOptions: [], selectedPriceId: '', discount: '0', taxChargeId: '', taxRetentionId: '', taxPercent: '0' }],
   paymentFormId: '1', paymentEntries: [], reteIcaId: '', reteIvaId: '', billingNumber: '', billingUuid: '', billingDate: '', reasonCode: '', reasonDescription: '', seze: '',
 }
-const render = () => {
+const render = (supportDocument = false) => {
   harness.cursor = 0
-  return renderToStaticMarkup(<MemoryRouter initialEntries={['/factura-venta/nueva?borrador=existing-draft']}><SalesInvoicePage /></MemoryRouter>)
+  return renderToStaticMarkup(<MemoryRouter initialEntries={['/factura-venta/nueva?borrador=existing-draft']}><SalesInvoicePage supportDocument={supportDocument} /></MemoryRouter>)
 }
+
+it('recupera la condición de no residente del borrador de documento soporte', async () => {
+  harness.draft.mockResolvedValue({ documentKind: 'SUPPORT_DOCUMENT', state: { ...state, supportNonResident: true }, numbering: { prefix: 'DOC', number: 5, status: 'RESERVED' } })
+  render(true)
+  harness.load!()
+  await vi.waitFor(() => expect([...harness.state.values()]).toContain('Cliente guardado'))
+  expect(render(true)).toMatch(/aria-describedby="support-residency-help"[^>]*checked=""/)
+  expect(render(true)).toContain('Proveedor no residente fiscal en Colombia')
+})
 
 it('conserva y muestra el correo alternativo al editar un borrador de facturación admin', async () => {
   harness.draft.mockResolvedValue({ documentKind: 'ELECTRONIC_INVOICE', state: { ...state, adminServiceInvoice: true, recipientEmail: 'envio@example.com' }, numbering: { prefix: 'FE', number: 5, status: 'RESERVED' } })

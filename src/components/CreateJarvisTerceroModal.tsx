@@ -236,11 +236,11 @@ function CreateJarvisTerceroModal({
         setForm((current) => ({
           ...current,
           document_number: response.document_number,
-          check_digit: response.check_digit ?? typedCheckDigit,
-          name: response.name ?? '',
-          email: response.email ?? '',
-          phone: response.phone ?? '',
-          address: response.address ?? '',
+          check_digit: provider === 'JARVIS' && documentType !== JARVIS_DOCUMENT_TYPE.NIT ? '' : response.check_digit ?? typedCheckDigit,
+          name: response.name ?? current.name,
+          email: response.email ?? current.email,
+          phone: response.phone ?? current.phone,
+          address: response.address ?? current.address,
           municipality_id:
             matchMunicipalityId(
               municipalitiesRef.current,
@@ -268,7 +268,7 @@ function CreateJarvisTerceroModal({
         setIsLookingUpNit(false)
       }
     },
-    [isLookingUpNit],
+    [isLookingUpNit, provider],
   )
 
   useEffect(() => {
@@ -413,7 +413,7 @@ function CreateJarvisTerceroModal({
         document_type: form.document_type,
         document_number: form.document_number.trim(),
         name: form.name.trim(),
-        ...(form.check_digit?.trim()
+        ...((provider === 'SIIGO' || form.document_type === JARVIS_DOCUMENT_TYPE.NIT) && form.check_digit?.trim()
           ? { check_digit: form.check_digit.trim() }
           : {}),
         ...(form.entity_type ? { entity_type: form.entity_type } : {}),
@@ -552,6 +552,7 @@ function CreateJarvisTerceroModal({
                   setForm((current) => ({
                     ...current,
                     document_type: nextType,
+                    check_digit: provider === 'JARVIS' && nextType !== JARVIS_DOCUMENT_TYPE.NIT ? '' : current.check_digit,
                     type_document_identification_id: selected.id,
                     entity_type: entityTypeFromDocumentType(nextType),
                   }))
@@ -592,7 +593,7 @@ function CreateJarvisTerceroModal({
                   disabled={isSaving || isLookingUpNit}
                   required
                 />
-                <input
+                {(provider === 'SIIGO' || form.document_type === JARVIS_DOCUMENT_TYPE.NIT) && <input
                   id="tercero-check-digit"
                   className="terceros-page__check-digit-input"
                   type="text"
@@ -610,7 +611,7 @@ function CreateJarvisTerceroModal({
                   }
                   disabled={isSaving || isLookingUpNit}
                   maxLength={1}
-                />
+                />}
               </div>
               {!editingTercero && (
                 <Button
@@ -629,6 +630,10 @@ function CreateJarvisTerceroModal({
                 </Button>
               )}
             </div>
+
+            {provider === 'JARVIS' && (form.document_type === '50' || form.document_type === '42') && (
+              <p>Puedes completar los datos del proveedor extranjero manualmente. No se envía un DV colombiano para este tipo de documento.</p>
+            )}
 
             {(lookupMessage || lookupError || isLookingUpNit) && (
               <p

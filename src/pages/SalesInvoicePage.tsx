@@ -253,6 +253,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
   const [notes, setNotes] = useState('')
   const [serviceInvoice, setServiceInvoice] = useState<{ adminServiceInvoice?: boolean; recipientEmail?: string }>({})
   const [headNote, setHeadNote] = useState('')
+  const [supportNonResident, setSupportNonResident] = useState(false)
   const [footNote, setFootNote] = useState('')
   const [discountIsPercent, setDiscountIsPercent] = useState(false)
   const [generalDiscount, setGeneralDiscount] = useState('0')
@@ -467,6 +468,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
           setIssueDate(state.issueDate); setDueDate(state.dueDate); setCurrency(state.currency)
           setPurchaseOrder(state.purchaseOrder ?? { prefix: '', consecutive: '', issueDate: '' })
           setNotes(state.notes); setHeadNote(state.headNote); setFootNote(state.footNote)
+          setSupportNonResident(state.supportNonResident === true)
           setServiceInvoice({ adminServiceInvoice: state.adminServiceInvoice, recipientEmail: state.recipientEmail })
           setDiscountIsPercent(state.discountIsPercent); setGeneralDiscount(state.generalDiscount)
           setLines(state.lines); setPaymentFormId(state.paymentFormId); setPayments(state.paymentEntries)
@@ -499,7 +501,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
           setLines(prefill.lines)
           setReteIcaId(prefill.reteIcaId); setReteIvaId(prefill.reteIvaId)
           setDiscountIsPercent(false)
-          setNotes(request.observations ?? ''); setHeadNote(request.headNote ?? ''); setFootNote(request.footNote ?? '')
+          setSupportNonResident(request.supportNonResident === true); setNotes(request.observations ?? ''); setHeadNote(request.headNote ?? ''); setFootNote(request.footNote ?? '')
           const payment = resolveInvoicePaymentPrefill(request.payment, savedPaymentMethods.items, catalogs.paymentForms ?? [])
           if (payment?.paymentFormId) setPaymentFormId(payment.paymentFormId)
           if (request.paymentBreakdown?.length && !supportDocument) {
@@ -526,7 +528,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
             setSelectedCustomer({ id: `invoice:${source.id}`, document_type: request.customerDocumentType, document_number: request.customerIdentification, name: request.customerName || source.customerName, branch_code: request.customerBranchCode ?? 0 })
             setCustomerQuery(jarvisCustomerLabel({ document_number: request.customerIdentification, name: request.customerName || source.customerName, branch_code: request.customerBranchCode }))
             setLines(prefill.lines.length ? prefill.lines : [createEmptyLine()])
-            setNotes(request.observations ?? ''); setHeadNote(request.headNote ?? ''); setFootNote(request.footNote ?? '')
+            setSupportNonResident(request.supportNonResident === true); setNotes(request.observations ?? ''); setHeadNote(request.headNote ?? ''); setFootNote(request.footNote ?? '')
             const paymentPrefill = resolveInvoicePaymentPrefill(request.payment, savedPaymentMethods.items, catalogs.paymentForms ?? [])
             if (paymentPrefill?.paymentFormId) setPaymentFormId(paymentPrefill.paymentFormId)
             if (paymentPrefill?.methodId) setPayments([{ ...createEmptyPayment(), methodId: paymentPrefill.methodId }])
@@ -567,7 +569,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
         if (debitNote) setGeneralDiscount(String(request.discountAmount ?? 0))
         setSelectedCustomer({ id: `invoice:${source.id}`, document_type: request.customerDocumentType, document_number: request.customerIdentification, name: request.customerName || source.customerName, branch_code: request.customerBranchCode ?? 0 })
         setCustomerQuery(jarvisCustomerLabel({ document_number: request.customerIdentification, name: request.customerName || source.customerName, branch_code: request.customerBranchCode }))
-        setNotes(request.observations ?? ''); setHeadNote(request.headNote ?? ''); setFootNote(request.footNote ?? '')
+        setSupportNonResident(request.supportNonResident === true); setNotes(request.observations ?? ''); setHeadNote(request.headNote ?? ''); setFootNote(request.footNote ?? '')
       } else {
         setSelectedCustomer(null)
         setCustomerQuery(`${source.customerIdentification} — ${source.customerName}`)
@@ -807,6 +809,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
       customerIdentification: selectedCustomer.document_number,
       customerBranchCode: selectedCustomer.branch_code ?? 0,
       customerName: selectedCustomer.name,
+      ...((supportDocument || adjustmentNote) ? { supportNonResident } : {}),
       currency,
       ...(debitNote ? { discountAmount: parseAmount(generalDiscount) } : {}),
       ...(notes.trim() ? { observations: notes.trim() } : {}),
@@ -835,12 +838,13 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
       ...(uniqueRetentions.length > 0 ? { retentions: uniqueRetentions } : {}),
       ...(methodId != null && Number.isFinite(methodId) && methodId > 0 ? { payment: { id: methodId, payment_form_id: Number.isFinite(formId) ? formId : 1, due_date: paymentDueDate } } : {}),
     }
-  }, [automaticIssueDate, currency, discountIsPercent, dueDate, footNote, headNote, isCreditPayment, isMixedPayment, paymentForms, issueDate, lines, notes, paymentFormId, payments, reteIcaId, reteIvaId, selectedCustomer, taxes, partyLabel, paymentMethods, isNote, billingNumber, billingUuid, billingDate, reasonCode, reasonDescription, seze, debitNote, generalDiscount, selectedSellers, supportDocument, purchaseOrder, serviceInvoice])
+  }, [automaticIssueDate, currency, discountIsPercent, dueDate, footNote, headNote, isCreditPayment, isMixedPayment, paymentForms, issueDate, lines, notes, paymentFormId, payments, reteIcaId, reteIvaId, selectedCustomer, taxes, partyLabel, paymentMethods, isNote, billingNumber, billingUuid, billingDate, reasonCode, reasonDescription, seze, debitNote, generalDiscount, selectedSellers, supportDocument, adjustmentNote, supportNonResident, purchaseOrder, serviceInvoice])
 
   const draftState = (): InvoiceDraftState => ({
     ...serviceInvoice,
     sourceInvoiceId: isNote ? sourceInvoiceId || draftSourceInvoiceId : null,
     documentTotal, selectedSellers, selectedCustomer, customerQuery, issueDate, dueDate, currency, notes, headNote, footNote,
+    ...((supportDocument || adjustmentNote) ? { supportNonResident } : {}),
     ...(!isNote && !supportDocument ? { purchaseOrder } : {}),
     discountIsPercent, generalDiscount, lines, paymentFormId, paymentEntries, reteIcaId, reteIvaId,
     billingNumber, billingUuid, billingDate, reasonCode, reasonDescription, seze,
@@ -1085,6 +1089,15 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
               </div>
 
               {!isNote && !supportDocument && <InvoiceSellerSelect value={selectedSellers} onChange={setSelectedSellers} disabled={isSubmitting} />}
+              {(supportDocument || adjustmentNote) && !isSiigoCompany && (
+                <div className="ds-individual__field">
+                  <label className="ds-individual__field ds-individual__field--checkbox">
+                    <span>Proveedor no residente fiscal en Colombia</span>
+                    <input type="checkbox" checked={supportNonResident} disabled={isSubmitting} onChange={event => setSupportNonResident(event.target.checked)} aria-describedby="support-residency-help" />
+                  </label>
+                  <span id="support-residency-help">Márcalo solo si el proveedor es no residente fiscal en Colombia. El tipo de identificación se conserva tal como lo seleccionaste.</span>
+                </div>
+              )}
               <label className="ds-individual__field ds-individual__field--checkbox">
                 <span>Descuento en porcentaje</span>
                 <input type="checkbox" checked={discountIsPercent} onChange={(e) => setDiscountIsPercent(e.target.checked)} />
