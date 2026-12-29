@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import InvoicePdfPreview from '../components/InvoicePdfPreview'
 import InvoiceAdjustmentBadges from '../components/InvoiceAdjustmentBadges'
 import Button from '../components/Button'
@@ -36,6 +36,8 @@ export default function SalesInvoicePreviewPage({
   const { user } = useAuth()
   const company = user?.company
   const navigate = useNavigate()
+  const location = useLocation()
+  const sendWarning = typeof location.state?.sendWarning === 'string' ? location.state.sendWarning : ''
   const fallback = jarvisPdfCopy(jarvisPdfKindFromFlags({ supportDocument, creditNote, debitNote, adjustmentNote }))
   const companyId = user?.company?.id
   const [attempt, setAttempt] = useState(0)
@@ -82,6 +84,7 @@ export default function SalesInvoicePreviewPage({
   const editPath = `${listPath}/${supportDocument ? 'nuevo' : 'nueva'}?borrador=${encodeURIComponent(id)}`
   return <main className="integration-page sales-invoice-preview">
     <Link to={listPath}>← Volver a la lista</Link>
+    {sendWarning && <Banner variant="warning" message={sendWarning} />}
     {current?.sendBlockReason && <Banner variant="warning" message={current.sendBlockReason} />}
     {error ? <PdfPreviewError onRetry={() => {
       if (failure?.reload) window.location.reload()

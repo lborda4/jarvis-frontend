@@ -10,6 +10,8 @@ afterEach(() => vi.unstubAllGlobals())
 it('distingue la espera de DIAN del envío de correo, sin adelantar confirmaciones', () => {
   const dian = renderToStaticMarkup(<DocumentSendSteps phase="dian" />)
   expect(dian).toContain('Enviando a DIAN')
+  expect(dian).toContain('Enviando correo')
+  expect(dian).toContain('data-state="waiting"')
   expect(dian).not.toContain('Enviado a DIAN')
   expect(dian).not.toContain('Correo enviado')
   const email = renderToStaticMarkup(<DocumentSendSteps phase="email" />)

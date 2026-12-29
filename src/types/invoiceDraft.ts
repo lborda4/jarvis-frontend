@@ -19,9 +19,10 @@ export interface InvoiceDraftLine {
   taxRetentionId: string
   taxPercent: string
 }
-export type InvoiceDraftCustomer = Pick<JarvisTercero, 'id' | 'document_type' | 'document_number' | 'name' | 'branch_code'> & { check_digit?: string | null }
+export type InvoiceDraftCustomer = Pick<JarvisTercero, 'id' | 'document_type' | 'document_number' | 'name' | 'branch_code' | 'is_non_resident'> & { check_digit?: string | null }
 
 export interface InvoiceDraftState {
+  exchangeRate?: import('../utils/documentExchangeRateInput').DocumentExchangeRateForm | null
   supportNonResident?: boolean
   adminServiceInvoice?: boolean
   recipientEmail?: string

@@ -242,6 +242,7 @@ export interface JarvisCredentialsStatusResponse {
 }
 
 export interface JarvisTercero {
+  is_non_resident?: boolean | null
   type_document_identification_id?: number | null
   branch_code?: number
   payment_method_id?: number | null
@@ -270,6 +271,7 @@ export interface JarvisTercerosListResponse {
 }
 
 export interface CreateJarvisTerceroRequest {
+  is_non_resident?: boolean | null
   type_document_identification_id?: number
   branch_code?: number
   payment_method_id?: number

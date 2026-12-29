@@ -7,7 +7,7 @@ import './DocumentExchangeRate.css'
 interface RateState { key: string; quote?: ExchangeRate; error?: string }
 const formatDate = (value: string) => value.split('-').reverse().join('/')
 
-export default function DocumentExchangeRate({ currency, date }: { currency: string; date: string }) {
+export default function DocumentExchangeRate({ currency, date, onQuote }: { currency: string; date: string; onQuote?: (quote: ExchangeRate) => void }) {
   const [state, setState] = useState<RateState | null>(null)
   const [retry, setRetry] = useState(0)
   const key = `${currency}:${date}:${retry}`
@@ -21,12 +21,13 @@ export default function DocumentExchangeRate({ currency, date }: { currency: str
         if (quote.currency !== currency || quote.requestedDate !== date || quote.quoteCurrency !== 'COP' || !Number.isFinite(quote.rate) || quote.rate <= 0)
           throw new Error('No fue posible verificar la tasa de cambio.')
         setState({ key, quote })
+        onQuote?.(quote)
       })
       .catch(error => {
         if (!controller.signal.aborted) setState({ key, error: getApiErrorMessage(error, 'No fue posible consultar la tasa de cambio.') })
       })
     return () => controller.abort()
-  }, [currency, date, key])
+  }, [currency, date, key, onQuote])
 
   if (currency === 'COP') return null
   const current = state?.key === key ? state : null

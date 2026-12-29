@@ -30,11 +30,22 @@ const trm = {
   validFrom: '2026-09-05', validTo: '2026-09-07', kind: 'TRM',
   source: 'Superintendencia Financiera · Datos Abiertos', sourceUrl: 'https://www.datos.gov.co/',
 }
-function render(currency = 'USD', date = '2026-09-06') {
+function render(currency = 'USD', date = '2026-09-06', onQuote?: (quote: import('../services/exchangeRateService').DocumentExchangeRate) => void) {
   harness.index = 0
   harness.effects = []
-  return renderToStaticMarkup(<DocumentExchangeRate currency={currency} date={date} />)
+  return renderToStaticMarkup(<DocumentExchangeRate currency={currency} date={date} onQuote={onQuote} />)
 }
+
+it('propone al formulario únicamente una cotización que corresponde a la moneda y fecha consultadas', async () => {
+  const receive = vi.fn()
+  harness.fetch.mockResolvedValue(trm)
+  render('USD', '2026-09-06', receive); harness.effects[0](); await settle()
+  expect(receive).toHaveBeenCalledWith(trm)
+  receive.mockClear()
+  harness.fetch.mockResolvedValue({ ...trm, currency: 'EUR' })
+  render('USD', '2026-09-06', receive); harness.effects[0](); await settle()
+  expect(receive).not.toHaveBeenCalled()
+})
 const settle = async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve() }
 beforeEach(() => { harness.states = []; harness.fetch.mockReset() })
 

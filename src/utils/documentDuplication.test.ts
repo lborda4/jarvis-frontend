@@ -21,6 +21,11 @@ const invoice: JarvisInvoiceDetail = {
 }
 
 describe('duplicar factura o documento soporte', () => {
+  it('no reutiliza automáticamente la tasa de un documento de otra fecha', () => {
+    const source = { ...invoice, sourceRequest: { ...invoice.sourceRequest!, currency: 'USD', exchangeRate: { currency: 'USD', rate: 3678.15, date: '2026-10-06' } } }
+    expect(duplicateInvoicePrefill(source, [], '2026-11-06').request.exchangeRate).toBeUndefined()
+    expect(duplicateInvoicePrefill(source, [], '2026-10-06').request.exchangeRate).toEqual(source.sourceRequest.exchangeRate)
+  })
   it('conserva la condición fiscal explícita del proveedor al duplicar el soporte', () => {
     const source = { ...invoice, sourceRequest: { ...invoice.sourceRequest!, supportNonResident: true } }
     expect(duplicateInvoicePrefill(source, [], '2026-11-06').request.supportNonResident).toBe(true)

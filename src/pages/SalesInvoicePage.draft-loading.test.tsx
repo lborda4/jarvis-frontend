@@ -65,8 +65,30 @@ it('recupera la condición de no residente del borrador de documento soporte', a
   render(true)
   harness.load!()
   await vi.waitFor(() => expect([...harness.state.values()]).toContain('Cliente guardado'))
-  expect(render(true)).toMatch(/aria-describedby="support-residency-help"[^>]*checked=""/)
-  expect(render(true)).toContain('Proveedor no residente fiscal en Colombia')
+  expect(render(true)).not.toContain('id="support-non-resident"')
+  expect([...harness.state.values()]).toContain(true)
+  expect(render(true)).not.toContain('Residencia fiscal del proveedor')
+})
+
+it.each([true, false, null])('conserva la residencia del tercero (%s) sin mostrarla en documento soporte', async is_non_resident => {
+  harness.draft.mockResolvedValue({ documentKind: 'SUPPORT_DOCUMENT', state: { ...state, selectedCustomer: { ...state.selectedCustomer!, is_non_resident }, supportNonResident: false } })
+  render(true)
+  harness.load!()
+  await vi.waitFor(() => expect([...harness.state.values()]).toContain('Cliente guardado'))
+  const html = render(true)
+  expect([...harness.state.values()]).toContainEqual(expect.objectContaining({ is_non_resident }))
+  expect(html).not.toContain('Residencia fiscal del proveedor')
+  expect(html).not.toContain('Proveedor no residente fiscal en Colombia')
+  expect(html).not.toContain('id="support-non-resident"')
+})
+
+it('recupera la tasa aplicada del soporte sin reemplazarla por una referencia nueva', async () => {
+  harness.draft.mockResolvedValue({ documentKind: 'SUPPORT_DOCUMENT', state: { ...state, currency: 'USD', exchangeRate: { currency: 'USD', documentDate: state.issueDate, rate: '3678.15', date: '2026-12-09' } }, numbering: { prefix: 'DOC', number: 5, status: 'RESERVED' } })
+  render(true); harness.load!()
+  await vi.waitFor(() => expect([...harness.state.values()]).toContain('Cliente guardado'))
+  const html = render(true)
+  expect(html).toContain('value="3678.15"')
+  expect(html).toContain('Tasa aplicada (COP por 1 USD)')
 })
 
 it('conserva y muestra el correo alternativo al editar un borrador de facturación admin', async () => {

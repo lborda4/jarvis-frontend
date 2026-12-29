@@ -12,7 +12,7 @@ export function DocumentSendSteps({ phase, emailResult }: { phase: DocumentSendP
   const dianDone = phase === 'email' || phase === 'complete'
   const steps = [
     { label: dianDone ? 'Enviado a DIAN' : phase === 'dian' ? 'Enviando a DIAN' : 'DIAN', state: dianDone ? 'done' : phase === 'dian' ? 'active' : 'waiting' },
-    { label: phase === 'complete' ? emailResult === 'sent' ? 'Correo enviado' : emailResult === 'pending' ? 'Correo pendiente' : 'Correo sin confirmar' : phase === 'email' ? 'Enviando correo' : 'Correo', state: phase === 'complete' ? emailResult === 'sent' ? 'done' : 'warning' : phase === 'email' ? 'active' : 'waiting' },
+    { label: phase === 'complete' ? emailResult === 'sent' ? 'Correo enviado' : emailResult === 'pending' ? 'Correo pendiente' : 'Correo sin confirmar' : phase === 'email' ? 'Enviando correo' : phase === 'dian' ? 'Enviando correo' : 'Correo', state: phase === 'complete' ? emailResult === 'sent' ? 'done' : 'warning' : phase === 'email' ? 'active' : 'waiting' },
   ]
   return <ol className="document-send-overlay__steps">
     {steps.map(({ label, state }, index) => <li key={index} data-state={state} aria-current={state === 'active' ? 'step' : undefined}>

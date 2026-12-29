@@ -10,6 +10,10 @@ const tercero: JarvisTercero = {
   created_at: '', updated_at: '',
 }
 
+it.each([true, false, null, undefined])('preserva la residencia fiscal %s al editar sin inferirla del documento', (is_non_resident) => {
+  expect(terceroToForm({ ...tercero, document_type: '50', is_non_resident }).is_non_resident).toBe(is_non_resident ?? null)
+})
+
 it('precarga los datos fiscales y de contacto sin reemplazarlos por valores predeterminados', () => {
   expect(terceroToForm(tercero)).toMatchObject({
     document_type: 'CC', document_number: '1016100663', name: 'Cliente',

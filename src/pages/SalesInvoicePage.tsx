@@ -1,4 +1,6 @@
 import DocumentExchangeRate from '../components/DocumentExchangeRate'
+import { documentExchangeRateForRequest, type DocumentExchangeRateForm } from '../utils/documentExchangeRateInput'
+import type { DocumentExchangeRate as ExchangeRateQuote } from '../services/exchangeRateService'
 import { calculateJarvisRetention } from '../utils/jarvisTaxTechnical'
 import { noteDocumentCreditNeedsReview } from '../utils/noteDocumentCredit'
 import { invoiceDraftSendBlockReason } from '../utils/invoiceDraftStatus'
@@ -250,6 +252,14 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
   const [dueDate, setDueDate] = useState(todayLocalDate)
   const [purchaseOrder, setPurchaseOrder] = useState({ prefix: '', consecutive: '', issueDate: '' })
   const [currency, setCurrency] = useState('COP')
+  const [exchangeRate, setExchangeRate] = useState<DocumentExchangeRateForm | null>(null)
+  const needsExchangeRate = (supportDocument || adjustmentNote) && !isSiigoCompany && currency !== 'COP'
+  const activeExchangeRate = exchangeRate?.currency === currency && exchangeRate.documentDate === issueDate ? exchangeRate : null
+  const handleExchangeRateQuote = useCallback((quote: ExchangeRateQuote) => {
+    setExchangeRate(current => current?.currency === quote.currency && current.documentDate === quote.requestedDate
+      ? current
+      : { currency: quote.currency, documentDate: quote.requestedDate, rate: String(quote.rate), date: quote.validFrom })
+  }, [])
   const [notes, setNotes] = useState('')
   const [serviceInvoice, setServiceInvoice] = useState<{ adminServiceInvoice?: boolean; recipientEmail?: string }>({})
   const [headNote, setHeadNote] = useState('')
@@ -296,7 +306,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitMode, setSubmitMode] = useState<SubmitMode | null>(null)
   const [sendPhase, setSendPhase] = useState<DocumentSendPhase>('preparing')
-  const [sendCompletion, setSendCompletion] = useState<{ email: DocumentEmailResult; previewPath?: string } | null>(null)
+  const [sendCompletion, setSendCompletion] = useState<{ email: DocumentEmailResult } | null>(null)
   const stopSendProgressRef = useRef<(() => void) | undefined>(undefined)
   useEffect(() => () => stopSendProgressRef.current?.(), [])
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -469,6 +479,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
           setPurchaseOrder(state.purchaseOrder ?? { prefix: '', consecutive: '', issueDate: '' })
           setNotes(state.notes); setHeadNote(state.headNote); setFootNote(state.footNote)
           setSupportNonResident(state.supportNonResident === true)
+          setExchangeRate(state.exchangeRate ?? null)
           setServiceInvoice({ adminServiceInvoice: state.adminServiceInvoice, recipientEmail: state.recipientEmail })
           setDiscountIsPercent(state.discountIsPercent); setGeneralDiscount(state.generalDiscount)
           setLines(state.lines); setPaymentFormId(state.paymentFormId); setPayments(state.paymentEntries)
@@ -501,7 +512,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
           setLines(prefill.lines)
           setReteIcaId(prefill.reteIcaId); setReteIvaId(prefill.reteIvaId)
           setDiscountIsPercent(false)
-          setSupportNonResident(request.supportNonResident === true); setNotes(request.observations ?? ''); setHeadNote(request.headNote ?? ''); setFootNote(request.footNote ?? '')
+          setExchangeRate(request.exchangeRate ? { ...request.exchangeRate, rate: String(request.exchangeRate.rate), documentDate: request.issueDate } : null); setSupportNonResident(request.supportNonResident === true); setNotes(request.observations ?? ''); setHeadNote(request.headNote ?? ''); setFootNote(request.footNote ?? '')
           const payment = resolveInvoicePaymentPrefill(request.payment, savedPaymentMethods.items, catalogs.paymentForms ?? [])
           if (payment?.paymentFormId) setPaymentFormId(payment.paymentFormId)
           if (request.paymentBreakdown?.length && !supportDocument) {
@@ -528,7 +539,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
             setSelectedCustomer({ id: `invoice:${source.id}`, document_type: request.customerDocumentType, document_number: request.customerIdentification, name: request.customerName || source.customerName, branch_code: request.customerBranchCode ?? 0 })
             setCustomerQuery(jarvisCustomerLabel({ document_number: request.customerIdentification, name: request.customerName || source.customerName, branch_code: request.customerBranchCode }))
             setLines(prefill.lines.length ? prefill.lines : [createEmptyLine()])
-            setSupportNonResident(request.supportNonResident === true); setNotes(request.observations ?? ''); setHeadNote(request.headNote ?? ''); setFootNote(request.footNote ?? '')
+            setExchangeRate(request.exchangeRate ? { ...request.exchangeRate, rate: String(request.exchangeRate.rate), documentDate: request.issueDate } : null); setSupportNonResident(request.supportNonResident === true); setNotes(request.observations ?? ''); setHeadNote(request.headNote ?? ''); setFootNote(request.footNote ?? '')
             const paymentPrefill = resolveInvoicePaymentPrefill(request.payment, savedPaymentMethods.items, catalogs.paymentForms ?? [])
             if (paymentPrefill?.paymentFormId) setPaymentFormId(paymentPrefill.paymentFormId)
             if (paymentPrefill?.methodId) setPayments([{ ...createEmptyPayment(), methodId: paymentPrefill.methodId }])
@@ -569,7 +580,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
         if (debitNote) setGeneralDiscount(String(request.discountAmount ?? 0))
         setSelectedCustomer({ id: `invoice:${source.id}`, document_type: request.customerDocumentType, document_number: request.customerIdentification, name: request.customerName || source.customerName, branch_code: request.customerBranchCode ?? 0 })
         setCustomerQuery(jarvisCustomerLabel({ document_number: request.customerIdentification, name: request.customerName || source.customerName, branch_code: request.customerBranchCode }))
-        setSupportNonResident(request.supportNonResident === true); setNotes(request.observations ?? ''); setHeadNote(request.headNote ?? ''); setFootNote(request.footNote ?? '')
+        setExchangeRate(request.exchangeRate ? { ...request.exchangeRate, rate: String(request.exchangeRate.rate), documentDate: request.issueDate } : null); setSupportNonResident(request.supportNonResident === true); setNotes(request.observations ?? ''); setHeadNote(request.headNote ?? ''); setFootNote(request.footNote ?? '')
       } else {
         setSelectedCustomer(null)
         setCustomerQuery(`${source.customerIdentification} — ${source.customerName}`)
@@ -623,6 +634,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
 
   const selectCustomer = useCallback((tercero: InvoiceCustomer) => {
     setSelectedCustomer(tercero)
+    setSupportNonResident(tercero.is_non_resident === true)
     setCustomerQuery(jarvisCustomerLabel(tercero))
     setIsCustomerMenuOpen(false)
     setFieldErrors((current) => { const next = { ...current }; delete next.customer; return next })
@@ -745,6 +757,10 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
     if (!selectedCustomer) nextErrors.customer = `Debe seleccionar un ${partyLabel.toLowerCase()}.`
     else if (customerCheckDigitError) nextErrors.customer = customerCheckDigitError
     if (!documentDate.trim()) nextErrors.issueDate = 'La fecha es obligatoria.'
+    if (needsExchangeRate) {
+      try { documentExchangeRateForRequest(exchangeRate, currency, documentDate) }
+      catch (error) { nextErrors.exchangeRate = (error as Error).message }
+    }
     if (!isNote && !supportDocument && !isValidPurchaseOrder(purchaseOrder))
       nextErrors.purchaseOrder = 'Completa el prefijo, consecutivo y una fecha válida de la orden de compra.'
     if (!isNote) {
@@ -772,7 +788,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
     }
     setFieldErrors(nextErrors)
     return Object.keys(nextErrors).length === 0
-  }, [customerCheckDigitError, automaticIssueDate, dueDate, isCreditPayment, isMixedPayment, issueDate, lines, selectedCustomer, partyLabel, paymentMethods, payments, isNote, supportDocument, purchaseOrder, billingNumber, billingUuid, billingDate, reasonCode, reasonDescription, rejectionTypes, debitNote, generalDiscount, documentSubtotal, documentTax, reteIcaTax, reteIvaTax, itemRetentionsTotal, documentTotal, affectedCodeLabel, affectedDocumentLabel])
+  }, [needsExchangeRate, exchangeRate, currency, customerCheckDigitError, automaticIssueDate, dueDate, isCreditPayment, isMixedPayment, issueDate, lines, selectedCustomer, partyLabel, paymentMethods, payments, isNote, supportDocument, purchaseOrder, billingNumber, billingUuid, billingDate, reasonCode, reasonDescription, rejectionTypes, debitNote, generalDiscount, documentSubtotal, documentTax, reteIcaTax, reteIvaTax, itemRetentionsTotal, documentTotal, affectedCodeLabel, affectedDocumentLabel])
 
   const buildRequest = useCallback((attachmentDraftId?: string) => {
     const documentDate = automaticIssueDate ? getColombiaToday() : issueDate.trim()
@@ -809,7 +825,8 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
       customerIdentification: selectedCustomer.document_number,
       customerBranchCode: selectedCustomer.branch_code ?? 0,
       customerName: selectedCustomer.name,
-      ...((supportDocument || adjustmentNote) ? { supportNonResident } : {}),
+      ...(needsExchangeRate ? { exchangeRate: documentExchangeRateForRequest(exchangeRate, currency, documentDate) } : {}),
+      ...((supportDocument || adjustmentNote) ? { supportNonResident: currentCustomer?.is_non_resident ?? supportNonResident } : {}),
       currency,
       ...(debitNote ? { discountAmount: parseAmount(generalDiscount) } : {}),
       ...(notes.trim() ? { observations: notes.trim() } : {}),
@@ -838,13 +855,14 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
       ...(uniqueRetentions.length > 0 ? { retentions: uniqueRetentions } : {}),
       ...(methodId != null && Number.isFinite(methodId) && methodId > 0 ? { payment: { id: methodId, payment_form_id: Number.isFinite(formId) ? formId : 1, due_date: paymentDueDate } } : {}),
     }
-  }, [automaticIssueDate, currency, discountIsPercent, dueDate, footNote, headNote, isCreditPayment, isMixedPayment, paymentForms, issueDate, lines, notes, paymentFormId, payments, reteIcaId, reteIvaId, selectedCustomer, taxes, partyLabel, paymentMethods, isNote, billingNumber, billingUuid, billingDate, reasonCode, reasonDescription, seze, debitNote, generalDiscount, selectedSellers, supportDocument, adjustmentNote, supportNonResident, purchaseOrder, serviceInvoice])
+  }, [needsExchangeRate, exchangeRate, automaticIssueDate, currency, discountIsPercent, dueDate, footNote, headNote, isCreditPayment, isMixedPayment, paymentForms, issueDate, lines, notes, paymentFormId, payments, reteIcaId, reteIvaId, selectedCustomer, currentCustomer, taxes, partyLabel, paymentMethods, isNote, billingNumber, billingUuid, billingDate, reasonCode, reasonDescription, seze, debitNote, generalDiscount, selectedSellers, supportDocument, adjustmentNote, supportNonResident, purchaseOrder, serviceInvoice])
 
   const draftState = (): InvoiceDraftState => ({
     ...serviceInvoice,
     sourceInvoiceId: isNote ? sourceInvoiceId || draftSourceInvoiceId : null,
     documentTotal, selectedSellers, selectedCustomer, customerQuery, issueDate, dueDate, currency, notes, headNote, footNote,
-    ...((supportDocument || adjustmentNote) ? { supportNonResident } : {}),
+    ...((supportDocument || adjustmentNote) ? { supportNonResident: currentCustomer?.is_non_resident ?? supportNonResident } : {}),
+    ...((supportDocument || adjustmentNote) ? { exchangeRate } : {}),
     ...(!isNote && !supportDocument ? { purchaseOrder } : {}),
     discountIsPercent, generalDiscount, lines, paymentFormId, paymentEntries, reteIcaId, reteIvaId,
     billingNumber, billingUuid, billingDate, reasonCode, reasonDescription, seze,
@@ -929,10 +947,16 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
       draftIdRef.current = crypto.randomUUID()
       setDraftNumbering(undefined)
       setSendPhase('complete')
-      setSendCompletion({
-        email: response.emailWarning || response.emailSent === false ? 'pending' : response.emailSent === true ? 'sent' : 'unknown',
-        previewPath: response.invoice.historyId && !creditPending ? `${listPath}/${encodeURIComponent(response.invoice.historyId)}/visualizar` : undefined,
-      })
+      if (response.invoice.historyId && !creditPending) {
+        const sendWarning = response.emailWarning || (response.emailSent === false
+          ? 'El documento fue enviado a DIAN, pero el correo quedó pendiente. Puedes revisar su estado en el historial de correos.'
+          : response.emailSent !== true ? 'El documento fue enviado a DIAN. El envío del correo está sin confirmar; puedes revisar su estado en el historial de correos.' : undefined)
+        navigate(`${listPath}/${encodeURIComponent(response.invoice.historyId)}/visualizar`, { state: { sendWarning } })
+      } else {
+        setSendCompletion({
+          email: response.emailWarning || response.emailSent === false ? 'pending' : response.emailSent === true ? 'sent' : 'unknown',
+        })
+      }
     } catch (error) {
       stopSendProgressRef.current?.()
       if (issuanceAttempted) {
@@ -1089,15 +1113,6 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
               </div>
 
               {!isNote && !supportDocument && <InvoiceSellerSelect value={selectedSellers} onChange={setSelectedSellers} disabled={isSubmitting} />}
-              {(supportDocument || adjustmentNote) && !isSiigoCompany && (
-                <div>
-                  <label htmlFor="support-non-resident" className="ds-individual__field ds-individual__field--checkbox">
-                    <span>Proveedor no residente fiscal en Colombia</span>
-                    <input id="support-non-resident" type="checkbox" checked={supportNonResident} disabled={isSubmitting} onChange={event => setSupportNonResident(event.target.checked)} aria-describedby="support-residency-help" />
-                  </label>
-                  <p id="support-residency-help" className="ds-individual__hint">Márcalo solo si el proveedor es no residente fiscal en Colombia. El tipo de identificación se conserva tal como lo seleccionaste.</p>
-                </div>
-              )}
               <label className="ds-individual__field ds-individual__field--checkbox">
                 <span>Descuento en porcentaje</span>
                 <input type="checkbox" checked={discountIsPercent} onChange={(e) => setDiscountIsPercent(e.target.checked)} />
@@ -1122,7 +1137,19 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
                   {currencyOptions.map((option) => <option key={option.code} value={option.code}>{option.label}</option>)}
                 </select>
               </label>
-              <DocumentExchangeRate currency={currency} date={issueDate} />
+              <DocumentExchangeRate currency={currency} date={issueDate} onQuote={needsExchangeRate ? handleExchangeRateQuote : undefined} />
+              {needsExchangeRate && <>
+                <label className={`ds-individual__field${fieldErrors.exchangeRate ? ' is-invalid' : ''}`}>
+                  <span>Tasa aplicada (COP por 1 {currency}) *</span>
+                  <input type="number" min="0" step="any" value={activeExchangeRate?.rate ?? ''} onChange={event => setExchangeRate({ currency, documentDate: issueDate, date: activeExchangeRate?.date ?? issueDate, rate: event.target.value })} disabled={isSubmitting} />
+                </label>
+                <div className="ds-individual__field">
+                  <span>Fecha de la tasa de cambio *</span>
+                  <DatePicker value={activeExchangeRate?.date ?? ''} onChange={date => setExchangeRate({ currency, documentDate: issueDate, rate: activeExchangeRate?.rate ?? '', date })} disabled={isSubmitting} invalid={Boolean(fieldErrors.exchangeRate)} />
+                </div>
+                <p className="ds-individual__hint">La referencia se propone al consultar. Verifica o ajusta la tasa aplicada a esta operación; los importes permanecen en {currency}.</p>
+                {fieldErrors.exchangeRate && <p role="alert" className="ds-individual__error">{fieldErrors.exchangeRate}</p>}
+              </>}
             </div>
           </div>
         </section>
@@ -1444,12 +1471,8 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
         documentTitle={documentTitle}
         phase={sendPhase}
         emailResult={sendCompletion?.email}
-        continueLabel={sendCompletion?.previewPath ? 'Ver documento' : 'Continuar'}
-        onContinue={() => {
-          const previewPath = sendCompletion?.previewPath
-          setSendCompletion(null)
-          if (previewPath) navigate(previewPath)
-        }}
+        continueLabel="Continuar"
+        onContinue={() => setSendCompletion(null)}
       />
 
       <CreateProductModal

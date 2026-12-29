@@ -408,6 +408,7 @@ function CreateJarvisTerceroModal({
     try {
       if (expectedCompanyId !== undefined && expectedCompanyId !== getActiveCompanyId()) throw new Error('La empresa activa cambió. Vuelve a cargar el archivo.')
       const payload: CreateJarvisTerceroRequest = {
+        ...(provider === 'JARVIS' ? { is_non_resident: form.is_non_resident ?? null } : {}),
         ...(provider === 'JARVIS' ? { type_document_identification_id: selectedDocumentOption!.id } : {}),
         ...(provider === 'JARVIS' ? { branch_code: form.branch_code ?? 0 } : {}),
         document_type: form.document_type,
@@ -613,7 +614,6 @@ function CreateJarvisTerceroModal({
                   maxLength={1}
                 />}
               </div>
-              {!editingTercero && (
                 <Button
                   variant="outline"
                   size="sm"
@@ -628,7 +628,6 @@ function CreateJarvisTerceroModal({
                   </svg>
                   {isLookingUpNit ? 'Consultando…' : 'Autocompletar'}
                 </Button>
-              )}
             </div>
 
             {provider === 'JARVIS' && (form.document_type === '50' || form.document_type === '42') && (
@@ -675,6 +674,18 @@ function CreateJarvisTerceroModal({
                 disabled={isSaving || isLookingUpNit} required aria-invalid={Boolean(branchError || duplicateBranch)} aria-describedby="tercero-branch-help" />
               <small id="tercero-branch-help">Usa 0 para la sucursal principal. Otro número permite crear una sucursal del mismo documento.</small>
               {(branchError || duplicateBranch) && <small className="terceros-page__copy-email-error" role="alert">{branchError || `El tercero ya está creado con ese documento y la sucursal ${form.branch_code ?? 0}.`}</small>}
+            </div>}
+            {provider === 'JARVIS' && <div className="terceros-page__field">
+              <label htmlFor="tercero-fiscal-residence">Residencia fiscal en Colombia</label>
+              <select id="tercero-fiscal-residence"
+                value={form.is_non_resident == null ? '' : form.is_non_resident ? 'non_resident' : 'resident'}
+                onChange={event => setForm(current => ({ ...current, is_non_resident: event.target.value === '' ? null : event.target.value === 'non_resident' }))}
+                disabled={isSaving || isLookingUpNit}>
+                <option value="">Sin definir</option>
+                <option value="resident">Residente</option>
+                <option value="non_resident">No residente</option>
+              </select>
+              <small>Se usará al enviar documentos soporte. El tipo de identificación no determina la residencia fiscal.</small>
             </div>}
             <div className="terceros-page__field">
               <label htmlFor="tercero-entity-type">Persona o empresa</label>

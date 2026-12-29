@@ -75,6 +75,7 @@ export interface JarvisCatalogsResponse {
 }
 
 export interface CreateJarvisSupportDocumentRequest {
+  exchangeRate?: import('../utils/documentExchangeRateInput').AppliedDocumentExchangeRate
   documentId: string
   date: string
   observations?: string
@@ -96,6 +97,7 @@ export interface CreateManualJarvisSupportDocumentItem {
 }
 
 export interface CreateManualJarvisSupportDocumentRequest {
+  exchangeRate?: import('../utils/documentExchangeRateInput').AppliedDocumentExchangeRate
   issueDate: string
   supplierDocumentType: string
   supplierIdentification: string
@@ -141,6 +143,7 @@ export interface CreateJarvisInvoiceItem {
 }
 
 export interface CreateJarvisInvoiceRequest {
+  exchangeRate?: import('../utils/documentExchangeRateInput').AppliedDocumentExchangeRate
   supportNonResident?: boolean
   recipientEmail?: string
   draftId?: string

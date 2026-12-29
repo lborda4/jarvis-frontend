@@ -16,6 +16,7 @@ export function duplicateInvoicePrefill(invoice: JarvisInvoiceDetail, taxes: Sal
     customerName: original.customerName,
     supportNonResident: original.supportNonResident,
     currency: original.currency,
+    exchangeRate: original.issueDate === today ? structuredClone(original.exchangeRate) : undefined,
     observations: original.observations,
     headNote: original.headNote,
     footNote: original.footNote,
