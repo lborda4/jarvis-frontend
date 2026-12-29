@@ -1090,12 +1090,12 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
 
               {!isNote && !supportDocument && <InvoiceSellerSelect value={selectedSellers} onChange={setSelectedSellers} disabled={isSubmitting} />}
               {(supportDocument || adjustmentNote) && !isSiigoCompany && (
-                <div className="ds-individual__field">
-                  <label className="ds-individual__field ds-individual__field--checkbox">
+                <div>
+                  <label htmlFor="support-non-resident" className="ds-individual__field ds-individual__field--checkbox">
                     <span>Proveedor no residente fiscal en Colombia</span>
-                    <input type="checkbox" checked={supportNonResident} disabled={isSubmitting} onChange={event => setSupportNonResident(event.target.checked)} aria-describedby="support-residency-help" />
+                    <input id="support-non-resident" type="checkbox" checked={supportNonResident} disabled={isSubmitting} onChange={event => setSupportNonResident(event.target.checked)} aria-describedby="support-residency-help" />
                   </label>
-                  <span id="support-residency-help">Márcalo solo si el proveedor es no residente fiscal en Colombia. El tipo de identificación se conserva tal como lo seleccionaste.</span>
+                  <p id="support-residency-help" className="ds-individual__hint">Márcalo solo si el proveedor es no residente fiscal en Colombia. El tipo de identificación se conserva tal como lo seleccionaste.</p>
                 </div>
               )}
               <label className="ds-individual__field ds-individual__field--checkbox">
