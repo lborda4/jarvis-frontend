@@ -3,11 +3,21 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router-dom'
 import SalesInvoiceListPage from './SalesInvoiceListPage'
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'tutorial-test-user' } }) }))
-const mocks = vi.hoisted(() => ({ cached: null as unknown, noteActions: vi.fn() }))
+const mocks = vi.hoisted(() => ({ cached: null as unknown, noteActions: vi.fn(), activeDraft: null as string | null }))
+vi.mock('../services/activeSupportDraft', () => ({ readActiveSupportDraft: () => mocks.activeDraft, clearActiveSupportDraft: vi.fn() }))
 vi.mock('../services/queryCache', () => ({ peekCachedQuery: () => mocks.cached, companyQueryKey: () => 'test', invalidateQueryCache: vi.fn() }))
 vi.mock('../components/InvoiceNoteActions', () => ({ default: (props: unknown) => { mocks.noteActions(props); return null } }))
 vi.mock('../components/DateRangeFilter', () => ({ default: () => null }))
-beforeEach(() => { mocks.noteActions.mockClear(); mocks.cached = { items: [], total: 0, page: 1, pageSize: 20 } })
+beforeEach(() => { mocks.noteActions.mockClear(); mocks.activeDraft = null; mocks.cached = { items: [], total: 0, page: 1, pageSize: 20 } })
+
+it('permite continuar el soporte pendiente y separa la creacion explicita de otro', () => {
+  mocks.activeDraft = 'pending-draft'
+  const html = renderToStaticMarkup(<MemoryRouter><SalesInvoiceListPage supportDocument /></MemoryRouter>)
+  expect(html).toContain('/documento-soporte/nuevo?borrador=pending-draft')
+  expect(html).toContain('Continuar documento pendiente')
+  expect(html).toContain('/documento-soporte/nuevo?nuevo=1')
+  expect(html).toContain('Crear otro')
+})
 
 it.each(['UNCERTAIN', 'SENDING', 'SENT', 'RESERVED'])('ofrece reintentar soporte únicamente cuando el envío está por confirmar: %s', reservationStatus => {
   mocks.cached = { items: [{ id: 'draft', prefix: 'DS', number: '37', status: 'SAVED', reservationStatus, total: '100' }], total: 1, page: 1, pageSize: 20 }

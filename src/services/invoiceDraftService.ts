@@ -1,4 +1,5 @@
 import { apiClient } from './apiClient'
+import { clearActiveSupportDraft } from './activeSupportDraft'
 import { companyQueryKey, invalidateQueryCache } from './queryCache'
 
 export type InvoiceDraftKind = 'ELECTRONIC_INVOICE' | 'SUPPORT_DOCUMENT' | 'CREDIT_NOTE' | 'DEBIT_NOTE' | 'SUPPORT_CREDIT_NOTE'
@@ -43,5 +44,6 @@ export async function fetchInvoiceDrafts(kind: InvoiceDraftKind): Promise<Invoic
 }
 export async function deleteInvoiceDraft(id: string): Promise<void> {
   await apiClient.delete(`${endpoint}/${encodeURIComponent(id)}`)
+  clearActiveSupportDraft(id)
   invalidateQueryCache(companyQueryKey(['jarvis', 'history']))
 }

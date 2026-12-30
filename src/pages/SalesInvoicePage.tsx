@@ -14,6 +14,7 @@ import { duplicateInvoicePrefill } from '../utils/documentDuplication'
 import { isValidPurchaseOrder } from '../utils/purchaseOrder'
 import { formatJarvisDocumentNumber } from '../utils/jarvisDocumentNumber'
 import { saveInvoiceDraft, fetchInvoiceDraft, deleteInvoiceDraft, type InvoiceDraftKind, type InvoiceDraftNumbering } from '../services/invoiceDraftService'
+import { readActiveSupportDraft, rememberActiveSupportDraft, clearActiveSupportDraft } from '../services/activeSupportDraft'
 import { balancePayments, type PaymentEntry } from '../utils/paymentBalance'
 import { alignPaymentMethods, paymentMethodsForNegotiation, isCreditPaymentMethod, buildPaymentBreakdown, primaryPaymentForNegotiation } from '../utils/paymentNegotiation'
 import { fetchJarvisPaymentMethods, resolveJarvisPaymentMethodId, type JarvisPaymentMethod } from '../services/jarvisPaymentMethodService'
@@ -190,7 +191,8 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
   const sendButtonRef = useRef<HTMLButtonElement>(null)
   const consumedSendIntentRef = useRef<string | null>(null)
   const [searchParams, setSearchParams] = useSearchParams()
-  const draftId = searchParams.get('borrador')
+  const [resumedSupportDraftId, setResumedSupportDraftId] = useState(() => supportDocument && !searchParams.has('borrador') && !searchParams.has('duplicar') && searchParams.get('nuevo') !== '1' ? readActiveSupportDraft() : null)
+  const draftId = searchParams.get('borrador') ?? resumedSupportDraftId
   const duplicateId = !isNote && !draftId ? searchParams.get('duplicar') : null
   const [duplicateLoaded, setDuplicateLoaded] = useState(false)
   const documentKind: InvoiceDraftKind = debitNote ? 'DEBIT_NOTE' : adjustmentNote ? 'SUPPORT_CREDIT_NOTE' : isNote ? 'CREDIT_NOTE' : supportDocument ? 'SUPPORT_DOCUMENT' : 'ELECTRONIC_INVOICE'
@@ -276,7 +278,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
     jarvisTerceroKey(customer.document_type, customer.document_number, customer.branch_code) ===
       jarvisTerceroKey(selectedCustomer.document_type, selectedCustomer.document_number, selectedCustomer.branch_code),
   ) ?? selectedCustomer)
-  const customerCheckDigitError = currentCustomer ? terceroCheckDigitError(currentCustomer.document_type, currentCustomer.check_digit) : null
+  const customerCheckDigitError = currentCustomer ? terceroCheckDigitError(supportDocument || adjustmentNote ? 'NIT' : currentCustomer.document_type, currentCustomer.check_digit) : null
   const [isCustomerMenuOpen, setIsCustomerMenuOpen] = useState(false)
   const [isLoadingCustomers, setIsLoadingCustomers] = useState(false)
   const [isCreateCustomerOpen, setIsCreateCustomerOpen] = useState(false)
@@ -487,6 +489,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
           setBillingNumber(state.billingNumber); setBillingUuid(state.billingUuid); setBillingDate(state.billingDate)
           setReasonCode(state.reasonCode); setReasonDescription(state.reasonDescription); setSeze(state.seze)
           draftIdRef.current = draftId!
+          if (supportDocument) rememberActiveSupportDraft(draftId!)
           hydratedDraftRef.current = `${documentKind}:${draftId}`
           setDraftLoaded(true)
         } else if (source && duplicateId) {
@@ -868,9 +871,25 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
     billingNumber, billingUuid, billingDate, reasonCode, reasonDescription, seze,
   })
 
+  const persistCurrentDraft = async () => {
+    const id = draftIdRef.current
+    setDraftNumbering(await saveInvoiceDraft(id, documentKind, draftState()))
+    if (supportDocument) {
+      rememberActiveSupportDraft(id)
+      // Bind the saved form to its draft without reloading over unsaved edits.
+      hydratedDraftRef.current = `${documentKind}:${id}`
+      setDraftLoaded(true)
+      setSearchParams(current => {
+        const next = new URLSearchParams(current)
+        next.set('borrador', id); next.delete('nuevo'); next.delete('duplicar')
+        return next
+      }, { replace: true })
+    }
+  }
+
   const persistAttachment = async (draftSaved = false) => {
     if (attachedFile) {
-      if (!draftSaved) setDraftNumbering(await saveInvoiceDraft(draftIdRef.current, documentKind, draftState()))
+      if (!draftSaved) await persistCurrentDraft()
       const attachment = await uploadInvoiceAttachment(draftIdRef.current, documentKind, attachedFile)
       setStoredAttachment(attachment)
       setStoredAttachmentDraftId(draftIdRef.current)
@@ -900,7 +919,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
       setIsSubmitting(true)
       setSubmitMode('save')
       try {
-        setDraftNumbering(await saveInvoiceDraft(draftIdRef.current, documentKind, draftState()))
+        await persistCurrentDraft()
         await persistAttachment(true)
         navigate(`${listPath}/${encodeURIComponent(draftIdRef.current)}/visualizar?borrador=1`)
       } catch (error) {
@@ -917,7 +936,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
         const reason = await invoiceNoteBlockReasonByCufe(billingUuid.trim())
         if (reason) { setErrorMessage(reason); return }
       }
-      setDraftNumbering(await saveInvoiceDraft(draftIdRef.current, documentKind, draftState()))
+      await persistCurrentDraft()
       const attachment = await persistAttachment(true)
       const request = { ...buildRequest(attachment ? draftIdRef.current : undefined), draftId: draftIdRef.current, includeAttachmentInEmail: Boolean(attachment) }
       issuanceAttempted = true
@@ -934,18 +953,23 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
           ? Math.max(usedNumber + 1, nextConsecutive ?? 1)
           : (nextConsecutive ?? 1) + 1,
       )
-      resetForm()
+      if (response.invoice.historyId || !supportDocument) resetForm()
       if (response.emailWarning) setWarningMessage(response.emailWarning)
       if (!response.invoice.historyId) setWarningMessage('El documento fue creado, pero su historial quedó pendiente. Se conserva el borrador con su consecutivo; no lo vuelvas a enviar.')
       if (creditPending) setWarningMessage('La nota fue creada correctamente. El ajuste del cupo está pendiente de revisión. No vuelvas a crearla.')
       if (duplicateId) setSearchParams(current => { const next = new URLSearchParams(current); next.delete('duplicar'); return next }, { replace: true })
       if (response.invoice.historyId) {
+        if (supportDocument) { clearActiveSupportDraft(draftIdRef.current); setResumedSupportDraftId(null) }
         try { await deleteInvoiceDraft(draftIdRef.current) }
         catch { setWarningMessage('El documento fue creado, pero no se pudo retirar el borrador del listado. No lo vuelvas a crear.') }
         setSearchParams(current => { const next = new URLSearchParams(current); next.delete('borrador'); return next }, { replace: true })
       }
-      draftIdRef.current = crypto.randomUUID()
-      setDraftNumbering(undefined)
+      if (response.invoice.historyId || !supportDocument) {
+        draftIdRef.current = crypto.randomUUID()
+        setDraftNumbering(undefined)
+      } else {
+        setDraftEditingError('El documento fue creado, pero su historial quedó pendiente. Revisa su estado antes de volver a enviarlo.')
+      }
       setSendPhase('complete')
       if (response.invoice.historyId && !creditPending) {
         const sendWarning = response.emailWarning || (response.emailSent === false

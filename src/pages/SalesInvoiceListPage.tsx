@@ -5,6 +5,7 @@ import { formatJarvisDocumentNumber } from '../utils/jarvisDocumentNumber'
 import PageHeader from '../components/PageHeader'
 import CreationTutorial from '../components/CreationTutorial'
 import { deleteInvoiceDraft } from '../services/invoiceDraftService'
+import { readActiveSupportDraft } from '../services/activeSupportDraft'
 import SupportDocumentRetryButton from '../components/SupportDocumentRetryButton'
 import DateRangeFilter from '../components/DateRangeFilter'
 import InvoiceNoteActions from '../components/InvoiceNoteActions'
@@ -190,6 +191,7 @@ export default function SalesInvoiceListPage({ supportDocument = false, creditNo
     setFilters((current) => ({ ...current, page }))
   }
   const hasFilters = Boolean(filters.search || filters.from || filters.to)
+  const activeSupportDraft = supportDocument ? readActiveSupportDraft() : null
   const pages = Math.max(1, Math.ceil(data.total / data.pageSize))
 
   return <main className="sales-history integration-page">
@@ -201,7 +203,8 @@ export default function SalesInvoiceListPage({ supportDocument = false, creditNo
         {canImport && (supportDocument
           ? <Link className="btn btn--outline btn--md" to="/documento-soporte/importar"><ImportIcon />Importar documentos soporte</Link>
           : <Link className="btn btn--outline btn--md" to="/factura-venta/importar"><ImportIcon />Importar facturas de venta</Link>)}
-        <Link className="sales-history__new" to={newPath}>{!isNoteList && <PlusIcon />}{newLabel}</Link>
+        {activeSupportDraft && <Link className="sales-history__new" to={`${newPath}?borrador=${encodeURIComponent(activeSupportDraft)}`}>Continuar documento pendiente</Link>}
+        <Link className={activeSupportDraft ? 'btn btn--outline btn--md' : 'sales-history__new'} to={supportDocument ? `${newPath}?nuevo=1` : newPath}>{!isNoteList && <PlusIcon />}{activeSupportDraft ? 'Crear otro' : newLabel}</Link>
       </>}
     />
     {downloadingId && <LoadingIndicator message="Preparando descarga del PDF…" />}
@@ -227,7 +230,7 @@ export default function SalesInvoiceListPage({ supportDocument = false, creditNo
             <span className="sales-history__empty-icon"><InvoiceIcon /></span>
             <h3>{hasFilters ? `No encontramos ${plural} con esos filtros` : 'Tu historial comienza aquí'}</h3>
             <p>{hasFilters ? `Prueba otro número, tercero, ${codeLabel} o rango de fechas.` : 'Los documentos aparecerán en este listado.'}</p>
-            {hasFilters ? <Button variant="outline" onClick={clearFilters}>Limpiar filtros</Button> : <Link className="sales-history__new" to={newPath}>{newLabel}</Link>}
+            {hasFilters ? <Button variant="outline" onClick={clearFilters}>Limpiar filtros</Button> : <Link className="sales-history__new" to={supportDocument ? `${newPath}?nuevo=1` : newPath}>{newLabel}</Link>}
           </div> : <>
             <div className="sales-history__table-wrap" role="region" aria-label={`Tabla de ${plural}`} tabIndex={0}><table className={`integration-table${isSalesInvoice ? ' sales-history__table--sales' : ''}`}>
               <colgroup>

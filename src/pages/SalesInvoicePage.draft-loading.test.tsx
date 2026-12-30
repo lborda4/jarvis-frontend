@@ -12,6 +12,8 @@ const harness = vi.hoisted(() => ({
   load: undefined as (() => void | (() => void)) | undefined,
   draft: vi.fn(),
   save: vi.fn(),
+  activeSupportDraft: vi.fn(),
+  rememberSupportDraft: vi.fn(),
 }))
 vi.mock('react', async importOriginal => {
   const actual = await importOriginal<typeof import('react')>()
@@ -31,6 +33,7 @@ vi.mock('react', async importOriginal => {
   }
 })
 vi.mock('../context/IntegrationSetupContext', () => ({ useIntegrationSetup: () => ({ isSiigoCompany: false }) }))
+vi.mock('../services/activeSupportDraft', () => ({ readActiveSupportDraft: harness.activeSupportDraft, rememberActiveSupportDraft: harness.rememberSupportDraft, clearActiveSupportDraft: vi.fn() }))
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { company: { id: 'company' } } }) }))
 vi.mock('../services/invoiceDraftService', async importOriginal => ({
   ...await importOriginal<typeof import('../services/invoiceDraftService')>(),
@@ -55,9 +58,9 @@ const state: InvoiceDraftState = {
   lines: [{ id: 'line', productSearch: 'Servicio guardado', code: 'SERV', description: 'Servicio guardado', quantity: '2', unitValue: '100', priceOptions: [], selectedPriceId: '', discount: '0', taxChargeId: '', taxRetentionId: '', taxPercent: '0' }],
   paymentFormId: '1', paymentEntries: [], reteIcaId: '', reteIvaId: '', billingNumber: '', billingUuid: '', billingDate: '', reasonCode: '', reasonDescription: '', seze: '',
 }
-const render = (supportDocument = false) => {
+const render = (supportDocument = false, path = '/factura-venta/nueva?borrador=existing-draft') => {
   harness.cursor = 0
-  return renderToStaticMarkup(<MemoryRouter initialEntries={['/factura-venta/nueva?borrador=existing-draft']}><SalesInvoicePage supportDocument={supportDocument} /></MemoryRouter>)
+  return renderToStaticMarkup(<MemoryRouter initialEntries={[path]}><SalesInvoicePage supportDocument={supportDocument} /></MemoryRouter>)
 }
 
 it('recupera la condición de no residente del borrador de documento soporte', async () => {
@@ -104,6 +107,7 @@ beforeEach(() => {
   harness.state.clear()
   harness.load = undefined
   vi.clearAllMocks()
+  harness.activeSupportDraft.mockReset()
 })
 
 it.each(['RESERVED', 'UNCERTAIN', 'SENDING', 'SENT'])('recupera los datos y el consecutivo de un borrador %s al editarlo', async status => {
@@ -130,10 +134,31 @@ it('advierte de inmediato si el tercero del borrador tiene NIT sin DV', async ()
   expect(render()).toContain('Completa o corrige el DV en sus datos antes de enviar la factura.')
 })
 
-it('advierte del DV ausente al editar documento soporte sin asignar cero', async () => {
-  harness.draft.mockResolvedValue({ documentKind: 'SUPPORT_DOCUMENT', state, numbering: { prefix: 'DS', number: 5, status: 'RESERVED' } })
+it.each(['NIT', 'CC', '50'])('advierte del DV ausente en soporte enviado como NIT aunque el tercero sea %s', async document_type => {
+  harness.draft.mockResolvedValue({ documentKind: 'SUPPORT_DOCUMENT', state: { ...state, selectedCustomer: { ...state.selectedCustomer!, document_type, check_digit: null } }, numbering: { prefix: 'DS', number: 5, status: 'RESERVED' } })
   render(true)
   harness.load!()
   await vi.waitFor(() => expect([...harness.state.values()]).toContain('Cliente guardado'))
   expect(render(true)).toContain('Completa o corrige el DV en sus datos antes de enviar la factura.')
+})
+
+it.each(['RESERVED', 'UNCERTAIN', 'SENDING'])('al volver a soporte recupera el mismo borrador y consecutivo con estado %s sin guardar otro', async status => {
+  harness.activeSupportDraft.mockReturnValue('existing-draft')
+  harness.draft.mockResolvedValue({ documentKind: 'SUPPORT_DOCUMENT', state, numbering: { prefix: 'DS', number: 37, status } })
+  render(true, '/documento-soporte/nuevo')
+  harness.load!()
+  await vi.waitFor(() => expect([...harness.state.values()]).toContain('Cliente guardado'))
+  const html = render(true, '/documento-soporte/nuevo')
+  expect(html).toContain('DS-37 (Consecutivo reservado)')
+  expect(html.includes('<fieldset disabled=""')).toBe(status !== 'RESERVED')
+  expect(harness.draft).toHaveBeenCalledWith('existing-draft')
+  expect(harness.save).not.toHaveBeenCalled()
+})
+
+it('crear nuevo soporte explicitamente no retoma el borrador anterior', () => {
+  harness.activeSupportDraft.mockReturnValue('existing-draft')
+  render(true, '/documento-soporte/nuevo?nuevo=1')
+  expect(harness.activeSupportDraft).not.toHaveBeenCalled()
+  expect(harness.draft).not.toHaveBeenCalled()
+  expect(harness.save).not.toHaveBeenCalled()
 })
