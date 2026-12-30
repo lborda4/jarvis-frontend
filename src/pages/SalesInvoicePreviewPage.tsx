@@ -10,6 +10,7 @@ import PdfPreviewError from '../components/PdfPreviewError'
 import DocumentPreviewActions from '../components/DocumentPreviewActions'
 import InvoiceAttachmentAction from '../components/InvoiceAttachmentAction'
 import DocumentEmailHistory from '../components/DocumentEmailHistory'
+import SupportDocumentRetryButton from '../components/SupportDocumentRetryButton'
 import type { DocumentEmailDelivery } from '../types/electronicDocument'
 import type { InvoiceAttachment } from '../services/invoiceAttachmentService'
 import { fetchJarvisInvoicePdfData } from '../services/jarvisService'
@@ -41,7 +42,7 @@ export default function SalesInvoicePreviewPage({
   const fallback = jarvisPdfCopy(jarvisPdfKindFromFlags({ supportDocument, creditNote, debitNote, adjustmentNote }))
   const companyId = user?.company?.id
   const [attempt, setAttempt] = useState(0)
-  const [result, setResult] = useState<{ key: string; url: string; number: string; displayNumber: string; documentLabel: string; listPath: string; kind: string; isDemo: boolean; code: string; codeLabel: string; attachment?: InvoiceAttachment; emailDeliveries: DocumentEmailDelivery[]; sendBlockReason: string } | null>(null)
+  const [result, setResult] = useState<{ key: string; url: string; number: string; displayNumber: string; documentLabel: string; listPath: string; kind: string; isDemo: boolean; code: string; codeLabel: string; attachment?: InvoiceAttachment; emailDeliveries: DocumentEmailDelivery[]; sendBlockReason: string; reservationStatus?: string } | null>(null)
   const [failure, setFailure] = useState<{ key: string; reload: boolean } | null>(null)
   const key = `${companyId}:${id}:${isDraft}:${attempt}`
   useEffect(() => {
@@ -67,7 +68,7 @@ export default function SalesInvoicePreviewPage({
         const kind = data.documentKind ?? jarvisPdfKindFromFlags({ supportDocument, creditNote, debitNote, adjustmentNote })
         const copy = { ...jarvisPdfCopy(kind), ...(data.isDemo ? { uniqueCode: 'Código de simulación' } : {}) }
         const reservationStatus = draftPreview?.draftNumbering?.status
-        setResult({ key, url, number: data.invoiceNumber || id, displayNumber: isDraft || !data.invoiceNumber ? data.invoiceNumber || id : formatJarvisDocumentNumber(data.prefix, data.invoiceNumber), documentLabel: isDraft ? `${copy.shortTitle} · ${invoiceDraftStatusLabel(reservationStatus)}` : copy.shortTitle, listPath: copy.listPath, kind, isDemo: data.isDemo === true, code: data.cufe ?? '', codeLabel: copy.uniqueCode, attachment: data.attachment, emailDeliveries: data.emailDeliveries ?? [], sendBlockReason: isDraft ? invoiceDraftSendBlockReason(reservationStatus) : '' })
+        setResult({ reservationStatus, key, url, number: data.invoiceNumber || id, displayNumber: isDraft || !data.invoiceNumber ? data.invoiceNumber || id : formatJarvisDocumentNumber(data.prefix, data.invoiceNumber), documentLabel: isDraft ? `${copy.shortTitle} · ${invoiceDraftStatusLabel(reservationStatus)}` : copy.shortTitle, listPath: copy.listPath, kind, isDemo: data.isDemo === true, code: data.cufe ?? '', codeLabel: copy.uniqueCode, attachment: data.attachment, emailDeliveries: data.emailDeliveries ?? [], sendBlockReason: isDraft ? invoiceDraftSendBlockReason(reservationStatus) : '' })
       } catch (error) {
         if (active) {
           console.error('[Jarvis PDF] Falló la preparación de la factura.', { documentId: id, stage }, error)
@@ -86,6 +87,7 @@ export default function SalesInvoicePreviewPage({
     <Link to={listPath}>← Volver a la lista</Link>
     {sendWarning && <Banner variant="warning" message={sendWarning} />}
     {current?.sendBlockReason && <Banner variant="warning" message={current.sendBlockReason} />}
+    {isDraft && current?.kind === 'SUPPORT_DOCUMENT' && current.reservationStatus === 'UNCERTAIN' && <SupportDocumentRetryButton draftId={id} onReopened={() => navigate(editPath)} />}
     {error ? <PdfPreviewError onRetry={() => {
       if (failure?.reload) window.location.reload()
       else setAttempt(value => value + 1)

@@ -6,14 +6,14 @@ import SalesInvoicePreviewPage from './SalesInvoicePreviewPage'
 
 const mocks = vi.hoisted(() => ({
   cursor: 0, navigate: vi.fn(), send: undefined as (() => void) | undefined,
-  draft: true, sendBlockReason: '', kind: 'ELECTRONIC_INVOICE', isDemo: false,
+  draft: true, sendBlockReason: '', kind: 'ELECTRONIC_INVOICE', isDemo: false, reservationStatus: '',
 }))
 vi.mock('react', async importOriginal => {
   const actual = await importOriginal<typeof import('react')>()
   return { ...actual, useState: <T,>(initial: T | (() => T)) => {
     const state = actual.useState(initial)
     if (mocks.cursor++ !== 1) return state
-    return [{ key: `company:draft-1:${mocks.draft}:0`, url: 'blob:pdf', number: 'FE-5', displayNumber: 'FE-5', documentLabel: 'Factura', listPath: '/factura-venta', kind: mocks.kind, isDemo: mocks.isDemo, code: '', codeLabel: 'CUFE', emailDeliveries: [], sendBlockReason: mocks.sendBlockReason }, state[1]]
+    return [{ key: `company:draft-1:${mocks.draft}:0`, url: 'blob:pdf', number: 'FE-5', displayNumber: 'FE-5', documentLabel: 'Factura', listPath: '/factura-venta', kind: mocks.kind, isDemo: mocks.isDemo, code: '', codeLabel: 'CUFE', emailDeliveries: [], sendBlockReason: mocks.sendBlockReason, reservationStatus: mocks.reservationStatus }, state[1]]
   } }
 })
 vi.mock('react-router-dom', async importOriginal => ({
@@ -30,7 +30,16 @@ vi.mock('../components/Button', () => ({ default: ({ children, onClick }: { chil
   mocks.send = onClick
   return <button onClick={onClick}>{children}</button>
 } }))
-beforeEach(() => { mocks.cursor = 0; mocks.draft = true; mocks.send = undefined; mocks.sendBlockReason = ''; mocks.kind = 'ELECTRONIC_INVOICE'; mocks.isDemo = false; mocks.navigate.mockReset() })
+beforeEach(() => { mocks.cursor = 0; mocks.draft = true; mocks.send = undefined; mocks.sendBlockReason = ''; mocks.kind = 'ELECTRONIC_INVOICE'; mocks.isDemo = false; mocks.reservationStatus = ''; mocks.navigate.mockReset() })
+
+it.each(['UNCERTAIN', 'SENDING', 'SENT', 'RESERVED'])('ofrece confirmar el reintento del soporte solo cuando el envio es incierto: %s', status => {
+  mocks.kind = 'SUPPORT_DOCUMENT'
+  mocks.reservationStatus = status
+  mocks.sendBlockReason = 'Envio por confirmar'
+  const html = renderToStaticMarkup(<MemoryRouter><SalesInvoicePreviewPage /></MemoryRouter>)
+  expect(html.includes('Reintentar')).toBe(status === 'UNCERTAIN')
+  expect(html).not.toContain('Enviar a la DIAN')
+})
 
 it('muestra Enviar a la DIAN junto a Editar y solicita enviar el mismo borrador', () => {
   const html = renderToStaticMarkup(<MemoryRouter><SalesInvoicePreviewPage /></MemoryRouter>)

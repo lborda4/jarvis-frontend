@@ -5,11 +5,12 @@ import { formatJarvisDocumentNumber } from '../utils/jarvisDocumentNumber'
 import PageHeader from '../components/PageHeader'
 import CreationTutorial from '../components/CreationTutorial'
 import { deleteInvoiceDraft } from '../services/invoiceDraftService'
+import SupportDocumentRetryButton from '../components/SupportDocumentRetryButton'
 import DateRangeFilter from '../components/DateRangeFilter'
 import InvoiceNoteActions from '../components/InvoiceNoteActions'
 import DocumentEmailModal, { MailIcon } from '../components/DocumentEmailModal'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Button from '../components/Button'
 import ErrorMessage from '../components/ErrorMessage'
 import LoadingIndicator from '../components/LoadingIndicator'
@@ -80,6 +81,7 @@ function AdjustmentStatus({ invoice }: { invoice: JarvisSalesInvoiceList['items'
 }
 
 export default function SalesInvoiceListPage({ supportDocument = false, creditNote = false, debitNote = false, adjustmentNote = false }: { supportDocument?: boolean; creditNote?: boolean; debitNote?: boolean; adjustmentNote?: boolean }) {
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const urlSearch = searchParams.get('buscar')?.trim() ?? ''
   const previousUrlSearch = useRef(urlSearch)
@@ -247,6 +249,7 @@ export default function SalesInvoiceListPage({ supportDocument = false, creditNo
                 <td data-label="Acciones" className="sales-history__actions-cell"><div className="sales-history__actions">
                   {invoice.status === 'SAVED' ? <>
                     <Link className="sales-history__view" to={`${listPath}/${encodeURIComponent(invoice.id)}/visualizar?borrador=1`} title="Visualizar" aria-label={`Visualizar ${documentLabel} sin enviar`}><ViewIcon /></Link>
+                    {supportDocument && invoice.reservationStatus === 'UNCERTAIN' && <SupportDocumentRetryButton draftId={invoice.id} onReopened={() => navigate(`${newPath}?borrador=${encodeURIComponent(invoice.id)}`)} />}
                     {!invoiceDraftSendBlockReason(invoice.reservationStatus ?? undefined) && <>
                     <Link className="sales-history__view" to={`${newPath}?borrador=${encodeURIComponent(invoice.id)}`} title="Editar" aria-label={`Editar ${documentLabel} sin enviar`}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m16 3 5 5L8 21H3v-5L16 3ZM13 6l5 5" strokeLinecap="round" strokeLinejoin="round" /></svg></Link>
                     <button type="button" className="sales-history__view" title={deletingId === invoice.id ? 'Eliminando...' : 'Eliminar'} aria-label={`Eliminar ${documentLabel} sin enviar`} aria-busy={deletingId === invoice.id} disabled={deletingId !== null} onClick={() => void removeSaved(invoice.id)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7" strokeLinecap="round" strokeLinejoin="round" /></svg></button>

@@ -235,12 +235,12 @@ function CreateJarvisTerceroModal({
         )
         setForm((current) => ({
           ...current,
-          document_number: response.document_number,
-          check_digit: provider === 'JARVIS' && documentType !== JARVIS_DOCUMENT_TYPE.NIT ? '' : response.check_digit ?? typedCheckDigit,
-          name: response.name ?? current.name,
-          email: response.email ?? current.email,
-          phone: response.phone ?? current.phone,
-          address: response.address ?? current.address,
+          document_number: response.document_number?.trim() || current.document_number,
+          check_digit: response.check_digit?.trim() || typedCheckDigit || current.check_digit,
+          name: response.name?.trim() || current.name,
+          email: response.email?.trim() || current.email,
+          phone: response.phone?.trim() || current.phone,
+          address: response.address?.trim() || current.address,
           municipality_id:
             matchMunicipalityId(
               municipalitiesRef.current,
@@ -248,10 +248,10 @@ function CreateJarvisTerceroModal({
               response.cityName,
             ) ?? current.municipality_id,
         }))
-        setLookupCity({
-          cityCode: response.cityCode ?? null,
-          cityName: response.cityName ?? null,
-        })
+        setLookupCity(current => ({
+          cityCode: response.cityCode?.trim() || current.cityCode,
+          cityName: response.cityName?.trim() || current.cityName,
+        }))
         setLookupMessage(
           response.found
             ? 'Datos encontrados. Puedes revisarlos y modificarlos antes de guardar.'
@@ -357,6 +357,21 @@ function CreateJarvisTerceroModal({
 
   const handleClose = () => {
     if (isSaving || isLookingUpNit) return
+    // Discard the local draft even when the caller keeps the modal mounted.
+    openedKeyRef.current = null
+    setForm(editingTercero ? terceroToForm(editingTercero) : {
+      ...EMPTY_FORM,
+      document_type: resolveDocumentType(initialDocumentType),
+      document_number: initialDocumentNumber?.trim() || '',
+      entity_type: entityTypeFromDocumentType(resolveDocumentType(initialDocumentType)),
+    })
+    setCopyEmails([...(editingTercero?.copy_emails ?? [])])
+    setCopyEmailDraft('')
+    setCopyEmailError('')
+    setErrorMessage(null)
+    setLookupMessage(null)
+    setLookupError(null)
+    setLookupCity({ cityCode: null, cityName: null })
     onClose()
   }
 
@@ -414,7 +429,7 @@ function CreateJarvisTerceroModal({
         document_type: form.document_type,
         document_number: form.document_number.trim(),
         name: form.name.trim(),
-        ...((provider === 'SIIGO' || form.document_type === JARVIS_DOCUMENT_TYPE.NIT) && form.check_digit?.trim()
+        ...(form.check_digit?.trim()
           ? { check_digit: form.check_digit.trim() }
           : {}),
         ...(form.entity_type ? { entity_type: form.entity_type } : {}),
@@ -553,7 +568,6 @@ function CreateJarvisTerceroModal({
                   setForm((current) => ({
                     ...current,
                     document_type: nextType,
-                    check_digit: provider === 'JARVIS' && nextType !== JARVIS_DOCUMENT_TYPE.NIT ? '' : current.check_digit,
                     type_document_identification_id: selected.id,
                     entity_type: entityTypeFromDocumentType(nextType),
                   }))
@@ -594,7 +608,7 @@ function CreateJarvisTerceroModal({
                   disabled={isSaving || isLookingUpNit}
                   required
                 />
-                {(provider === 'SIIGO' || form.document_type === JARVIS_DOCUMENT_TYPE.NIT) && <input
+                {(provider === 'SIIGO' || form.document_type === JARVIS_DOCUMENT_TYPE.NIT || form.document_type === JARVIS_DOCUMENT_TYPE.CC) && <input
                   id="tercero-check-digit"
                   className="terceros-page__check-digit-input"
                   type="text"

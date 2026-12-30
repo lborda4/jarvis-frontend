@@ -9,6 +9,13 @@ vi.mock('../components/InvoiceNoteActions', () => ({ default: (props: unknown) =
 vi.mock('../components/DateRangeFilter', () => ({ default: () => null }))
 beforeEach(() => { mocks.noteActions.mockClear(); mocks.cached = { items: [], total: 0, page: 1, pageSize: 20 } })
 
+it.each(['UNCERTAIN', 'SENDING', 'SENT', 'RESERVED'])('ofrece reintentar soporte únicamente cuando el envío está por confirmar: %s', reservationStatus => {
+  mocks.cached = { items: [{ id: 'draft', prefix: 'DS', number: '37', status: 'SAVED', reservationStatus, total: '100' }], total: 1, page: 1, pageSize: 20 }
+  const html = renderToStaticMarkup(<MemoryRouter><SalesInvoiceListPage supportDocument /></MemoryRouter>)
+  expect(html.includes('>Reintentar</button>')).toBe(reservationStatus === 'UNCERTAIN')
+  expect(renderToStaticMarkup(<MemoryRouter><SalesInvoiceListPage /></MemoryRouter>)).not.toContain('>Reintentar</button>')
+})
+
 it.each(['1888657.58', '0.00'])('muestra el neto a pagar %s en lugar del total antes de retenciones', netPayable => {
   mocks.cached = { items: [{ id: 'invoice', prefix: 'TIMP', number: '2242', status: 'SENT', total: '1935000.02', netPayable, currency: 'COP' }], total: 1, page: 1, pageSize: 20 }
   const html = renderToStaticMarkup(<MemoryRouter><SalesInvoiceListPage /></MemoryRouter>)

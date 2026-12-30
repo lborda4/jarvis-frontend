@@ -1,8 +1,15 @@
 import { beforeEach, expect, it, vi } from 'vitest'
 import { apiClient } from './apiClient'
-import { saveInvoiceDraft, fetchInvoiceDraft, fetchInvoiceDrafts } from './invoiceDraftService'
+import { saveInvoiceDraft, fetchInvoiceDraft, fetchInvoiceDrafts, confirmSupportDocumentNotSent } from './invoiceDraftService'
 vi.mock('./apiClient', () => ({ apiClient: { put: vi.fn(), get: vi.fn(), post: vi.fn() } }))
 beforeEach(() => vi.clearAllMocks())
+
+it('confirma que el soporte no fue enviado sin llamar al envio del documento', async () => {
+  vi.mocked(apiClient.post).mockResolvedValue({ data: { reopened: true } })
+  await confirmSupportDocumentNotSent('draft/id')
+  expect(apiClient.post).toHaveBeenCalledExactlyOnceWith('/integrations/jarvis/drafts/draft%2Fid/support-confirm-not-sent', { confirmedNotSent: true })
+  expect(apiClient.put).not.toHaveBeenCalled()
+})
 
 it('guarda un formulario incompleto como borrador sin llamar al endpoint de emision', async () => {
   const state = { selectedCustomer: null, lines: [], notes: 'Continuar mañana' }

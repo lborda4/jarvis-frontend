@@ -17,6 +17,10 @@ export interface InvoiceDraftSummary {
   updatedAt: string
 }
 const endpoint = '/integrations/jarvis/drafts'
+export async function confirmSupportDocumentNotSent(id: string): Promise<void> {
+  await apiClient.post(`${endpoint}/${encodeURIComponent(id)}/support-confirm-not-sent`, { confirmedNotSent: true })
+  invalidateQueryCache(companyQueryKey(['jarvis', 'history']))
+}
 export async function saveInvoiceDraft(id: string, documentKind: InvoiceDraftKind, state: object): Promise<InvoiceDraftNumbering | undefined> {
   const response = await apiClient.put<{ draft: { numbering?: InvoiceDraftNumbering } }>(`${endpoint}/${encodeURIComponent(id)}`, { documentKind, state })
   invalidateQueryCache(companyQueryKey(['jarvis', 'history']))

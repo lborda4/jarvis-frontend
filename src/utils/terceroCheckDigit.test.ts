@@ -10,12 +10,3 @@ it.each(['0', '1', '9', ' 0 '])('acepta DV de un dígito, incluido cero: %s', di
 it.each(['CC', 'CE', 'PASAPORTE'])('no exige DV para %s', type => {
   expect(terceroCheckDigitError(type, '')).toBeNull()
 })
-
-it.each([undefined, null, '', ' '])('permite usar cero por defecto en soporte cuando falta DV: %s', digit => {
-  expect(terceroCheckDigitError('NIT', digit, 0)).toBeNull()
-  expect(terceroCheckDigitError('NIT', digit)).not.toBeNull()
-})
-
-it.each(['12', 'x'])('no reemplaza un DV mal formado por el valor predeterminado: %s', digit => {
-  expect(terceroCheckDigitError('NIT', digit, 0)).not.toBeNull()
-})

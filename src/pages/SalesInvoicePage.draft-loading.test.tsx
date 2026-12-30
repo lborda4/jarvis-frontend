@@ -130,10 +130,10 @@ it('advierte de inmediato si el tercero del borrador tiene NIT sin DV', async ()
   expect(render()).toContain('Completa o corrige el DV en sus datos antes de enviar la factura.')
 })
 
-it('permite el valor por defecto del DV ausente al editar documento soporte', async () => {
+it('advierte del DV ausente al editar documento soporte sin asignar cero', async () => {
   harness.draft.mockResolvedValue({ documentKind: 'SUPPORT_DOCUMENT', state, numbering: { prefix: 'DS', number: 5, status: 'RESERVED' } })
   render(true)
   harness.load!()
   await vi.waitFor(() => expect([...harness.state.values()]).toContain('Cliente guardado'))
-  expect(render(true)).not.toContain('Completa o corrige el DV en sus datos antes de enviar la factura.')
+  expect(render(true)).toContain('Completa o corrige el DV en sus datos antes de enviar la factura.')
 })
