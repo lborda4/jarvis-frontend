@@ -276,7 +276,7 @@ function SalesInvoicePage({ supportDocument = false, creditNote = false, debitNo
     jarvisTerceroKey(customer.document_type, customer.document_number, customer.branch_code) ===
       jarvisTerceroKey(selectedCustomer.document_type, selectedCustomer.document_number, selectedCustomer.branch_code),
   ) ?? selectedCustomer)
-  const customerCheckDigitError = currentCustomer ? terceroCheckDigitError(currentCustomer.document_type, currentCustomer.check_digit) : null
+  const customerCheckDigitError = currentCustomer ? terceroCheckDigitError(currentCustomer.document_type, currentCustomer.check_digit, supportDocument || adjustmentNote ? 0 : undefined) : null
   const [isCustomerMenuOpen, setIsCustomerMenuOpen] = useState(false)
   const [isLoadingCustomers, setIsLoadingCustomers] = useState(false)
   const [isCreateCustomerOpen, setIsCreateCustomerOpen] = useState(false)
